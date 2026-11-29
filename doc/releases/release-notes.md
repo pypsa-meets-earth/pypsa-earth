@@ -24,7 +24,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Support case-insensitive wildcard options parsing (`co2l`, `ch4l`, `ep`, `atk`, `ccl`, `bau`, `safe`, `res`, `eq`) in `prepare_network` and `solve_network`, resolving [Issue #1077](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1077) [PR #PLACEHOLDER](https://github.com/pypsa-meets-earth/pypsa-earth/pull/PLACEHOLDER)
+* Support case-insensitive wildcard options parsing (`co2l`, `ch4l`, `ep`, `atk`, `ccl`, `bau`, `safe`, `res`, `eq`) in `prepare_network` and `solve_network`, resolving [Issue #1077](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1077) [PR #2166](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2166)
 
 * Retrieve the number of registered vehicles from the WHO GHO OData API, as the legacy Athena API used in `retrieve_transport_data_input` is no longer available [PR #2118](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2118)
 
