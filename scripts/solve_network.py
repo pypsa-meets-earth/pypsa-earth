@@ -1054,9 +1054,7 @@ def extra_functionality(n, snapshots):
         if re.search(r"^res", o, re.IGNORECASE):
             m = re.findall(r"[0-9]*\.?[0-9]+$", o)
             res_share = (
-                float(m[0])
-                if m
-                else float(config["electricity"].get("res_share", 0.0))
+                float(m[0]) if m else float(config["electricity"].get("res_share", 0.0))
             )
             add_RES_constraints(n, res_share, config)
     for o in opts:
