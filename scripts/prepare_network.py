@@ -1,9 +1,6 @@
-# -*- coding: utf-8 -*-
 # SPDX-FileCopyrightText:  PyPSA-Earth and PyPSA-Eur Authors
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
-
-# -*- coding: utf-8 -*-
 """
 Prepare PyPSA network for solving according to :ref:`opts` and :ref:`ll`, such
 as.
@@ -147,7 +144,21 @@ def emission_extractor(
     return emission_by_country * 1e3
 
 
-def add_co2limit(n, annual_emissions, Nyears=1.0):
+def add_co2limit(
+    n: pypsa.Network, annual_emissions: float, Nyears: float = 1.0
+) -> None:
+    """
+    Add a global annual carbon-dioxide emission limit constraint to the network.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to modify.
+    annual_emissions : float
+        Annual emission limit in t CO2.
+    Nyears : float, default 1.0
+        Fraction of year represented by the network snapshots.
+    """
     n.add(
         "GlobalConstraint",
         "CO2Limit",
@@ -157,7 +168,19 @@ def add_co2limit(n, annual_emissions, Nyears=1.0):
     )
 
 
-def add_gaslimit(n, gaslimit, Nyears=1.0):
+def add_gaslimit(n: pypsa.Network, gaslimit: float, Nyears: float = 1.0) -> None:
+    """
+    Add a global annual gas usage limit constraint to the network.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to modify.
+    gaslimit : float
+        Gas usage limit in MWh_th.
+    Nyears : float, default 1.0
+        Fraction of year represented by the network snapshots.
+    """
     sel = n.carriers.index.intersection(["OCGT", "CCGT", "CHP"])
     n.carriers.loc[sel, "gas_usage"] = 1.0
 
@@ -170,7 +193,17 @@ def add_gaslimit(n, gaslimit, Nyears=1.0):
     )
 
 
-def add_emission_prices(n, co2_price=0.0):
+def add_emission_prices(n: pypsa.Network, co2_price: float = 0.0) -> None:
+    """
+    Add emission prices to generator and storage unit marginal costs.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to modify.
+    co2_price : float, default 0.0
+        Price per tonne CO2 emission.
+    """
     ep = (
         pd.Series({"co2_emissions": co2_price}) * n.carriers.filter(like="_emissions")
     ).sum(axis=1)
@@ -180,7 +213,17 @@ def add_emission_prices(n, co2_price=0.0):
     n.storage_units["marginal_cost"] += su_ep
 
 
-def set_line_s_max_pu(n, s_max_pu):
+def set_line_s_max_pu(n: pypsa.Network, s_max_pu: float) -> None:
+    """
+    Set N-1 security margin factor on lines.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network to modify.
+    s_max_pu : float
+        Maximum per-unit loading for lines.
+    """
     n.lines["s_max_pu"] = s_max_pu
     logger.info(f"N-1 security margin of lines set to {s_max_pu}")
 
@@ -365,7 +408,7 @@ if __name__ == "__main__":
             break
 
     for o in opts:
-        if "Co2L" in o:
+        if re.search(r"co2l", o, re.IGNORECASE):
             m = re.findall(r"[0-9]*\.?[0-9]+$", o)
             if snakemake.params.co2["automatic_emission"]["enable"]:
                 country_names = n.buses.country.unique()
@@ -386,7 +429,7 @@ if __name__ == "__main__":
             break
 
     for o in opts:
-        if "CH4L" in o:
+        if re.search(r"ch4l", o, re.IGNORECASE):
             m = re.findall(r"[0-9]*\.?[0-9]+$", o)
             if len(m) > 0:
                 limit = float(m[0]) * 1e6
@@ -418,7 +461,7 @@ if __name__ == "__main__":
                     c.df.loc[sel, attr] *= factor
 
     for o in opts:
-        if "Ep" in o:
+        if re.search(r"^ep", o, re.IGNORECASE):
             m = re.findall(r"[0-9]*\.?[0-9]+$", o)
             if len(m) > 0:
                 logger.info("Setting emission prices according to wildcard value.")
@@ -433,9 +476,10 @@ if __name__ == "__main__":
     links = snakemake.params.links
     set_transmission_limit(n, ll_type, factor, costs, lines, links)
 
-    if "ATK" in opts:
+    opts_upper = [o.upper() for o in opts]
+    if "ATK" in opts_upper:
         enforce_autarky(n)
-    elif "ATKc" in opts:
+    elif "ATKC" in opts_upper:
         enforce_autarky(n, only_crossborder=True)
 
     sanitize_carriers(n, snakemake.config)

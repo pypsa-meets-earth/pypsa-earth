@@ -24,6 +24,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Support case-insensitive wildcard options parsing (`co2l`, `ch4l`, `ep`, `atk`, `ccl`, `bau`, `safe`, `res`, `eq`) in `prepare_network` and `solve_network`, resolving [Issue #1077](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1077) [PR #PLACEHOLDER](https://github.com/pypsa-meets-earth/pypsa-earth/pull/PLACEHOLDER)
+
 * Retrieve the number of registered vehicles from the WHO GHO OData API, as the legacy Athena API used in `retrieve_transport_data_input` is no longer available [PR #2118](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2118)
 
 * Fix logging calls in `monte_carlo` and `prepare_transport_data_input` that passed values without a `%s` placeholder and printed a logging error instead of the message [PR #2135](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2135)
