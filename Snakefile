@@ -570,7 +570,6 @@ rule process_cost_data:
             "resources/" + RDIR + "costs_{planning_horizons}.csv",
             "data/costs.csv",
         ),
-        costs_desal="data/costs_desal.csv",
     output:
         "resources/" + RDIR + "costs_{planning_horizons}_{scope}.csv",
     log:
@@ -1323,9 +1322,6 @@ if config["sector"]["water"]["water_network"]:
                 aqueduct="data/aqueduct/Aqueduct40_waterrisk_download_Y2023M07D05/GDB/Aq40_Y2023D07M05.gdb",
                 shorelines="data/shorelines/GSHHS_shp/i/GSHHS_i_L1.shp",
             output:
-                shorelines="resources/"
-                + SECDIR
-                + "water_networks/shorelines_elec_s{simpl}_{clusters}.gpkg",
                 shorelines_natura="resources/"
                 + SECDIR
                 + "water_networks/shorelines_natura_elec_s{simpl}_{clusters}.gpkg",
@@ -1400,7 +1396,7 @@ rule retrieve_potash_data:
 
 rule retrieve_aqueduct_data:
     input:
-        aqueduct_zip=HTTP.remote(
+        aqueduct_zip=storage.http(
             "https://files.wri.org/aqueduct/aqueduct-4-0-water-risk-data.zip",
             keep_local=True,
         ),
@@ -1413,7 +1409,7 @@ rule retrieve_aqueduct_data:
 
 rule retrieve_shorelines_data:
     input:
-        shorelines_zip=HTTP.remote(
+        shorelines_zip=storage.http(
             "https://www.ngdc.noaa.gov/mgg/shorelines/data/gshhg/latest/gshhg-shp-2.3.7.zip",
             keep_local=True,
         ),

@@ -389,9 +389,8 @@ def add_water_network(n, costs):
 
     n.add("Carrier", "H2O")
 
-    # TODO: Replace `n.madd` with `n.add` when upgrading to PyPSA v1.0+ (madd is deprecated in newer versions)
     # NOTE: PyPSA uses MW/MWh convention natively. For the water sector, 1 unit of capacity/flow corresponds to 1 m³/h (this is the unit for desalination and electrolysis). Capital and marginal costs as well as Link efficiencies are scaled accordingly.
-    n.madd(
+    n.add(
         "Bus",
         spatial.nodes + " H2O",
         location=spatial.nodes,
@@ -420,7 +419,7 @@ def add_water_network(n, costs):
     )
 
     # Add seawater nodes to the network
-    n.madd(
+    n.add(
         "Bus",
         seawater_nodes + " seawater",
         location=seawater_nodes,
@@ -431,7 +430,7 @@ def add_water_network(n, costs):
     )
 
     # Add fictive sewater generator as a source for seawater - assuming unlimited availability of seawater at zero costs. If there are costs for seawater extraction, they can be added via the marginal_cost parameter.
-    n.madd(
+    n.add(
         "Generator",
         seawater_nodes + " seawater",
         bus=seawater_nodes + " seawater",
@@ -443,7 +442,7 @@ def add_water_network(n, costs):
 
     n.add("Carrier", "H2O_desalinated")
 
-    n.madd(
+    n.add(
         "Bus",
         seawater_nodes + " H2O_desalinated",
         location=seawater_nodes,
@@ -468,7 +467,7 @@ def add_water_network(n, costs):
     brine_per_m3_seawater = (seawater_water_ratio - 1.0) / seawater_water_ratio
     desal_marginal_cost = brine_per_m3_seawater * costs_brine_disposal
 
-    n.madd(
+    n.add(
         "Link",
         seawater_nodes + " desalination",
         bus0=seawater_nodes + " seawater",
@@ -486,7 +485,7 @@ def add_water_network(n, costs):
     )
 
     CAPEX_pipeline = (
-        costs.at["HDPE water pipeline", "fixed"]
+        costs.at["water pipeline HDPE (171.65mm 16 bar)", "fixed"]
         * water_network.adjusted_distance_km.values
     )
 
@@ -495,14 +494,14 @@ def add_water_network(n, costs):
     mass_flow_rate_m3h = water_network.mass_flow_rate_m3h.values
 
     CAPEX_pumps = (
-        costs.at["water booster pump", "fixed"]
+        costs.at["water pipeline booster pump", "fixed"]
         * power_kw
         / 1e3
         * n_pumping_stations
         / mass_flow_rate_m3h
     )
 
-    n.madd(
+    n.add(
         "Link",
         water_network.buses_idx.values,
         bus0=water_network.nearest_point_bus.values + " H2O_desalinated",
@@ -512,12 +511,12 @@ def add_water_network(n, costs):
         length=water_network.adjusted_distance_km.values,
         capital_cost=CAPEX_pipeline + CAPEX_pumps,
         carrier="H2O pipeline",
-        lifetime=costs.at["HDPE water pipeline", "lifetime"],
+        lifetime=costs.at["water pipeline HDPE (171.65mm 16 bar)", "lifetime"],
         efficiency=1,  # No losses in the pipeline
         efficiency2=water_network.efficiency2.values,  # Efficiency of both pipeline and pumps calculated in prepare_water_netowrk.py.  MW consumed per m³/h transferred
     )
 
-    n.madd(
+    n.add(
         "Bus",
         H20_nodes_desal_connected + " H2O store",
         location=H20_nodes_desal_connected,
@@ -527,7 +526,7 @@ def add_water_network(n, costs):
         y=n.buses.loc[list(H20_nodes_desal_connected)].y.values,
     )
 
-    n.madd(
+    n.add(
         "Link",
         H20_nodes_desal_connected + " H2O store charger",
         bus0=H20_nodes_desal_connected + " H2O",
@@ -537,7 +536,7 @@ def add_water_network(n, costs):
         p_nom_extendable=True,
     )
 
-    n.madd(
+    n.add(
         "Link",
         H20_nodes_desal_connected + " H2O store discharger",
         bus0=H20_nodes_desal_connected + " H2O store",
@@ -547,7 +546,7 @@ def add_water_network(n, costs):
         p_nom_extendable=True,
     )
 
-    n.madd(
+    n.add(
         "Store",
         H20_nodes_desal_connected + " H2O store",
         bus=H20_nodes_desal_connected + " H2O store",
@@ -565,7 +564,7 @@ def add_water_network(n, costs):
     )
 
     # Add generator for H2O
-    n.madd(
+    n.add(
         "Generator",
         H20_nodes_none_desal_connected
         + " H2O",  # Output unit of generator is in m3, this is defined by the electrolysis.
@@ -818,7 +817,7 @@ def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
                 tech_params[tech]["efficiency2"] = (
                     -costs.at["electrolysis", "efficiency"]
                     * total_water_ratio_l_per_kg
-                    / snakemake.config["sector"]["water"][
+                    / snakemake.config["sector"]["hydrogen"][
                         "lhv"
                     ]  # 33.33 kWh == 1 kg H2 (ratio_water_hydrogen is in liters per kg H2) % Conversion from kWh to MWh is canceled by L to m3 conversion
                 )
@@ -4091,13 +4090,13 @@ if __name__ == "__main__":
         snakemake = mock_snakemake(
             "prepare_sector_network",
             simpl="",
-            clusters="4",
+            clusters="10",
             ll="copt",
-            opts="CCL-Co2L-24h",
+            opts="Co2L-3h",
             planning_horizons="2030",
             sopts="144h",
             discountrate=0.071,
-            configfiles="test/config.sector.yaml",
+            configfiles="config.yaml",
         )
 
     # Load population layout

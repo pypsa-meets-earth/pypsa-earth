@@ -32,7 +32,7 @@ from _helpers import (
 )
 from geopandas import GeoSeries
 from matplotlib.colors import LinearSegmentedColormap, to_rgba
-from prepare_cost_data import get_yearly_currency_exchange_rate
+from process_cost_data import get_yearly_currency_exchange_rate
 from rasterio import sample
 from rasterio.features import shapes
 from rasterio.mask import mask
@@ -66,7 +66,7 @@ def clip_shorelines_country(shoreline_gdf, country_shapes):
     # Ensure the GeoDataFrame is in a projected CRS (e.g., UTM)
     if country_gdf.crs.is_geographic:
         country_gdf = country_gdf.to_crs(
-            epsg=snakemake.params.distance_crs
+            snakemake.params.distance_crs
         )  # Web Mercator (meters)
 
     # Apply buffer
@@ -75,7 +75,7 @@ def clip_shorelines_country(shoreline_gdf, country_shapes):
     )  # Buffer in meters
 
     # Convert back to the original CRS if needed
-    country_gdf = country_gdf.to_crs(epsg=snakemake.params.geo_crs)
+    country_gdf = country_gdf.to_crs(snakemake.params.geo_crs)
 
     # Ensure CRS consistency
     if shoreline_gdf.crs != country_gdf.crs:
@@ -311,7 +311,7 @@ def prepare_aqueduct(regions_onshore, aqueduct_file_path):
 
     # Calculate the area of each intersected geometry (handles MultiPolygons)
     intersected["area"] = intersected.to_crs(
-        epsg=snakemake.params.distance_crs
+        snakemake.params.distance_crs
     ).geometry.area
 
     # Aggregate the `bws_raw` column using a weighted average based on area
@@ -384,7 +384,7 @@ def calc_distances_to_shore(
     # Ensure both GeoDataFrames are in the same projected CRS
     if gadm_desal.crs.is_geographic:
         gadm_desal = gadm_desal.to_crs(
-            epsg=snakemake.params.distance_crs
+            snakemake.params.distance_crs
         )  # Example: Web Mercator (meters)
     if clipped_shoreline_natura.crs != gadm_desal.crs:
         clipped_shoreline_natura = clipped_shoreline_natura.to_crs(gadm_desal.crs)
@@ -437,7 +437,7 @@ def calc_distances_to_shore(
 
     shortest_distance_lines["centroid_bus"] = (
         gadm_desal["centroid"]
-        .to_crs(epsg=snakemake.params.geo_crs)
+        .to_crs(snakemake.params.geo_crs)
         .apply(lambda centroid: get_bus_name(centroid, regions_onshore_aqueduct))
     )
 
@@ -447,6 +447,8 @@ def calc_distances_to_shore(
     nearest = gpd.sjoin_nearest(
         gdf_nearest, gadm_desal, how="left", distance_col="dist"
     )
+
+    nearest = nearest[~nearest.index.duplicated(keep="first")]
 
     shortest_distance_lines["nearest_point_bus"] = nearest["name_right"]
 
@@ -490,7 +492,7 @@ def calc_distances_to_shore(
             or shortest_distance_lines[col].dtype.name == "geometry"
         ):
             shortest_distance_lines[col] = shortest_distance_lines[col].to_crs(
-                epsg=snakemake.params.geo_crs
+                snakemake.params.geo_crs
             )
             shortest_distance_lines[col] = shortest_distance_lines[col].apply(
                 lambda geom: geom.wkt if geom else None
@@ -500,7 +502,7 @@ def calc_distances_to_shore(
     for col in ["centroid", "nearest_point", "shortest_distance_line"]:
         if col in gadm_desal.columns and gadm_desal[col].dtype.name == "geometry":
             gadm_desal[col] = GeoSeries(gadm_desal[col], crs=gadm_desal.crs).to_crs(
-                epsg=snakemake.params.geo_crs
+                snakemake.params.geo_crs
             )
             gadm_desal[col] = gadm_desal[col].apply(
                 lambda geom: geom.wkt if geom else None
@@ -939,7 +941,7 @@ if __name__ == "__main__":
         snakemake = mock_snakemake(
             "prepare_water_network",
             simpl="",
-            clusters="13",
+            clusters="10",
         )
 
     shoreline_gdf = gpd.read_file(snakemake.input.shorelines)
@@ -977,6 +979,12 @@ if __name__ == "__main__":
     shortest_distance_lines = shortest_distance_lines.join(hydraulics)
 
     water_pipes_profiles.to_csv(snakemake.output.water_pipes_profiles)
+
+    shortest_distance_lines = (
+        shortest_distance_lines.sort_values("adjusted_distance_km")
+        .drop_duplicates(subset=["line_name"], keep="first")
+        .reset_index(drop=True)
+    )
 
     # Save to snakemake.output
     shortest_distance_lines.to_file(snakemake.output.clustered_water_network)

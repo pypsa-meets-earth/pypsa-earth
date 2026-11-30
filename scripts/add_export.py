@@ -188,7 +188,7 @@ def add_export(
                 # Divide the total requirement across all coastal desalination nodes
                 load_per_node = fixed_water_demand_m3h / len(desal_buses)
 
-                n.madd(
+                n.add(
                     "Load",
                     desal_buses + " local_water_demand",
                     bus=desal_buses,
