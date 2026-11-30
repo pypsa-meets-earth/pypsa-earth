@@ -24,7 +24,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Add full module docstring (Relevant Settings, Inputs, Outputs, Description), NumPy-style docstrings, Python 3.10+ type hints to `scripts/plot_summary.py`; fix potential `KeyError` on unknown technology colors and resource leak on empty-data early return [PR #PLACEHOLDER](https://github.com/pypsa-meets-earth/pypsa-earth/pull/PLACEHOLDER)
+* Add full module docstring (Relevant Settings, Inputs, Outputs, Description), NumPy-style docstrings, Python 3.10+ type hints to `scripts/plot_summary.py`; fix potential `KeyError` on unknown technology colors and resource leak on empty-data early return [PR #2168](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2168)
 
 * Retrieve the number of registered vehicles from the WHO GHO OData API, as the legacy Athena API used in `retrieve_transport_data_input` is no longer available [PR #2118](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2118)
 
