@@ -6,6 +6,7 @@
 """
 This script handles the downloading and processing of global building data.
 """
+
 import gc
 import os
 from pathlib import Path

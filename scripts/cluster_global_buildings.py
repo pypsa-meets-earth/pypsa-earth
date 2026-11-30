@@ -8,6 +8,7 @@ This script processes global building data to calculate solar rooftop area.
 """
 
 import country_converter as coco
+
 Calculate usable solar rooftop area per region from global building data.
 
 This script processes global building footprint data in Parquet format and

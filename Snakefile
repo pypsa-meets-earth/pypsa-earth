@@ -2637,14 +2637,11 @@ rule retrieve_egs_data:
     run:
         output_file = Path(output.egs_file)
         output_file.parent.mkdir(parents=True, exist_ok=True)
-
         with gzip.open(str(input.egs_gz), "rb") as f_in:
             with open(output_file, "wb") as f_out:
                 shutil.copyfileobj(f_in, f_out)
                 # unpack_archive(str(input.egs_zip),output["egs_dir"])
                 # shell("mv data/egs_data/allPlacements_POL-lowV2_Doublette_xED8.csv {output.egs_file}")
-
-
 
 
 rule build_egs_potentials:

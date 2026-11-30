@@ -58,6 +58,7 @@ the model. If air temperature input data and a corresponding output path are
 available, the script additionally builds temperature-dependent EGS
 capacity-factor profiles.
 """
+
 import geopandas as gpd
 import numpy as np
 import pandas as pd
