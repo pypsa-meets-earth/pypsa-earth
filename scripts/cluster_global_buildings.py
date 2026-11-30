@@ -4,6 +4,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # -*- coding: utf-8 -*-
 """
+This script processes global building data to calculate solar rooftop area.
+"""
+
+import country_converter as coco
 Calculate usable solar rooftop area per region from global building data.
 
 This script processes global building footprint data in Parquet format and
@@ -50,6 +54,13 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+from _helpers import (
+    configure_logging,
+    create_logger,
+)
+from shapely import Point
+
+cc = coco.CountryConverter()
 import pyarrow.parquet as pq
 from _helpers import configure_logging, create_logger
 
