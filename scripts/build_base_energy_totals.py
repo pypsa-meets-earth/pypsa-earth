@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 from _helpers import BASE_DIR, aggregate_fuels, get_conv_factors, read_csv_nafix
 from googledrivedownloader import download_file_from_google_drive as download_gdrive
-from unsd import prepare_demand_rows, select_sector
+from unsd import WASTE_FUELS, prepare_demand_rows, select_sector
 
 _logger = logging.getLogger(__name__)
 
@@ -147,6 +147,24 @@ def calc_sector(sector):
                 )
 
             sectors_dfs[sector] = df_sector.copy()
+
+            waste_mask = df_sector.Commodity.isin(WASTE_FUELS)
+            waste_demand = df_sector.loc[waste_mask, "Quantity_TWh"].sum()
+            waste_sectors = {
+                "consumption by households": "residential",
+                "services": "services",
+                "agriculture": "agriculture",
+                "other energy": "other",
+            }
+
+            if sector in waste_sectors:
+                column = f"{waste_sectors[sector]} waste"
+                energy_totals_base.at[country, column] = waste_demand
+                df_sector = df_sector.loc[~waste_mask].copy()
+            elif sector != "non energy use" and waste_demand > 1e-8:
+                raise NotImplementedError(
+                    f"Waste demand in {sector} is not implemented for {country}."
+                )
 
             if sector == "consumption by households":
                 if snakemake.params.shift_coal_to_elec:
@@ -503,6 +521,9 @@ if __name__ == "__main__":
         heat,
         electricity,
     ) = aggregate_fuels("industry")
+
+    for sector in ("residential", "services", "agriculture", "other"):
+        energy_totals_base[f"{sector} waste"] = 0.0
 
     other_energy = [
         "consumption not elsewhere specified (other)",

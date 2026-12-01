@@ -1244,6 +1244,24 @@ if __name__ == "__main__":
     demand_profiles = snakemake.input["demand_profiles"]
 
     costs = read_csv_nafix(snakemake.input.tech_costs, index_col=0)
+
+    # Use waste CHP parameters as a proxy for existing waste power plants.
+    waste_carriers = set(snakemake.params.electricity["conventional_carriers"]) | set(
+        snakemake.params.electricity["extendable_carriers"]["Generator"]
+    )
+    if "waste" in waste_carriers:
+        waste = snakemake.params.waste
+        if waste.get("co2_intensity") is None:
+            raise ValueError(
+                "Configure waste.co2_intensity when modelling waste generation."
+            )
+        costs.loc["waste"] = costs.loc["waste CHP"]
+        costs.at["waste", "fuel"] = waste["fuel_cost"]
+        costs.at["waste", "co2_emissions"] = waste["co2_intensity"]
+        costs.at["waste", "marginal_cost"] = (
+            costs.at["waste", "VOM"]
+            + costs.at["waste", "fuel"] / costs.at["waste", "efficiency"]
+        )
     ppl = load_powerplants(
         snakemake.input.powerplants,
         costs,

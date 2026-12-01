@@ -2614,3 +2614,30 @@ def get_linetype_by_voltage_and_country(
         key=lambda candidate: abs(float(candidate) - float(v_nom)),
     )
     return mapping[voltage]
+
+
+def waste_country_value(value, country, countries, year=None, required=True):
+    """Resolve a non-negative annual waste parameter by country and year."""
+    import math
+
+    if isinstance(value, dict):
+        value = value.get(country)
+    elif value is not None and len(countries) != 1:
+        raise ValueError(
+            "Waste parameters must be country-specific in multi-country models."
+        )
+
+    if isinstance(value, dict):
+        value = value.get(year, value.get(str(year)))
+
+    if value is None:
+        if required:
+            raise ValueError(
+                f"Missing waste parameter for {country}, planning horizon {year}."
+            )
+        return None
+
+    value = float(value)
+    if not math.isfinite(value) or value < 0:
+        raise ValueError("Annual waste parameters must be finite and non-negative.")
+    return value

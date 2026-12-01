@@ -407,6 +407,7 @@ if __name__ == "__main__":
                     ] = max(0.0, current - value)
 
         all_carriers = [
+            "waste",
             "electricity",
             "gas",
             "coal",

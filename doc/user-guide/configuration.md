@@ -553,7 +553,16 @@ Solar thermal collector settings live under ``sector.solar_thermal_collector`` (
 
 {{ read_csv('configtables/sector_land_transport.csv') }}
 
-#### biomass sector
+#### biomass and waste sector
+
+Industrial and municipal waste are represented separately from biomass.
+Vegetal and animal waste remain classified as biomass.
+
+Waste supply is constrained nationally by annual availability.
+Without an explicit potential and waste-fired electricity generation,
+supply is limited to the represented final consumption.
+Emission intensities should reflect the local fossil waste fraction.
+
 
 ```yaml
 --8<-- "configtables/snippets/sector_biomass.yaml"

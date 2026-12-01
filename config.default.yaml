@@ -964,6 +964,15 @@ sector:
   biogas_potential: 0.5 # TWh/a, Potential of whole modelled area
 
 
+  # ------------------- Waste sector -------------------
+  waste:
+    potential: {} # TWh_th/a by country, optionally by planning horizon
+    fuel_cost: 0 # Currency/MWh_th
+    co2_intensity:      # tCO2/MWh_th for electricity generation
+    final_co2_intensity: 0.5148 # tCO2/MWh_th for direct final consumption
+    min_electricity_generation_twh: {} # Optional TWh_el/a by country and horizon
+
+
   # ------------------- Electricity distribution grid -------------------
   electricity_distribution_grid: true # adds low voltage buses and shifts AC loads, BEVs, heat pumps, and resistive heaters, micro CHPs to low voltage buses if technologies are present
   enable_electricity_connection_cost: false # adds electricity grid connection costs to fixed capital costs for solar and onwind generators in prepare_sector_network.

@@ -13,7 +13,7 @@ from pathlib import Path
 import country_converter as coco
 import pandas as pd
 from _helpers import aggregate_fuels, get_conv_factors, read_csv_nafix
-from unsd import prepare_demand_rows, select_industry
+from unsd import WASTE_FUELS, prepare_demand_rows, select_industry
 
 # def calc_industry_base(df):
 
@@ -189,6 +189,8 @@ if __name__ == "__main__":
         ]
         for element in element_list
     }
+
+    fuel_dict.update(dict.fromkeys(WASTE_FUELS, "waste"))
 
     if sdmx_structure:
         rows = prepare_demand_rows(

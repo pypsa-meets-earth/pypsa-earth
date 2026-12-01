@@ -120,6 +120,9 @@ def load_unsd(unsd_dir, countries):
     return pd.concat(frames, ignore_index=True)
 
 
+WASTE_FUELS = {"Industrial Waste", "Industrial waste", "Municipal Wastes"}
+
+
 SECTOR_TRANSACTIONS = {
     "consumption by households": ("1231",),
     "services": ("1235",),
