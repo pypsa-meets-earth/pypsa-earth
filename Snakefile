@@ -2448,7 +2448,9 @@ if config["foresight"] == "myopic":
         }
 
     def solved_previous_horizon(w):
-        planning_horizons = config["scenario"]["planning_horizons"]
+        planning_horizons = [
+            int(year) for year in config["scenario"]["planning_horizons"]
+        ]
         i = planning_horizons.index(int(w.planning_horizons))
         planning_horizon_p = str(planning_horizons[i - 1])
         return (
