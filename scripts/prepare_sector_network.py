@@ -3187,8 +3187,12 @@ def normalize_by_country(df, droplevel=False, weights=None):
     Auxiliary function to normalize a dataframe by the country.
 
     If droplevel is False (default), the country level is added to the
-    column index If droplevel is True, the original column format is
-    preserved
+    column index. If droplevel is True, the original column format is
+    preserved.
+
+    If weights are provided, they represent snapshot durations in hours
+    and are aligned with the dataframe index. Power profiles are
+    converted into energy shares before normalization.
     """
     # Convert power profiles to energy shares before normalization.
     if weights is not None:
