@@ -601,9 +601,14 @@ def simplify_links(
             if dc_as_links:
                 p_max_pu = config_links.get("p_max_pu", 1.0)
                 lengths = n.links.loc[all_links, "length"]
-                i_links = [i for _, i in sum(dc_edges, []) if _ == "Link"]
-                length = sum(n.links.loc[i_links, "length"].mean() for l in dc_edges)
-                p_nom = min(n.links.loc[i_links, "p_nom"].sum() for l in dc_edges)
+                # Aggregate parallel links within each segment and preserve
+                # the bottleneck capacity of segments connected in series.
+                segment_links = [
+                    [i for component, i in edge if component == "Link"]
+                    for edge in dc_edges
+                ]
+                length = sum(n.links.loc[ids, "length"].mean() for ids in segment_links)
+                p_nom = min(n.links.loc[ids, "p_nom"].sum() for ids in segment_links)
                 underwater_fraction = (
                     lengths * n.links.loc[all_links, "underwater_fraction"]
                 ).sum() / lengths.sum()
