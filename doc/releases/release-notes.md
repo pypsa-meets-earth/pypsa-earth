@@ -22,6 +22,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Streamline data management #1711 by externalising on-fly data downloads and creating a data inventory [PR #1711](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1711)
 
+* Integrate global hydrogen imports and global enhanced geothermal systems [PR #2009](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2009)
+
 **Minor Changes and bug-fixing**
 
 * Use the built-in PyPSA time segmentation in `prepare_network`, which also fixes the segmentation option with tsam v3+ [PR #2150](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2150)
