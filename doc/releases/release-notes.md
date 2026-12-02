@@ -24,7 +24,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Fix capacity and length aggregation of HVDC links connected in series during network simplification.
+* Fix capacity and length aggregation of HVDC links connected in series during network simplification [PR #2181](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2181)
 
 * Use the built-in PyPSA time segmentation in `prepare_network`, which also fixes the segmentation option with tsam v3+ [PR #2150](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2150)
 
