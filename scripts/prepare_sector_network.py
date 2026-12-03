@@ -687,7 +687,7 @@ def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
         spatial.nodes + " H2 Fuel Cell",
         bus0=spatial.nodes + " H2",
         bus1=spatial.nodes,
-        p_nom_extendable=True,
+        p_nom_extendable="H2 Fuel Cell" in options["extendable_carriers"]["Link"],
         carrier="H2 Fuel Cell",
         efficiency=costs.at["fuel cell", "efficiency"],
         # NB: fixed cost is per MWel
@@ -707,7 +707,7 @@ def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
             spatial.nodes + " H2 turbine",
             bus0=spatial.nodes + " H2",
             bus1=spatial.nodes,
-            p_nom_extendable=True,
+            p_nom_extendable="H2 turbine" in options["extendable_carriers"]["Link"],
             carrier="H2 turbine",
             efficiency=costs.at["OCGT", "efficiency"],
             capital_cost=costs.at["OCGT", "fixed"]
@@ -1231,7 +1231,7 @@ def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
         # NB: fixed cost is per MWel
         capital_cost=costs.at[biomass_gen, "efficiency"]
         * costs.at[biomass_gen, "fixed"],
-        p_nom_extendable=True,
+        p_nom_extendable="biomass EOP" in options["extendable_carriers"]["Link"],
         carrier=biomass_gen,
         efficiency=costs.at[biomass_gen, "efficiency"],
         # efficiency2=costs.at["solid biomass", "CO2 intensity"],

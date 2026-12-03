@@ -1039,6 +1039,9 @@ sector:
     biomass: biomass
   keep_existing_capacities: false
 
+  extendable_carriers:
+    Link: [H2 Fuel Cell, H2 turbine, biomass EOP]
+
   marginal_cost_storage: 0
 
 
