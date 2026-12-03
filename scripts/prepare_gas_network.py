@@ -4,100 +4,68 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
 Prepare gas network.
+
+
+Relevant Settings
+-----------------
+
+```yaml
+
+    sector:
+        gas:
+            spatial_gas:
+            network:
+            network_data:
+            network_data_GGIT_status:
+
+    clustering:
+        alternative_clustering:
+
+    custom_data:
+        gas_network:
+
+```
+
+Inputs
+------
+- ``resources/{RDIR}/bus_regions/regions_onshore_elec_s{simpl}_{clusters}.geojson``: path to onshore region polygons used to assign pipelines to regions.
+
+Outputs
+-------
+- ``resources/{SECDIR}/gas_networks/gas_network_elec_s{simpl}_{clusters}.csv``: CSV containing aggregated pipeline capacities and lengths between onshore regions.
+
+Description
+-----------
+
+Utilities to download, load and cluster global natural gas pipeline datasets
+for use with PyPSA-Earth. This module supports two source datasets:
+`GGIT` and `IGGIELGN`. It provides helpers to normalise pipeline diameters and
+capacities, clean geometry, assign pipelines to onshore regions, and aggregate
+inter-state pipeline capacities.
 """
 
 import logging
-
-logger = logging.getLogger(__name__)
-
 import os
-import zipfile
 from pathlib import Path
+from typing import Any, List, Union
 
-import fiona
 import geopandas as gpd
-import matplotlib.colors as colors
-import matplotlib.pyplot as plt
 import pandas as pd
 from _helpers import (
     BASE_DIR,
     content_retrieve,
     progress_retrieve,
-    three_2_two_digits_country,
-    two_2_three_digits_country,
+    read_csv_nafix,
 )
-from build_shapes import gadm
-from matplotlib.lines import Line2D
 from pyproj import CRS
 from pypsa.geo import haversine_pts
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, MultiLineString, Point
 from shapely.ops import unary_union
-from shapely.validation import make_valid
 
-if __name__ == "__main__":
-    if "snakemake" not in globals():
-        from _helpers import mock_snakemake
-
-        snakemake = mock_snakemake(
-            "prepare_gas_network",
-            simpl="",
-            clusters="4",
-        )
-
-    # configure_logging(snakemake)
-
-    # run = snakemake.config.get("run", {})
-    # RDIR = run["name"] + "/" if run.get("name") else ""
-    # store_path_data = Path.joinpath(Path().cwd(), "data")
-    # country_list = country_list_to_geofk(snakemake.config["countries"])'
+logger = logging.getLogger(__name__)
 
 
-def download_IGGIELGN_gas_network():
-    """
-    Downloads a global dataset for gas networks as .xlsx.
-
-    The following xlsx file was downloaded from the webpage
-    https://globalenergymonitor.org/projects/global-gas-infrastructure-tracker/
-    The dataset contains 3144 pipelines.
-    """
-
-    url = "https://zenodo.org/record/4767098/files/IGGIELGN.zip"
-
-    # Save locations
-    zip_fn = Path(os.path.join(BASE_DIR, "IGGIELGN.zip"))
-    to_fn = Path(os.path.join(BASE_DIR, "data/gas_network/scigrid-gas"))
-
-    logger.info(f"Downloading databundle from '{url}'.")
-    progress_retrieve(url, zip_fn)
-
-    logger.info(f"Extracting databundle.")
-    zipfile.ZipFile(zip_fn).extractall(to_fn)
-
-    zip_fn.unlink()
-
-    logger.info(f"Gas infrastructure data available in '{to_fn}'.")
-
-
-def download_GGIT_gas_network():
-    """
-    Downloads a global dataset for gas networks as .xlsx.
-
-    The following xlsx file was downloaded from the webpage
-    https://globalenergymonitor.org/projects/global-gas-infrastructure-tracker/
-    The dataset contains 3144 pipelines.
-    """
-    url = "https://github.com/pypsa-meets-earth/temporary_storage/raw/refs/heads/main/datasets/GEM-GGIT-Gas-Pipelines-December-2022.xlsx"
-    GGIT_gas_pipeline = pd.read_excel(
-        content_retrieve(url),
-        index_col=0,
-        sheet_name="Gas Pipelines 2022-12-16",
-        header=0,
-    )
-
-    return GGIT_gas_pipeline
-
-
-def diameter_to_capacity(pipe_diameter_mm):
+def diameter_to_capacity(pipe_diameter_mm: int) -> int:
     """
     Calculate pipe capacity in MW based on diameter in mm.
 
@@ -108,6 +76,16 @@ def diameter_to_capacity(pipe_diameter_mm):
 
     Based on p.15 of
     https://gasforclimate2050.eu/wp-content/uploads/2020/07/2020_European-Hydrogen-Backbone_Report.pdf
+
+    Parameters
+    ----------
+    pipe_diameter_mm: int
+        Diameter of gas pipeline in mm
+
+    Returns
+    -------
+    int
+        Pipe capacity in MW
     """
     # slopes definitions
     m0 = (1500 - 0) / (500 - 0)
@@ -131,15 +109,47 @@ def diameter_to_capacity(pipe_diameter_mm):
         return a3 + m3 * pipe_diameter_mm
 
 
-def inch_to_mm(len_inch):
+def inch_to_mm(len_inch: float) -> float:
+    """
+    Convert a length from inches to millimetres.
+
+    Parameters
+    ----------
+    len_inch : float
+        Length in inches.
+
+    Returns
+    -------
+    float
+        Length in millimetres.
+    """
     return len_inch / 0.0393701
 
 
-def bcm_to_MW(cap_bcm):
+def bcm_to_MW(cap_bcm: float) -> float:
+    """
+    Convert volumetric capacity in bcm/year to power in MW.
+
+    Parameters
+    ----------
+    cap_bcm : float
+        Capacity in billion cubic metres per year.
+
+    Returns
+    -------
+    float
+        Equivalent average power in MW.
+    """
     return cap_bcm * 9769444.44 / 8760
 
 
-def correct_Diameter_col(value):
+def correct_Diameter_col(value: Any) -> float:
+    """
+    Parse and average compound pipeline diameter values.
+
+    Handles diameter strings containing commas, slashes or dashes by splitting
+    the string into numeric parts and returning the mean.
+    """
     value = str(value)
     # Check if the value contains a comma
     if "," in value:
@@ -162,7 +172,22 @@ def correct_Diameter_col(value):
         return float(value)
 
 
-def prepare_GGIT_data(GGIT_gas_pipeline):
+def prepare_GGIT_data(GGIT_gas_pipeline: pd.DataFrame) -> gpd.GeoDataFrame:
+    """
+    Clean and normalise the GGIT pipeline dataset.
+
+    Parameters
+    ----------
+    GGIT_gas_pipeline : pandas.DataFrame
+        Raw GGIT pipeline table read from the Excel source.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        GeoDataFrame containing valid geometries, corrected diameter values,
+        and capacities expressed in MW.
+    """
+
     df = GGIT_gas_pipeline.copy().reset_index()
 
     # Drop rows containing "--" in the 'WKTFormat' column
@@ -214,7 +239,21 @@ def prepare_GGIT_data(GGIT_gas_pipeline):
     return df
 
 
-def load_IGGIELGN_data(fn):
+def load_IGGIELGN_data(fn: Path) -> gpd.GeoDataFrame:
+    """
+    Load and flatten the IGGIELGN gas pipeline dataset.
+
+    Parameters
+    ----------
+    fn : pathlib.Path
+        Path to the IGGIELGN GeoJSON/GeoPackage file.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        GeoDataFrame with flattened parameter columns and dropped raw
+        metadata fields.
+    """
     df = gpd.read_file(fn)
     param = df.param.apply(pd.Series)
     method = df.method.apply(pd.Series)[["diameter_mm", "max_cap_M_m3_per_d"]]
@@ -227,12 +266,37 @@ def load_IGGIELGN_data(fn):
 
 
 def prepare_IGGIELGN_data(
-    df,
-    length_factor=1.5,
-    correction_threshold_length=4,
-    correction_threshold_p_nom=8,
-    bidirectional_below=10,
-):  # Taken from pypsa-eur and adapted
+    df: gpd.GeoDataFrame,
+    length_factor: float = 1.5,
+    correction_threshold_length: float = 4,
+    correction_threshold_p_nom: float = 8,
+    bidirectional_below: float = 10,
+) -> gpd.GeoDataFrame:  # Taken from pypsa-eur and adapted
+    """
+    Process IGGIELGN pipeline data and infer missing attributes.
+
+    Parameters
+    ----------
+    df : geopandas.GeoDataFrame
+        Raw IGGIELGN pipeline GeoDataFrame.
+    length_factor : float, optional
+        Multiplier applied to haversine-based distances when correcting
+        reported line lengths.
+    correction_threshold_length : float, optional
+        Threshold ratio for when the reported length is replaced by the
+        haversine-based length.
+    correction_threshold_p_nom : float, optional
+        Threshold ratio for when reported capacity is corrected using
+        diameter-based capacity estimates.
+    bidirectional_below : float, optional
+        Line length (km) below which pipelines are assumed bidirectional.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        Cleaned pipeline GeoDataFrame with normalized capacity, length, and
+        bidirectionality attributes.
+    """
     # extract start and end from LineString
     df["point0"] = df.geometry.apply(lambda x: Point(x.coords[0]))
     df["point1"] = df.geometry.apply(lambda x: Point(x.coords[-1]))
@@ -307,11 +371,26 @@ def prepare_IGGIELGN_data(
     return df
 
 
-def load_bus_region(onshore_path, pipelines):
+def load_bus_region(
+    onshore_path: str, pipelines: gpd.GeoDataFrame
+) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """
     Load pypsa-earth-sec onshore regions.
 
     TODO: Think about including Offshore regions but only for states that have offshore pipelines.
+    Parameters
+    ----------
+    onshore_path: str
+        Path to the onshore regions shapefile.
+    pipelines: gpd.GeoDataFrame
+        GeoDataFrame of the pipeline data.
+
+    Returns:
+        bus_regions_onshore: gpd.GeoDataFrame
+            GeoDataFrame of onshore bus regions with a `gadm_id` column.
+        country_borders: gpd.GeoDataFrame
+            Merged onshore region geodataframe.
+
     """
     bus_regions_onshore = gpd.read_file(onshore_path)
     # Convert CRS to EPSG:3857 so we can measure distances
@@ -329,8 +408,27 @@ def load_bus_region(onshore_path, pipelines):
     return bus_regions_onshore, country_borders
 
 
-def get_states_in_order(pipeline, bus_regions_onshore):
-    states_p = []
+def get_states_in_order(
+    pipeline: Union[LineString, MultiLineString],
+    bus_regions_onshore: gpd.GeoDataFrame,
+) -> list[str]:
+    """
+    Determine the ordered onshore regions traversed by a pipeline.
+
+    Parameters
+    ----------
+    pipeline : shapely.geometry.LineString or MultiLineString
+        Pipeline geometry to sample along its route.
+    bus_regions_onshore : geopandas.GeoDataFrame
+        Onshore region geometries with a `gadm_id` column.
+
+    Returns
+    -------
+    list[str]
+        Ordered list of `gadm_id` values for the regions intersected by the
+        pipeline geometry.
+    """
+    states_p: List[str] = []
 
     if pipeline.geom_type == "LineString":
         # Interpolate points along the LineString with a given step size (e.g., 5)
@@ -368,7 +466,25 @@ def get_states_in_order(pipeline, bus_regions_onshore):
     return states_p
 
 
-def parse_states(pipelines, bus_regions_onshore):
+def parse_states(
+    pipelines: gpd.GeoDataFrame, bus_regions_onshore: gpd.GeoDataFrame
+) -> gpd.GeoDataFrame:
+    """
+    Parse which onshore regions each pipeline traverses.
+
+    Parameters
+    ----------
+    pipelines : geopandas.GeoDataFrame
+        Pipeline geometries with a `geometry` column.
+    bus_regions_onshore : geopandas.GeoDataFrame
+        Onshore regions with a `gadm_id` column.
+
+    Returns
+    -------
+    geopandas.GeoDataFrame
+        Input pipeline GeoDataFrame augmented with `states_passed`,
+        `amount_states_passed`, and `nodes` columns.
+    """
     # Parse the states of the points which are connected by the pipeline geometry object
     pipelines["nodes"] = None
     pipelines["states_passed"] = None
@@ -389,7 +505,34 @@ def parse_states(pipelines, bus_regions_onshore):
     return pipelines
 
 
-def cluster_gas_network(pipelines, bus_regions_onshore, length_factor):
+def cluster_gas_network(
+    pipelines: gpd.GeoDataFrame,
+    bus_regions_onshore: gpd.GeoDataFrame,
+    length_factor: float,
+) -> pd.DataFrame:
+    """
+    Aggregate interstate gas pipelines to bus-region clusters.
+
+    This function drops purely intrastatal pipelines, splits interstate
+    pipelines by region overlay, aggregates capacity by region pairs, and
+    computes a representative line length and GWkm metric.
+
+    Parameters
+    ----------
+    pipelines : geopandas.GeoDataFrame
+        Pipeline GeoDataFrame with `states_passed` and `amount_states_passed`.
+    bus_regions_onshore : geopandas.GeoDataFrame
+        Onshore region geometries used for overlay.
+    length_factor : float
+        Multiplier applied to the haversine distance between region centroids
+        to estimate pipeline length.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Aggregated pipeline table with columns `bus0`, `bus1`, `capacity`,
+        `length`, and `GWKm`.
+    """
     # drop innerstatal pipelines
     pipelines_interstate = pipelines.drop(
         pipelines.loc[pipelines.amount_states_passed < 2].index
@@ -417,6 +560,8 @@ def cluster_gas_network(pipelines, bus_regions_onshore, length_factor):
         pipelines_per_state = pipelines_interstate.loc[:, column_set].reset_index(
             drop=True
         )
+    else:
+        raise ValueError("gas network_data must be 'GGIT' or 'IGGIELGN'")
 
     # Explode the column containing lists of tuples
     df_exploded = pipelines_per_state.explode("nodes").reset_index(drop=True)
@@ -432,7 +577,7 @@ def cluster_gas_network(pipelines, bus_regions_onshore, length_factor):
     df_exploded.reset_index(drop=True, inplace=True)
 
     # Custom function to check if value in column 'gadm_id' exists in either column 'bus0' or column 'bus1'
-    def check_existence(row):
+    def check_existence(row: pd.Series) -> bool:
         return row["gadm_id"] in [row["bus0"], row["bus1"]]
 
     # Apply the custom function to each row and keep only the rows that satisfy the condition
@@ -642,64 +787,90 @@ def cluster_gas_network(pipelines, bus_regions_onshore, length_factor):
 #     fig.savefig(snakemake.output.gas_network_fig_2, dpi=300, bbox_inches="tight")
 
 
-if not snakemake.params.custom_gas_network:
-    if snakemake.params.gas_config["network_data"] == "GGIT":
-        pipelines = download_GGIT_gas_network()
-        pipelines = prepare_GGIT_data(pipelines)
+if __name__ == "__main__":
+    if "snakemake" not in globals():
+        from _helpers import mock_snakemake
 
-    elif snakemake.params.gas_config["network_data"] == "IGGIELGN":
-        download_IGGIELGN_gas_network()
-
-        gas_network = os.path.join(
-            BASE_DIR, "data/gas_network/scigrid-gas/data/IGGIELGN_PipeSegments.geojson"
+        snakemake = mock_snakemake(
+            "prepare_gas_network",
+            simpl="",
+            clusters="4",
         )
 
-        pipelines = load_IGGIELGN_data(gas_network)
-        pipelines = prepare_IGGIELGN_data(pipelines)
+    # configure_logging(snakemake)
 
-    bus_regions_onshore = load_bus_region(snakemake.input.regions_onshore, pipelines)[0]
-    bus_regions_onshore.geometry = bus_regions_onshore.geometry.buffer(0)
-    country_borders = load_bus_region(snakemake.input.regions_onshore, pipelines)[1]
+    # run = snakemake.config.get("run", {})
+    # RDIR = run["name"] + "/" if run.get("name") else ""
+    # store_path_data = Path.joinpath(Path().cwd(), "data")
+    # country_list = country_list_to_geofk(snakemake.config["countries"])'
 
-    pipelines = parse_states(pipelines, bus_regions_onshore)
+    if not snakemake.params.custom_gas_network:
+        if snakemake.params.gas_config["network_data"] == "GGIT":
+            pipelines = read_csv_nafix(snakemake.input.ggit_raw, index_col=0)
+            pipelines = prepare_GGIT_data(pipelines)
 
-    if len(pipelines.loc[pipelines.amount_states_passed >= 2]) > 0:
-        # TODO: plotting should be a extra rule!
-        # plot_gas_network(pipelines, country_borders, bus_regions_onshore)
+        elif snakemake.params.gas_config["network_data"] == "IGGIELGN":
+            gas_network = os.path.join(
+                BASE_DIR,
+                "data/gas_network/scigrid-gas/data/IGGIELGN_PipeSegments.geojson",
+            )
 
-        pipelines = cluster_gas_network(
-            pipelines, bus_regions_onshore, length_factor=1.25
-        )
+            pipelines = load_IGGIELGN_data(gas_network)
+            pipelines = prepare_IGGIELGN_data(pipelines)
+        else:
+            raise ValueError("gas network_data must be 'GGIT' or 'IGGIELGN'")
 
-        # Conversion of GADM id to from 3 to 2-digit
-        # pipelines["bus0"] = pipelines["bus0"].apply(
-        #     lambda id: three_2_two_digits_country(id[:3]) + id[3:]
-        # )
+        bus_regions_onshore = load_bus_region(
+            snakemake.input.regions_onshore, pipelines
+        )[0]
+        bus_regions_onshore.geometry = bus_regions_onshore.geometry.buffer(0)
+        country_borders = load_bus_region(snakemake.input.regions_onshore, pipelines)[1]
 
-        # pipelines["bus1"] = pipelines["bus1"].apply(
-        #     lambda id: three_2_two_digits_country(id[:3]) + id[3:]
-        # )
+        pipelines = parse_states(pipelines, bus_regions_onshore)
 
-        pipelines.to_csv(snakemake.output.clustered_gas_network, index=False)
+        if len(pipelines.loc[pipelines.amount_states_passed >= 2]) > 0:
+            # TODO: plotting should be a extra rule!
+            # plot_gas_network(pipelines, country_borders, bus_regions_onshore)
 
-        # TODO: plotting should be a extra rule!
-        # plot_clustered_gas_network(pipelines, bus_regions_onshore)
+            pipelines = cluster_gas_network(
+                pipelines, bus_regions_onshore, length_factor=1.25
+            )
 
-        average_length = pipelines["length"].mean()
-        print("average_length = ", average_length)
+            # Conversion of GADM id to from 3 to 2-digit
+            # pipelines["bus0"] = pipelines["bus0"].apply(
+            #     lambda id: three_2_two_digits_country(id[:3]) + id[3:]
+            # )
 
-        total_system_capacity = pipelines["GWKm"].sum()
-        print("total_system_capacity = ", total_system_capacity)
+            # pipelines["bus1"] = pipelines["bus1"].apply(
+            #     lambda id: three_2_two_digits_country(id[:3]) + id[3:]
+            # )
 
-    else:
-        bus_regions_onshore["country"] = bus_regions_onshore["gadm_id"]
-        print(
-            "The following countries have no existing Natural Gas network between the chosen bus regions:\n"
-            + ", ".join(bus_regions_onshore.country.unique().tolist())
-        )
+            pipelines.to_csv(snakemake.output.clustered_gas_network, index=False)
 
-        # Create an empty DataFrame with the specified column names
-        pipelines = {"bus0": [], "bus1": [], "capacity": [], "length": [], "GWKm": []}
+            # TODO: plotting should be a extra rule!
+            # plot_clustered_gas_network(pipelines, bus_regions_onshore)
 
-        pipelines = pd.DataFrame(pipelines)
-        pipelines.to_csv(snakemake.output.clustered_gas_network, index=False)
+            average_length = pipelines["length"].mean()
+            print("average_length = ", average_length)
+
+            total_system_capacity = pipelines["GWKm"].sum()
+            print("total_system_capacity = ", total_system_capacity)
+
+        else:
+            bus_regions_onshore["country"] = bus_regions_onshore["gadm_id"]
+            print(
+                "The following countries have no existing Natural Gas network between the chosen bus regions:\n"
+                + ", ".join(bus_regions_onshore.country.unique().tolist())
+            )
+
+            # Create an empty DataFrame with the specified column names
+            pipelines = {
+                "bus0": [],
+                "bus1": [],
+                "capacity": [],
+                "length": [],
+                "GWKm": [],
+            }
+
+            pipelines = pd.DataFrame(pipelines)
+            pipelines.to_csv(snakemake.output.clustered_gas_network, index=False)
