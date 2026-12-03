@@ -3009,9 +3009,11 @@ def add_cooling(
             "absorption chiller": abch_cooling_cop,
         }
 
-        # Add air conditioners
+        # For air conditioners, COP profiles are defined using 1/EIR
+        # so they need to be scaled with the rated efficiency
         efficiency = (
             cop["air conditioner"][c_nodes[name]]
+            * cooling_costs.at["air conditioner", "efficiency"]
             if options["time_dep_hp_cop"]
             else cooling_costs.at["air conditioner", "efficiency"]
         )
@@ -3034,8 +3036,9 @@ def add_cooling(
         # Add heat pumps working in a cooling mode
         efficiency = (
             cop["heat pump cooling"][c_nodes[name]]
+            * cooling_costs.at["air source heat pump", "efficiency"]
             if options["time_dep_hp_cop"]
-            else cooling_costs.at["heat pump cooling", "efficiency"]
+            else cooling_costs.at["air source heat pump", "efficiency"]
         )
 
         n.add(
