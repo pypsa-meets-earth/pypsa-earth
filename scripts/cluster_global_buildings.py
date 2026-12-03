@@ -1,13 +1,53 @@
-# -*- coding: utf-8 -*-
 # SPDX-FileCopyrightText:  PyPSA-Earth Authors
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# -*- coding: utf-8 -*-
+
 """
-This script processes global building data to calculate solar rooftop area.
+Clusters global building footprints to onshore bus regions and estimates usable
+solar rooftop PV area.
+
+Relevant Settings
+-----------------
+
+```yaml
+crs:
+  distance_crs:
+  geo_crs:
+sector:
+  solar_rooftop:
+    enable:
+    install_ratio:
+    tolerance:
+```
+
+Inputs
+------
+
+- `data/global_buildings/{country}_global_buildings_raw.parquet`: Country-level
+  building footprints containing area (`area`) and centroid coordinates (`x`, `y`).
+- `resources/{run}/bus_regions/regions_onshore_elec_s{simpl}_{clusters}.geojson`:
+  Onshore bus Voronoi/GADM shapes used for spatial aggregation.
+
+Outputs
+-------
+
+- `resources/{run}/solar_rooftop/solar_rooftop_layout_elec_s{simpl}_{clusters}_{country}.csv`:
+  Aggregated usable solar rooftop area per onshore bus region.
+
+Description
+-----------
+
+Processes country-level global building data to compute the usable rooftop area
+available for solar PV installations based on size-dependent installation ratios,
+then spatially assigns each building to its intersecting (or nearest within
+`tolerance` km) onshore bus shape and writes the aggregated area per region to CSV.
 """
 
-import country_converter as coco
+from __future__ import annotations
+
+import os
+from typing import Any
+
 import geopandas as gpd
 import numpy as np
 import pandas as pd
@@ -17,44 +57,47 @@ from _helpers import (
 )
 from shapely import Point
 
-cc = coco.CountryConverter()
-
 logger = create_logger(__name__)
 
 
 def calculate_solar_rooftop_area(
-    df,
-    country_code,
-    shapes,
-    output,
-    crs,
-    install_ratio,
-    tolerance=100,
-):
+    df: pd.DataFrame,
+    country_code: str,
+    shapes: gpd.GeoDataFrame,
+    output: str | os.PathLike,
+    crs: dict[str, Any],
+    install_ratio: dict[float, float],
+    tolerance: float = 100,
+) -> None:
     """
-    Calculates the usable solar rooftop area for buildings within a country, considering
-    that only a portion of each rooftop can be allocated for PV installation based on its size.
-    Smaller buildings are less likely to host PV systems, while larger buildings can dedicate
-    a greater share of their rooftop to PVs. This approach is based on the methodology
-    described in a paper by Hideaki Obane (https://eneken.ieej.or.jp/data/12710.pdf).
+    Calculate the usable solar rooftop area for buildings within a country.
+
+    Only a portion of each rooftop can be allocated for PV installation based on
+    its size: smaller buildings host lower PV shares while larger buildings can
+    dedicate a greater share of their rooftop. This follows the methodology of
+    Hideaki Obane (https://eneken.ieej.or.jp/data/12710.pdf).
 
     Parameters
     ----------
-    df : pandas.DataFrame
-        DataFrame containing building areas and center points.
+    df : pd.DataFrame
+        DataFrame containing building areas (`area`) and centroid geometries
+        (`center`).
     country_code : str
-        The ISO2 country code.
-    shapes : geopandas.GeoDataFrame
-        GeoDataFrame of regional shapes with 'country' and 'geometry' columns.
-    output : str
-        The file path to save the calculated solar rooftop area.
-    crs : dict
-        A dictionary containing coordinate reference systems (CRS) for 'distance_crs' and 'geo_crs'.
-    install_ratio : dict
-        A dictionary mapping building area thresholds to solar installation ratios.
-    tolerance : int, optional
-        Maximum distance in kilometers for spatial join to find nearest shapes.
-        The default is 100.
+        ISO2 country code used to filter `shapes`.
+    shapes : gpd.GeoDataFrame
+        GeoDataFrame of regional shapes indexed by region `name` with
+        `"country"` and `"geometry"` columns.
+    output : str | os.PathLike
+        File path to save the calculated solar rooftop area CSV.
+    crs : dict[str, Any]
+        Dictionary containing coordinate reference systems for `"distance_crs"`
+        and `"geo_crs"`.
+    install_ratio : dict[float, float]
+        Mapping of minimum building area thresholds (in m^2) to usable solar
+        rooftop installation ratios.
+    tolerance : float, default 100
+        Maximum distance in kilometers for nearest-shape spatial join of
+        buildings not directly intersecting a region polygon.
     """
     distance_crs = crs["distance_crs"]
     geo_crs = crs["geo_crs"]
@@ -62,12 +105,12 @@ def calculate_solar_rooftop_area(
     keys = np.array(sorted(install_ratio.keys()))
     values = np.array([install_ratio[k] for k in keys])
 
-    def get_ratio(area):
+    def get_ratio(area: float) -> float:
         # find the largest key <= area
-        idx = np.searchsorted(keys, area, side="right") - 1
+        idx = int(np.searchsorted(keys, area, side="right")) - 1
         if idx < 0:
-            return np.nan  # or 0 if you prefer a default
-        return values[idx]
+            return np.nan
+        return float(values[idx])
 
     df["usefull_area"] = df["area"] * df["area"].apply(get_ratio)
     gdf = gpd.GeoDataFrame(df, geometry="center", crs=geo_crs).to_crs(distance_crs)

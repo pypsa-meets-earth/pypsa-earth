@@ -24,6 +24,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Add module/function NumPy-style docstrings and Python 3.10+ type hints to `scripts/add_export.py` and `scripts/cluster_global_buildings.py`; raise explicit `ValueError` on invalid export configuration options in `add_export.py` and remove unused `country_converter` import in `cluster_global_buildings.py` [PR #PLACEHOLDER](https://github.com/pypsa-meets-earth/pypsa-earth/pull/PLACEHOLDER)
+
 * Use the built-in PyPSA time segmentation in `prepare_network`, which also fixes the segmentation option with tsam v3+ [PR #2150](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2150)
 
 * Retrieve the number of registered vehicles from the WHO GHO OData API, as the legacy Athena API used in `retrieve_transport_data_input` is no longer available [PR #2118](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2118)
