@@ -3547,7 +3547,8 @@ def add_residential(
 
     # Assuming that all cooling load is supplied by air conditioners
     links_aircon = n.links.query("carrier.str.contains('air condit')")
-    cop_aircon = n.links_t.efficiency[links_aircon.index]
+    # TODO Efficiency can be calculated directly instead reading from the network
+    cop_aircon = n.get_switchable_as_dense("Link", "efficiency")[links_aircon.index]
     cool_load = (
         n.loads_t.p_set[links_aircon.bus1].rename(
             dict(zip(links_aircon.bus1, links_aircon.bus0)), axis="columns"
@@ -3556,7 +3557,8 @@ def add_residential(
             dict(zip(links_aircon.index, links_aircon.bus0)), axis="columns"
         )
     ).rename(dict(zip(links_aircon.bus1, links_aircon.bus0)), axis="columns")
-    n.loads_t.p_set.loc[:, buses] -= cool_load
+    # buses without air conditioners (e.g. cooling disabled) are left unchanged
+    n.loads_t.p_set.loc[:, buses] -= cool_load.reindex(columns=buses, fill_value=0)
 
     profile_pu = normalize_by_country(n.loads_t.p_set[buses]).fillna(0)
     n.loads_t.p_set.loc[:, buses] = p_set_from_scaling(
