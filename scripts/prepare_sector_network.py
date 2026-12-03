@@ -4,6 +4,243 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # -*- coding: utf-8 -*-
+"""
+Adds sector based technologies to the PyPSA network
+
+Relevant Settings
+-----------------
+
+```yaml
+
+    sector:
+        enable:
+            heat:
+            biomass:
+            industry:
+            shipping:
+            aviation:
+            land_transport:
+            rail_transport:
+            agriculture:
+            residential:
+            services:
+
+        gas:
+            spatial_gas:
+            network:
+            network_data:
+            network_data_GGIT_status:
+
+        hydrogen:
+            network:
+            H2_retrofit_capacity_per_CH4:
+            network_limit:
+            network_routes:
+            gas_network_repurposing:
+            underground_storage:
+            hydrogen_colors:
+            set_color_shares:
+            blue_share:
+            pink_share:
+            production_technologies:
+
+        coal:
+            spatial_coal:
+            shift_to_elec:
+
+        lignite:
+            spatial_lignite:
+
+        oil:
+            spatial_oil:
+
+        ammonia:
+            enable:
+            spatial_ammonia:
+            production_year:
+            gas_MWh_per_tNH3:
+            elec_MWh_per_tNH3:
+            co2_t_per_tNH3:
+
+        # ------------------- HEAT SECTOR -------------------
+
+        district_heating:
+            potential:
+            progress:
+            district_heating_loss:
+        reduce_space_heat_exogenously:
+        reduce_space_heat_exogenously_factor:
+        space_heat_share:
+
+        tes:
+        tes_tau:
+            decentral:
+            central:
+        boilers:
+        oil_boilers:
+        chp:
+        micro_chp:
+        solar_thermal:
+        heat_pump_sink_T:
+        time_dep_hp_cop:
+        solar_cf_correction:
+
+        # ------------------- LAND TRANSPORT SECTOR -------------------
+
+        bev_plug_to_wheel_efficiency:
+        bev_charge_efficiency:
+        transport_heating_deadband_upper:
+        transport_heating_deadband_lower:
+        ICE_lower_degree_factor:
+        ICE_upper_degree_factor:
+        EV_lower_degree_factor:
+        EV_upper_degree_factor:
+        bev_avail_max:
+        bev_avail_mean:
+        bev_dsm_restriction_value:
+        bev_dsm_restriction_time:
+        v2g:
+        bev_dsm:
+        bev_energy:
+        bev_availability:
+        transport_fuel_cell_efficiency:
+        transport_internal_combustion_efficiency:
+
+        land_transport_fuel_cell_share:
+        land_transport_electric_share:
+
+        dynamic_transport
+            enable:
+            land_transport_fuel_cell_share
+            land_transport_electric_share
+
+        # ------------------- BIOMASS SECTOR -------------------
+
+        biomass_transport:
+        biomass_transport_default_cost:
+        solid_biomass_potential:
+        biogas_potential:
+
+        # ------------------- ELECTRICITY DISTRIBUTION GRID -------------------
+
+        electricity_distribution_grid:
+        enable_electricity_connection_cost:
+        solar_rooftop:
+            enable:
+            kW_per_m2:
+            m2_per_person:
+            use_building_size:
+            tolerance:
+
+        home_battery:
+        transmission_efficiency
+            electricity distribution grid
+            efficiency_static:
+            H2 pipeline
+            efficiency_per_1000km:
+            compression_per_1000km:
+
+        # ------------------- SHIPPING & AVIATION SECTOR -------------------
+
+        shipping_hydrogen_liquefaction:
+        shipping_average_efficiency:
+        shipping_hydrogen_share:
+        airport_sizing_factor:
+        international_bunkers:
+
+        # ------------------- CCUS & CONVERSION OPTIONS -------------------
+
+        co2_network:
+        co2_sequestration_potential:
+        co2_sequestration_cost:
+
+        methanation:
+        helmeth:
+        dac:
+        cc_fraction:
+        cc:
+        fischer_tropsch:
+        min_part_load_fischer_tropsch:
+
+        # ------------------- INDUSTRY OPTIONS -------------------
+
+        industry_util_factor:
+
+        efficiency_heat_oil_to_elec:
+        efficiency_heat_biomass_to_elec:
+        efficiency_heat_gas_to_elec:
+
+        # ------------------- POWERPLANTS OPTIONS -------------------
+
+        conventional_generation:
+        keep_existing_capacities:
+
+        marginal_cost_storage:
+```
+
+Inputs
+------
+
+- ``resources/{SECDIR}/demand/transport_s{simpl}_{clusters}_{planning_horizons}.csv``: Transport demand per node and carrier for transport sectors (road, rail, aviation, shipping) if enabled.
+- ``resources/{SECDIR}/pattern_profiles/avail_profile_s{simpl}_{clusters}_{planning_horizons}.csv``: Availability profiles for the transport sector if enabled.
+- ``resources/{SECDIR}/pattern_profiles/dsm_profile_s{simpl}_{clusters}_{planning_horizons}.csv``: Demand-side management profiles for the transport sector if enabled.
+- ``resources/{SECDIR}/demand/nodal_transport_data_s{simpl}_{clusters}_{planning_horizons}.csv``: Nodal transport demand data for transport sectors if enabled.
+
+- ``resources/{SECDIR}/demand/heat/heat_demand_s{simpl}_{clusters}_{planning_horizons}.csv``: Heat demand per node for heat sector if enabled.
+- ``resources/{SECDIR}/demand/heat/ashp_cop_s{simpl}_{clusters}_{planning_horizons}.csv``: Coefficient of performance for air source heat pumps for heat sector if enabled.
+- ``resources/{SECDIR}/demand/heat/gshp_cop_s{simpl}_{clusters}_{planning_horizons}.csv``: Coefficient of performance for ground source heat pumps for heat sector if enabled.
+- ``resources/{SECDIR}/demand/heat/solar_thermal_s{simpl}_{clusters}_{planning_horizons}.csv``: Solar thermal availability profiles for heat sector if enabled.
+- ``resources/{SECDIR}/demand/heat/district_heat_share_s{simpl}_{clusters}_{planning_horizons}.csv``: District heat share per node for heat sector if enabled.
+
+- ``resources/{RDIR}/solar_rooftop/solar_rooftop_layout_elec_s{simpl}_{clusters}_{country}.csv``: Solar rooftop layout per country if enabled.
+
+- ``networks/{RDIR}/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.nc``: PyPSA network file for electricity sector.
+
+- ``resources/{RDIR}/costs_{planning_horizons}_sec.csv``: Cost parameters for sector technologies.
+
+- ``data/hydrogen_salt_cavern_potentials.csv``: Hydrogen salt cavern potentials per country.
+
+- ``resources/{SECDIR}/demand/heat/nodal_energy_heat_totals_s{simpl}_{clusters}_{planning_horizons}.csv``: Nodal energy totals if rail transport or agriculture sector is enabled.
+
+- ``resources/{SECDIR}/population_shares/pop_layout_elec_s{simpl}_{clusters}_{planning_horizons}.csv``: Population layout per node.
+
+- ``resources/{SECDIR}/demand/industrial_energy_demand_per_node_elec_s{simpl}_{clusters}_{planning_horizons}.csv``: Industrial energy demand per node if industry sector is enabled.
+
+- ``resources/{SECDIR}/energy_totals_{planning_horizons}.csv``: Energy totals per sector
+
+- ``resources/{SECDIR}/airports.csv``: Airport locations if aviation sector is enabled.
+
+- ``resources/{SECDIR}/ports.csv``: Port locations if shipping sector is enabled.
+
+- ``data/temp_hard_coded/biomass_transport_costs.csv``: Biomass transport costs if biomass sector is enabled.
+
+- ``resources/{RDIR}/bus_regions/regions_onshore_elec_s{simpl}_{clusters}.geojson``: GeoJSON file containing onshore regions.
+
+- ``resources/{SECDIR}/gas_network/gas_network_elec_s{simpl}_{clusters}.csv``: Gas network data if gas sector is enabled.
+
+Outputs
+-------
+- ``{RESDIR}/prenetworks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{sopts}_{planning_horizons}_{discountrate}.nc``: Prepared network file after adding sectoral technologies,
+
+
+Description
+-----------
+Add sector based technologies to the PyPSA network, including:
+- Carrier buses for fossil fuels (coal, oil, gas) and nuclear.
+- Electricity grid connection costs for solar and wind generators.
+- Hydrogen as an energy carrier, including production technologies, storage options, and a potential hydrogen network.
+- Battery storage and other storage technologies if enabled.
+- Rail transport technologies (e.g. electric and diesel trains) if the rail transport sector is enabled.
+- Land transport technologies (e.g. electric vehicles) if the land transport sectors are enabled.
+- Shipping and aviation sectors if enabled
+- Heat sector technologies (e.g. heat pumps, solar thermal) if the heat sector is enabled.
+- Industrial sector technologies if the industry sector is enabled.
+- Agriculture sector technologies if the agriculture sector is enabled.
+- Biomass supply chain technologies if biomass is used in any sector.
+- CO2 storage and direct air capture technologies if carbon capture or negative emissions are enabled.
+
+"""
+
 import logging
 import os
 import re
@@ -12,43 +249,38 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 import pypsa
-import pytz
-import ruamel.yaml
-import xarray as xr
 from _helpers import (
     BASE_DIR,
-    create_dummy_data,
     create_network_topology,
     cycling_shift,
     locate_bus,
     mock_snakemake,
-    prepare_costs,
+    read_csv_nafix,
     safe_divide,
     sanitize_carriers,
     sanitize_locations,
-    three_2_two_digits_country,
-    two_2_three_digits_country,
 )
 from prepare_network import add_co2limit
-from prepare_transport_data import prepare_transport_data
+from process_cost_data import prepare_costs
 
 logger = logging.getLogger(__name__)
 
 spatial = SimpleNamespace()
 
 
-def add_lifetime_wind_solar(n, costs):
-    """
-    Add lifetime for solar and wind generators.
-    """
-    for carrier in ["solar", "onwind", "offwind"]:
-        gen_i = n.generators.index.str.contains(carrier)
-        n.generators.loc[gen_i, "lifetime"] = costs.at[carrier, "lifetime"]
-
-
-def add_carrier_buses(n, carrier, nodes=None):
+def add_carrier_buses(n: pypsa.Network, carrier: str, nodes: list = None) -> None:
     """
     Add buses to connect e.g. coal, nuclear and oil plants.
+
+    Parameters
+    ----------
+    n: PyPSA Network
+        Network to which the carrier and buses will be added.
+    carrier: str
+        Name of the carrier to be added (e.g. 'coal', 'nuclear', 'oil').
+    nodes: list or pd.Index, optional
+        List of nodes to which the carrier buses will be added. If None, uses all nodes from spatial data for the given carrier.
+
     """
 
     if nodes is None:
@@ -64,22 +296,17 @@ def add_carrier_buses(n, carrier, nodes=None):
 
     n.add("Carrier", carrier, co2_emissions=costs.at[carrier, "CO2 intensity"])
 
-    n.madd("Bus", nodes, location=location, carrier=carrier)
+    n.add("Bus", nodes, location=location, carrier=carrier)
 
-    # initial fossil reserves
-    e_initial = (snakemake.params.fossil_reserves).get(carrier, 0) * 1e6
-    # capital cost could be corrected to e.g. 0.2 EUR/kWh * annuity and O&M
-    n.madd(
+    n.add(
         "Store",
         nodes + " Store",
         bus=nodes,
         e_nom_extendable=True,
-        e_cyclic=True if e_initial == 0 else False,
+        e_cyclic=True,
         carrier=carrier,
-        e_initial=e_initial,
     )
-
-    n.madd(
+    n.add(
         "Generator",
         nodes,
         bus=nodes,
@@ -89,90 +316,49 @@ def add_carrier_buses(n, carrier, nodes=None):
     )
 
 
-def add_generation(
-    n, costs, existing_capacities=0, existing_efficiencies=None, existing_nodes=None
-):
+def add_electricity_grid_connection(n: pypsa.Network, costs: pd.DataFrame) -> None:
     """
-    Adds conventional generation as specified in config.
+    Add electricity grid connection costs for solar and wind generators
 
-    Args:
-        n (network): PyPSA prenetwork
-        costs (dataframe): _description_
-        existing_capacities: dictionary containing installed capacities for conventional_generation technologies
-        existing_efficiencies: dictionary containing efficiencies for conventional_generation technologies
-        existing_nodes: dictionary containing nodes for conventional_generation technologies
+    Parameters
+    ----------
+    n: PyPSA Network
+        Network to which the grid connection costs will be added.
+    costs: pd.DataFrame
+        DataFrame containing the cost parameters, including 'electricity grid connection' costs.
 
-    Returns:
-        _type_: _description_
-    """ """"""
+    Returns
+    -------
+    None
+    """
+    carriers = ["onwind", "solar"]
 
-    logger.info("adding electricity generation")
+    gens = n.generators.index[n.generators.carrier.isin(carriers)]
 
-    # Not required, because nodes are already defined in "nodes"
-    # nodes = pop_layout.index
-
-    fallback = {"OCGT": "gas", "CCGT": "gas"}
-    conventionals = options.get("conventional_generation", fallback)
-
-    for generator, carrier in conventionals.items():
-        add_carrier_buses(n, carrier)
-        carrier_nodes = vars(spatial)[carrier].nodes
-        link_names = spatial.nodes + " " + generator
-        n.madd(
-            "Link",
-            link_names,
-            bus0=carrier_nodes,
-            bus1=spatial.nodes,
-            bus2="co2 atmosphere",
-            marginal_cost=costs.at[generator, "efficiency"]
-            * costs.at[generator, "VOM"],  # NB: VOM is per MWel
-            # NB: fixed cost is per MWel
-            capital_cost=costs.at[generator, "efficiency"]
-            * costs.at[generator, "fixed"],
-            p_nom_extendable=(
-                True
-                if generator
-                in snakemake.params.electricity.get("extendable_carriers", dict()).get(
-                    "Generator", list()
-                )
-                else False
-            ),
-            p_nom=(
-                (
-                    existing_capacities[generator] / existing_efficiencies[generator]
-                ).reindex(link_names, fill_value=0)
-                if not existing_capacities == 0
-                else 0
-            ),  # NB: existing capacities are MWel
-            carrier=generator,
-            efficiency=(
-                existing_efficiencies[generator].reindex(
-                    link_names, fill_value=costs.at[generator, "efficiency"]
-                )
-                if existing_efficiencies is not None
-                else costs.at[generator, "efficiency"]
-            ),
-            efficiency2=costs.at[carrier, "CO2 intensity"],
-            lifetime=costs.at[generator, "lifetime"],
-        )
-
-        # remove newly added links that have no capacity and are not extendable
-        to_remove = n.links.query(
-            "carrier == @carrier & p_nom == 0 & not p_nom_extendable"
-        ).index
-        n.mremove("Link", to_remove)
-
-        # set the "co2_emissions" of the carrier to 0, as emissions are accounted by link efficiency separately (efficiency to 'co2 atmosphere' bus)
-        n.carriers.loc[carrier, "co2_emissions"] = 0
+    n.generators.loc[gens, "capital_cost"] += costs.at[
+        "electricity grid connection", "fixed"
+    ]
+    logger.info("Added electricity grid connection costs for solar and wind generators")
 
 
-def H2_liquid_fossil_conversions(n, costs):
+def H2_liquid_fossil_conversions(n: pypsa.Network, costs: pd.DataFrame) -> None:
     """
     Function to add conversions between H2 and liquid fossil Carrier and bus is
     added in add_oil, which later on might be switched to add_generation.
+
+    Parameters
+    ----------
+    n: PyPSA Network
+        Network to which the conversions will be added.
+    costs: pd.DataFrame
+        DataFrame containing the cost and efficiency parameters for the conversions.
+
+    Returns
+    -------
+    None
     """
 
-    n.madd(
+    n.add(
         "Link",
         spatial.nodes + " Fischer-Tropsch",
         bus0=spatial.nodes + " H2",
@@ -195,13 +381,29 @@ def H2_liquid_fossil_conversions(n, costs):
     )
 
 
-def add_hydrogen(n, costs):
-    "function to add hydrogen as an energy carrier with its conversion technologies from and to AC"
+def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
+    """
+    Function to add hydrogen as an energy carrier with its conversion technologies from and to AC.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The PyPSA network to which hydrogen components will be added.
+    costs : pd.DataFrame
+        DataFrame containing the cost and efficiency parameters for hydrogen technologies.
+
+    Returns
+    -------
+    None
+    """
+    # Remove existing H2 carrier and related components that are added in electricity only model
+    remove_carrier_related_components(n, carriers_to_drop=["H2"])
+
     logger.info("Adding hydrogen")
 
     n.add("Carrier", "H2")
 
-    n.madd(
+    n.add(
         "Bus",
         spatial.nodes + " H2",
         location=spatial.nodes,
@@ -427,7 +629,7 @@ def add_hydrogen(n, costs):
 
         for color, techs in color_techs.items():
             if set(h2_techs) & set(techs):
-                n.madd(
+                n.add(
                     "Bus",
                     spatial.nodes + f" {color}",
                     location=spatial.nodes,
@@ -435,7 +637,7 @@ def add_hydrogen(n, costs):
                     x=n.buses.loc[list(spatial.nodes)].x.values,
                     y=n.buses.loc[list(spatial.nodes)].y.values,
                 )
-                n.madd(
+                n.add(
                     "Link",
                     spatial.nodes + f" {color}",
                     bus0=spatial.nodes + f" {color}",
@@ -456,25 +658,32 @@ def add_hydrogen(n, costs):
             else spatial.nodes + " H2"
         )
 
-        n.madd(
-            "Link",
-            spatial.nodes + " " + h2_tech,
-            bus0=params["bus0"],
-            bus1=bus1,
-            bus2=params.get("bus2", None),
-            bus3=params.get("bus3", None),
-            bus4=params.get("bus4", None),
-            p_nom_extendable=True,
-            carrier=h2_tech,
-            efficiency=params["efficiency"],
-            efficiency2=params.get("efficiency2", 1.0),
-            efficiency3=params.get("efficiency3", 1.0),
-            efficiency4=params.get("efficiency4", 1.0),
-            capital_cost=costs.at[params["cost_name"], "fixed"],
-            lifetime=costs.at[params["cost_name"], "lifetime"],
-        )
+        # Base parameters (always present)
+        link_kwargs = {
+            "bus0": params["bus0"],
+            "bus1": bus1,
+            "p_nom_extendable": True,
+            "carrier": h2_tech,
+            "efficiency": params["efficiency"],
+            "capital_cost": costs.at[params["cost_name"], "fixed"],
+            "lifetime": costs.at[params["cost_name"], "lifetime"],
+        }
 
-    n.madd(
+        # Optional parameters (only add if present)
+        for key in [
+            "bus2",
+            "bus3",
+            "bus4",
+            "efficiency2",
+            "efficiency3",
+            "efficiency4",
+        ]:
+            if key in params:
+                link_kwargs[key] = params[key]
+
+        n.add("Link", spatial.nodes + " " + h2_tech, **link_kwargs)
+
+    n.add(
         "Link",
         spatial.nodes + " H2 Fuel Cell",
         bus0=spatial.nodes + " H2",
@@ -488,11 +697,30 @@ def add_hydrogen(n, costs):
         lifetime=costs.at["fuel cell", "lifetime"],
     )
 
-    cavern_nodes = pd.DataFrame()
+    if snakemake.params.sector_options["hydrogen"].get("h2_turbine", False):
+        # Assumption:
+        # Hydrogen turbines are approximated using OCGT techno-economic parameters,
+        # as both represent open-cycle gas turbines.
+        # This is a proxy due to limited data availability for dedicated H2 turbines (didn't find suitable in technology data).
+        # TODO: Update with dedicated H2 turbine parameters when available.
+        n.add(
+            "Link",
+            spatial.nodes + " H2 turbine",
+            bus0=spatial.nodes + " H2",
+            bus1=spatial.nodes,
+            p_nom_extendable=True,
+            carrier="H2 turbine",
+            efficiency=costs.at["OCGT", "efficiency"],
+            capital_cost=costs.at["OCGT", "fixed"]
+            * costs.at["OCGT", "efficiency"],  # NB: fixed cost is per MWel
+            marginal_cost=costs.at["OCGT", "VOM"],
+            lifetime=costs.at["OCGT", "lifetime"],
+        )
 
-    if snakemake.params.sector_options["hydrogen"]["underground_storage"]:
+    if snakemake.params.sector_options["hydrogen"]["underground_storage"]["enabled"]:
         if snakemake.params.h2_underground:
-            custom_cavern = pd.read_csv(
+            cavern_nodes = pd.DataFrame()
+            custom_cavern = read_csv_nafix(
                 os.path.join(
                     BASE_DIR,
                     "data/custom/h2_underground_{0}_{1}.csv".format(
@@ -514,124 +742,57 @@ def add_hydrogen(n, costs):
 
             # n.add("Carrier", "H2 UHS")
 
-            n.madd(
-                "Bus",
-                spatial.nodes + " H2 UHS",
-                location=spatial.nodes,
-                carrier="H2 UHS",
-                x=n.buses.loc[list(spatial.nodes)].x.values,
-                y=n.buses.loc[list(spatial.nodes)].y.values,
-            )
-
-            n.madd(
+            n.add(
                 "Store",
                 cavern_nodes.index + " H2 UHS",
-                bus=cavern_nodes.index + " H2 UHS",
+                bus=cavern_nodes.index + " H2",
                 e_nom_extendable=True,
                 e_nom_max=h2_pot.values,
                 e_cyclic=True,
                 carrier="H2 UHS",
                 capital_cost=h2_capital_cost,
-            )
-
-            n.madd(
-                "Link",
-                spatial.nodes + " H2 UHS charger",
-                bus0=spatial.nodes + " H2",
-                bus1=spatial.nodes + " H2 UHS",
-                carrier="H2 UHS charger",
-                # efficiency=costs.at["battery inverter", "efficiency"] ** 0.5,
-                # capital_cost=costs.at["battery inverter", "fixed"],
-                p_nom_extendable=True,
-                # lifetime=costs.at["battery inverter", "lifetime"],
-            )
-
-            n.madd(
-                "Link",
-                spatial.nodes + " H2 UHS discharger",
-                bus0=spatial.nodes + " H2 UHS",
-                bus1=spatial.nodes + " H2",
-                carrier="H2 UHS discharger",
-                efficiency=1,
-                # capital_cost=costs.at["battery inverter", "fixed"],
-                p_nom_extendable=True,
-                # lifetime=costs.at["battery inverter", "lifetime"],
+                lifetime=costs.at["hydrogen storage underground", "lifetime"],
             )
 
         else:
-            h2_salt_cavern_potential = pd.read_csv(
-                snakemake.input.h2_cavern, index_col=0
-            ).squeeze()
-            h2_cavern_ct = h2_salt_cavern_potential[~h2_salt_cavern_potential.isna()]
-            cavern_nodes = n.buses[n.buses.country.isin(h2_cavern_ct.index)]
+            cavern_types = snakemake.params.sector_options["hydrogen"][
+                "underground_storage"
+            ]["locations"]
+            h2_caverns = read_csv_nafix(snakemake.input.h2_cavern, index_col=0)
+            if not h2_caverns.empty and set(cavern_types).intersection(
+                h2_caverns.columns
+            ):
+                available_caverns = [c for c in cavern_types if c in h2_caverns.columns]
+                h2_caverns = h2_caverns[available_caverns].sum(axis=1)
 
-            h2_capital_cost = costs.at["hydrogen storage underground", "fixed"]
+                # only use sites with at least 2 TWh potential
+                h2_caverns = h2_caverns[h2_caverns > 2]
 
-            # assumptions: weight storage potential in a country by population
-            # TODO: fix with real geographic potentials
-            # convert TWh to MWh with 1e6
-            h2_pot = h2_cavern_ct.loc[cavern_nodes.country]
-            h2_pot.index = cavern_nodes.index
+                # convert TWh to MWh
+                h2_caverns = h2_caverns * 1e6
 
-            # distribute underground potential equally over all nodes #TODO change with real data
-            s = pd.Series(h2_pot.index, index=h2_pot.index)
-            country_codes = s.str[:2]
-            code_counts = country_codes.value_counts()
-            fractions = country_codes.map(code_counts).rdiv(1)
-            h2_pot = h2_pot * fractions * 1e6
+                logger.info("Add hydrogen underground storage")
 
-            # n.add("Carrier", "H2 UHS")
+                h2_capital_cost = costs.at["hydrogen storage underground", "fixed"]
 
-            n.madd(
-                "Bus",
-                spatial.nodes + " H2 UHS",
-                location=spatial.nodes,
-                carrier="H2 UHS",
-                x=n.buses.loc[list(spatial.nodes)].x.values,
-                y=n.buses.loc[list(spatial.nodes)].y.values,
-            )
-
-            n.madd(
-                "Store",
-                cavern_nodes.index + " H2 UHS",
-                bus=cavern_nodes.index + " H2 UHS",
-                e_nom_extendable=True,
-                e_nom_max=h2_pot.values,
-                e_cyclic=True,
-                carrier="H2 UHS",
-                capital_cost=h2_capital_cost,
-            )
-
-            n.madd(
-                "Link",
-                spatial.nodes + " H2 UHS charger",
-                bus0=spatial.nodes,
-                bus1=spatial.nodes + " H2 UHS",
-                carrier="H2 UHS charger",
-                # efficiency=costs.at["battery inverter", "efficiency"] ** 0.5,
-                capital_cost=0,
-                p_nom_extendable=True,
-                # lifetime=costs.at["battery inverter", "lifetime"],
-            )
-
-            n.madd(
-                "Link",
-                spatial.nodes + " H2 UHS discharger",
-                bus0=spatial.nodes,
-                bus1=spatial.nodes + " H2 UHS",
-                carrier="H2 UHS discharger",
-                efficiency=1,
-                capital_cost=0,
-                p_nom_extendable=True,
-                # lifetime=costs.at["battery inverter", "lifetime"],
-            )
+                n.add(
+                    "Store",
+                    h2_caverns.index + " H2 UHS",
+                    bus=h2_caverns.index + " H2",
+                    e_nom_extendable=True,
+                    e_nom_max=h2_caverns.values,
+                    e_cyclic=True,
+                    carrier="H2 UHS",
+                    capital_cost=h2_capital_cost,
+                    lifetime=costs.at["hydrogen storage underground", "lifetime"],
+                )
 
     # hydrogen stored overground (where not already underground)
     h2_capital_cost = costs.at[
         "hydrogen storage tank type 1 including compressor", "fixed"
     ]
     nodes_overground = spatial.nodes
-    n.madd(
+    n.add(
         "Store",
         nodes_overground + " H2 Store Tank",
         bus=nodes_overground + " H2",
@@ -644,7 +805,7 @@ def add_hydrogen(n, costs):
     # Hydrogen network:
     # -----------------
     def add_links_repurposed_H2_pipelines():
-        n.madd(
+        n.add(
             "Link",
             h2_links.index + " repurposed",
             bus0=h2_links.bus0.values + " H2",
@@ -661,7 +822,7 @@ def add_hydrogen(n, costs):
         )
 
     def add_links_new_H2_pipelines():
-        n.madd(
+        n.add(
             "Link",
             h2_links.index,
             bus0=h2_links.bus0.values + " H2",
@@ -697,7 +858,7 @@ def add_hydrogen(n, costs):
                 h2_links.at[name, "bus1"] = buses[1]
                 h2_links.at[name, "length"] = candidates.at[candidate, "length"]
 
-        n.madd(
+        n.add(
             "Link",
             h2_links.index,
             bus0=h2_links.bus0.values + " H2",
@@ -712,26 +873,25 @@ def add_hydrogen(n, costs):
 
     # Add H2 Links:
     if snakemake.params.sector_options["hydrogen"]["network"]:
-        h2_links = pd.read_csv(snakemake.input.pipelines)
+        h2_links = read_csv_nafix(snakemake.input.pipelines)
 
         # Order buses to detect equal pairs for bidirectional pipelines
         # buses_ordered = h2_links.apply(lambda p: sorted([p.bus0, p.bus1]), axis=1)
-
-        # Appending string for carrier specification '_AC'
-        # h2_links["bus0"] = buses_ordered.str[0] + "_AC"
-        # h2_links["bus1"] = buses_ordered.str[1] + "_AC"
-
-        # Create index column
-        h2_links["buses_idx"] = (
-            "H2 pipeline " + h2_links["bus0"] + " -> " + h2_links["bus1"]
-        )
-
-        # Aggregate pipelines applying mean on length and sum on capacities
-        h2_links = h2_links.groupby("buses_idx").agg(
-            {"bus0": "first", "bus1": "first", "length": "mean", "capacity": "sum"}
-        )
-
         if len(h2_links) > 0:
+            # Appending string for carrier specification '_AC', because hydrogen has _AC in bus names
+            # h2_links["bus0"] = buses_ordered.str[0] + "_AC"
+            # h2_links["bus1"] = buses_ordered.str[1] + "_AC"
+
+            # Create index column
+            h2_links["buses_idx"] = (
+                "H2 pipeline " + h2_links["bus0"] + " -> " + h2_links["bus1"]
+            )
+
+            # Aggregate pipelines applying mean on length and sum on capacities
+            h2_links = h2_links.groupby("buses_idx").agg(
+                {"bus0": "first", "bus1": "first", "length": "mean", "capacity": "sum"}
+            )
+
             if snakemake.params.sector_options["hydrogen"]["gas_network_repurposing"]:
                 add_links_repurposed_H2_pipelines()
             if (
@@ -757,7 +917,7 @@ def add_hydrogen(n, costs):
             # nn.add("Carrier", "nuclear electricity")
             # nn.add("Carrier", "pink H2")
 
-            n.madd(
+            n.add(
                 "Bus",
                 nuclear_gens_bus + " nuclear electricity",
                 location=buses_with_nuclear_ind,
@@ -766,7 +926,7 @@ def add_hydrogen(n, costs):
                 y=buses_with_nuclear.y.values,
             )
 
-            n.madd(
+            n.add(
                 "Bus",
                 nuclear_gens_bus + " pink H2",
                 location=buses_with_nuclear_ind,
@@ -780,7 +940,7 @@ def add_hydrogen(n, costs):
                 + " nuclear electricity"
             )
 
-            n.madd(
+            n.add(
                 "Link",
                 buses_with_nuclear_ind + " nuclear-to-grid",
                 bus0=buses_with_nuclear_ind + " nuclear electricity",
@@ -791,7 +951,7 @@ def add_hydrogen(n, costs):
                 # lifetime=costs.at["battery inverter", "lifetime"],
             )
 
-            n.madd(
+            n.add(
                 "Link",
                 buses_with_nuclear_ind + " high-temp electrolysis",
                 bus0=buses_with_nuclear_ind + " nuclear electricity",
@@ -805,7 +965,7 @@ def add_hydrogen(n, costs):
                 lifetime=costs.at["electrolysis", "lifetime"],
             )
 
-            n.madd(
+            n.add(
                 "Link",
                 buses_with_nuclear_ind + " pink H2",
                 bus0=buses_with_nuclear_ind + " pink H2",
@@ -818,13 +978,21 @@ def add_hydrogen(n, costs):
             )
 
 
-def define_spatial(nodes, options):
+def define_spatial(nodes: list, options: dict) -> SimpleNamespace:
     """
     Namespace for spatial.
 
     Parameters
     ----------
-    nodes : list-like
+    nodes : list
+        List of nodes in the model.
+    options: dict
+        Dictionary containing the options for spatially resolved carriers and technologies.
+
+    Returns
+    -------
+    spatial : SimpleNamespace
+        Namespace containing the spatial attributes for the model, including nodes and spatially resolved carriers and technologies.
     """
 
     global spatial
@@ -878,6 +1046,8 @@ def define_spatial(nodes, options):
         spatial.oil.nodes = ["Earth oil"]
         spatial.oil.locations = ["Earth"]
 
+    spatial.oil.df = pd.DataFrame(vars(spatial.oil), index=nodes)
+
     # gas
 
     spatial.gas = SimpleNamespace()
@@ -929,78 +1099,55 @@ def define_spatial(nodes, options):
 
     spatial.lignite.df = pd.DataFrame(vars(spatial.lignite), index=spatial.nodes)
 
+    # ammonia
+
+    if options["ammonia"]["enable"]:
+        spatial.ammonia = SimpleNamespace()
+        if options["ammonia"]["spatial_ammonia"]:
+            spatial.ammonia.nodes = nodes + " NH3"
+            spatial.ammonia.locations = nodes
+        else:
+            spatial.ammonia.nodes = ["Earth NH3"]
+            spatial.ammonia.locations = ["Earth"]
+
+        spatial.ammonia.df = pd.DataFrame(vars(spatial.ammonia), index=spatial.nodes)
+
     return spatial
 
 
-def create_nodes_for_heat_sector(district_heat_share):
-    # TODO pop_layout
+def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
+    """
+    Add biomass and biogas potentials to the network.
 
-    # rural are areas with low heating density and individual heating
-    # urban are areas with high heating density
-    # urban can be split into district heating (central) and individual heating (decentral)
+    Parameters
+    ----------
+    n : pypsa.Network
+        The PyPSA network to which the biomass and biogas potentials will be added.
+    costs : pd.DataFrame
+        DataFrame containing the costs for the biomass and biogas technologies.
 
-    ct_urban = pop_layout.urban.groupby(pop_layout.ct).sum()
-    # distribution of urban population within a country
-    pop_layout["urban_ct_fraction"] = pop_layout.urban / pop_layout.ct.map(ct_urban.get)
-
-    sectors = ["residential", "services"]
-
-    h_nodes = {}
-    urban_fraction = pop_layout.urban / pop_layout[["rural", "urban"]].sum(axis=1)
-
-    for sector in sectors:
-        h_nodes[sector + " rural"] = pop_layout.index
-        h_nodes[sector + " urban decentral"] = pop_layout.index
-
-    # maximum potential of urban demand covered by district heating
-    central_fraction = options["district_heating"]["potential"]
-    # district heating share at each node
-    dist_fraction_node = (
-        district_heat_share["district heat share"]
-        * pop_layout["urban_ct_fraction"]
-        # NB pop_layout["fraction"] can be zero
-        / (pop_layout.fraction.where(pop_layout.fraction != 0, np.nan))
-    ).replace(np.inf, 0)
-    h_nodes["urban central"] = dist_fraction_node.index
-    # if district heating share larger than urban fraction -> set urban
-    # fraction to district heating share
-    urban_fraction = pd.concat([urban_fraction, dist_fraction_node], axis=1).max(axis=1)
-    # difference of max potential and today's share of district heating
-    diff = (urban_fraction * central_fraction) - dist_fraction_node
-    progress = get(options["district_heating"]["progress"], investment_year)
-    dist_fraction_node += diff * progress
-    # logger.info(
-    #     "The current district heating share compared to the maximum",
-    #     f"possible is increased by a progress factor of\n{progress}",
-    #     "resulting in a district heating share of",  # "\n{dist_fraction_node}", #TODO fix district heat share
-    # )
-
-    return h_nodes, dist_fraction_node, urban_fraction
-
-
-def create_nodes_for_cooling_sector():
-
-    # assume that all the cooling technologies are applicable both for urban and rural areas
-    # district heating is not accounted for
-    c_nodes = {}
-
-    # for sector in sectors:
-    #    c_nodes[sector + " rural"] = pop_layout.index
-    c_nodes["cooling" + " overall"] = pop_layout.index
-
-    return c_nodes
-
-
-def add_biomass(n, costs):
+    Returns
+    -------
+    None
+    """
     logger.info("adding biomass")
 
     # TODO get biomass potentials dataset and enable spatially resolved potentials
 
     # Get biomass and biogas potentials from config and convert from TWh to MWh
-    biomass_pot = (
-        snakemake.params.sector_options["solid_biomass_potential"] * 1e6
-    )  # MWh
-    biogas_pot = snakemake.params.sector_options["biogas_potential"] * 1e6  # MWh
+    n_years = n.snapshot_weightings.generators.sum() / 8760.0
+
+    potentials = {
+        name: float(snakemake.params.sector_options[name])
+        for name in ("solid_biomass_potential", "biogas_potential")
+    }
+
+    for name, potential in potentials.items():
+        if np.isnan(potential) or potential < 0:
+            raise ValueError(f"{name} must be non-negative or infinite.")
+
+    biomass_pot = potentials["solid_biomass_potential"] * 1e6 * n_years  # MWh
+    biogas_pot = potentials["biogas_potential"] * 1e6 * n_years  # MWh
     logger.info("Biomass and Biogas potential fetched from config")
 
     # Convert from total to nodal potentials,
@@ -1011,39 +1158,70 @@ def add_biomass(n, costs):
     n.add("Carrier", "biogas")
     n.add("Carrier", "solid biomass")
 
-    n.madd(
+    n.add(
         "Bus", spatial.gas.biogas, location=spatial.biomass.locations, carrier="biogas"
     )
 
-    n.madd(
-        "Bus",
-        spatial.biomass.nodes,
-        location=spatial.biomass.locations,
-        carrier="solid biomass",
-    )
+    biomass_nodes = pd.Index(spatial.biomass.nodes)
+    biomass_locations = pd.Series(spatial.biomass.locations, index=biomass_nodes)
+    missing_biomass_nodes = biomass_nodes.difference(n.buses.index)
 
-    n.madd(
-        "Store",
-        spatial.gas.biogas,
-        bus=spatial.gas.biogas,
-        carrier="biogas",
-        e_nom=biogas_pot_spatial,
-        marginal_cost=costs.at["biogas", "fuel"],
-        e_initial=biogas_pot_spatial,
-    )
+    if not missing_biomass_nodes.empty:
+        n.add(
+            "Bus",
+            missing_biomass_nodes,
+            location=biomass_locations.loc[missing_biomass_nodes],
+            carrier="solid biomass",
+        )
 
-    n.madd(
-        "Store",
-        spatial.biomass.nodes,
-        bus=spatial.biomass.nodes,
-        carrier="solid biomass",
-        e_nom=biomass_pot_spatial,
-        marginal_cost=costs.at["solid biomass", "fuel"],
-        e_initial=biomass_pot_spatial,
-    )
+    n.buses.loc[biomass_nodes, "carrier"] = "solid biomass"
+
+    # Remove unrestricted biomass fuel supply created during
+    # conventional generator conversion. Existing power plants are
+    # already represented as Links at this stage.
+    biomass_supply = n.generators.index[
+        n.generators.carrier.eq("biomass")
+        & n.generators.bus.isin(spatial.biomass.nodes)
+    ]
+
+    if not biomass_supply.empty:
+        n.remove("Generator", biomass_supply)
+
+    # Remove redundant cyclic stores created for conventional biomass supply.
+    legacy_stores = (biomass_nodes + " Store").intersection(n.stores.index)
+    legacy_stores = legacy_stores[
+        n.stores.loc[legacy_stores, "carrier"].eq("biomass").to_numpy()
+    ]
+
+    if not legacy_stores.empty:
+        n.remove("Store", legacy_stores)
+
+    # Supply potentials are specified in TWh per optimization year.
+    # Generator.e_sum_max limits weighted energy production in MWh.
+    if biomass_pot > 0:
+        n.add(
+            "Generator",
+            spatial.biomass.nodes,
+            bus=spatial.biomass.nodes,
+            carrier="solid biomass",
+            p_nom_extendable=True,
+            marginal_cost=costs.at["solid biomass", "fuel"],
+            e_sum_max=biomass_pot_spatial,
+        )
+
+    if biogas_pot > 0:
+        n.add(
+            "Generator",
+            spatial.gas.biogas,
+            bus=spatial.gas.biogas,
+            carrier="biogas",
+            p_nom_extendable=True,
+            marginal_cost=costs.at["biogas", "fuel"],
+            e_sum_max=biogas_pot_spatial,
+        )
 
     biomass_gen = "biomass EOP"
-    n.madd(
+    n.add(
         "Link",
         spatial.nodes + " biomass EOP",
         bus0=spatial.biomass.nodes,
@@ -1060,7 +1238,7 @@ def add_biomass(n, costs):
         # efficiency2=costs.at["solid biomass", "CO2 intensity"],
         lifetime=costs.at[biomass_gen, "lifetime"],
     )
-    n.madd(
+    n.add(
         "Link",
         spatial.gas.biogas_to_gas,
         bus0=spatial.gas.biogas,
@@ -1075,16 +1253,41 @@ def add_biomass(n, costs):
 
     if options["biomass_transport"]:
         # TODO add biomass transport costs
-        transport_costs = pd.read_csv(
+        transport_costs = read_csv_nafix(
             snakemake.input.biomass_transport_costs,
             index_col=0,
             keep_default_na=False,
         ).squeeze()
 
-        # add biomass transport
+        # Build biomass transport only between locations represented in the
+        # spatial biomass topology.
         biomass_transport = create_network_topology(
-            n, "biomass transport ", bidirectional=False
+            n,
+            "biomass transport ",
+            bidirectional=False,
         )
+
+        biomass_bus_map = spatial.biomass.df["nodes"]
+
+        valid_biomass_routes = biomass_transport["bus0"].isin(
+            biomass_bus_map.index
+        ) & biomass_transport["bus1"].isin(biomass_bus_map.index)
+
+        if (~valid_biomass_routes).any():
+            logger.warning(
+                "Dropping %d biomass transport routes outside the spatial "
+                "biomass topology:\n%s",
+                (~valid_biomass_routes).sum(),
+                biomass_transport.loc[
+                    ~valid_biomass_routes,
+                    ["bus0", "bus1"],
+                ].to_string(),
+            )
+
+        biomass_transport = biomass_transport.loc[valid_biomass_routes]
+
+        biomass_transport["bus0"] = biomass_transport["bus0"].map(biomass_bus_map)
+        biomass_transport["bus1"] = biomass_transport["bus1"].map(biomass_bus_map)
 
         # costs
         countries_not_in_index = set(countries) - set(biomass_transport.index)
@@ -1110,32 +1313,17 @@ def add_biomass(n, costs):
             axis=1
         )
 
-        n.madd(
+        n.add(
             "Link",
             biomass_transport.index,
-            bus0=biomass_transport.bus0 + " solid biomass",
-            bus1=biomass_transport.bus1 + " solid biomass",
+            bus0=biomass_transport["bus0"],
+            bus1=biomass_transport["bus1"],
             p_nom_extendable=True,
-            length=biomass_transport.length.values,
-            marginal_cost=biomass_transport.costs * biomass_transport.length.values,
+            length=biomass_transport["length"],
+            marginal_cost=biomass_transport["costs"] * biomass_transport["length"],
             capital_cost=1,
             carrier="solid biomass transport",
         )
-
-    # n.madd(
-    #         "Link",
-    #         urban_central + " urban central solid biomass CHP",
-    #         bus0=spatial.biomass.df.loc[urban_central, "nodes"].values,
-    #         bus1=urban_central,
-    #         bus2=urban_central + " urban central heat",
-    #         carrier="urban central solid biomass CHP",
-    #         p_nom_extendable=True,
-    #         capital_cost=costs.at[key, "fixed"] * costs.at[key, "efficiency"],
-    #         marginal_cost=costs.at[key, "VOM"],
-    #         efficiency=costs.at[key, "efficiency"],
-    #         efficiency2=costs.at[key, "efficiency-heat"],
-    #         lifetime=costs.at[key, "lifetime"],
-    #     )
 
     # AC buses with district heating
     urban_central = n.buses.index[n.buses.carrier == "urban central heat"]
@@ -1144,7 +1332,7 @@ def add_biomass(n, costs):
 
         key = "central solid biomass CHP"
 
-        n.madd(
+        n.add(
             "Link",
             urban_central + " urban central solid biomass CHP",
             bus0=spatial.biomass.df.loc[urban_central, "nodes"].values,
@@ -1160,7 +1348,7 @@ def add_biomass(n, costs):
         )
 
         if snakemake.params.sector_options["cc"]:
-            n.madd(
+            n.add(
                 "Link",
                 urban_central + " urban central solid biomass CHP CC",
                 bus0=spatial.biomass.df.loc[urban_central, "nodes"].values,
@@ -1195,8 +1383,23 @@ def add_biomass(n, costs):
             )
 
 
-def add_co2(n, costs, co2_network):
-    "add carbon carrier, it's networks and storage units"
+def add_co2(n: pypsa.Network, costs: pd.DataFrame, co2_network: bool) -> None:
+    """
+    Add carbon carrier, its networks and storage units
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The PyPSA network to which the carbon carrier, its networks and storage units will be added.
+    costs : pd.DataFrame
+        DataFrame containing the costs for the carbon carrier, its networks and storage units.
+    co2_network : bool
+        Whether to add CO2 network components.
+
+    Returns
+    -------
+    None
+    """
 
     # minus sign because opposite to how fossil fuels used:
     # CH4 burning puts CH4 down, atmosphere up
@@ -1221,7 +1424,7 @@ def add_co2(n, costs, co2_network):
     )
 
     # this tracks CO2 stored, e.g. underground
-    n.madd(
+    n.add(
         "Bus",
         spatial.co2.nodes,
         location=spatial.co2.locations,
@@ -1238,7 +1441,7 @@ def add_co2(n, costs, co2_network):
     n.buses[n.buses.carrier == "co2 stored"].y = co2_stored_y.values
     """
 
-    n.madd(
+    n.add(
         "Link",
         spatial.co2.vents,
         bus0=spatial.co2.nodes,
@@ -1248,7 +1451,7 @@ def add_co2(n, costs, co2_network):
         p_nom_extendable=True,
     )
 
-    n.madd(
+    n.add(
         "Store",
         spatial.co2.nodes,
         e_nom_extendable=True,
@@ -1261,7 +1464,35 @@ def add_co2(n, costs, co2_network):
     if co2_network:
 
         logger.info("Adding CO2 network.")
-        co2_links = create_network_topology(n, "CO2 pipeline ")
+
+        # Build CO2 pipelines only between locations represented in the
+        # spatial CO2 topology.
+        co2_links = create_network_topology(
+            n,
+            "CO2 pipeline ",
+        )
+
+        co2_bus_map = spatial.co2.df["nodes"]
+
+        valid_co2_routes = co2_links["bus0"].isin(co2_bus_map.index) & co2_links[
+            "bus1"
+        ].isin(co2_bus_map.index)
+
+        if (~valid_co2_routes).any():
+            logger.warning(
+                "Dropping %d CO2 pipeline routes outside the spatial CO2 "
+                "topology:\n%s",
+                (~valid_co2_routes).sum(),
+                co2_links.loc[
+                    ~valid_co2_routes,
+                    ["bus0", "bus1"],
+                ].to_string(),
+            )
+
+        co2_links = co2_links.loc[valid_co2_routes]
+
+        co2_links["bus0"] = co2_links["bus0"].map(co2_bus_map)
+        co2_links["bus1"] = co2_links["bus1"].map(co2_bus_map)
 
         cost_onshore = (
             (1 - co2_links.underwater_fraction)
@@ -1275,21 +1506,41 @@ def add_co2(n, costs, co2_network):
         )
         capital_cost = cost_onshore + cost_submarine
 
-        n.madd(
+        n.add(
             "Link",
             co2_links.index,
-            bus0=co2_links.bus0.values + " co2 stored",
-            bus1=co2_links.bus1.values + " co2 stored",
+            bus0=co2_links["bus0"],
+            bus1=co2_links["bus1"],
             p_min_pu=-1,
             p_nom_extendable=True,
-            length=co2_links.length.values,
-            capital_cost=capital_cost.values,
+            length=co2_links["length"].to_numpy(),
+            capital_cost=capital_cost.to_numpy(),
             carrier="CO2 pipeline",
             lifetime=costs.at["CO2 pipeline", "lifetime"],
         )
 
 
-def add_aviation(n, cost, energy_totals, airports_fn):
+def add_aviation(
+    n: pypsa.Network, costs: pd.DataFrame, energy_totals: pd.DataFrame, airports_fn: str
+) -> None:
+    """
+    Add aviation demand and emissions to the sector network.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The PyPSA network to which aviation demand and emissions will be added.
+    costs : pd.DataFrame
+        DataFrame containing the costs for aviation technologies.
+    energy_totals : pd.DataFrame
+        DataFrame containing energy total values for different sectors.
+    airports_fn : str
+        File path to the airports data file.
+
+    Returns
+    -------
+    None
+    """
     # Load data required for aviation and navigation
     # TODO follow the same structure as land transport and heat
 
@@ -1297,7 +1548,7 @@ def add_aviation(n, cost, energy_totals, airports_fn):
 
     aviation_demand = energy_totals.loc[countries, all_aviation].sum(axis=1)
 
-    airports = pd.read_csv(airports_fn, keep_default_na=False)
+    airports = read_csv_nafix(airports_fn, keep_default_na=False)
     airports = airports[airports.country.isin(countries)]
 
     gadm_layer_id = snakemake.params.gadm_layer_id
@@ -1323,7 +1574,7 @@ def add_aviation(n, cost, energy_totals, airports_fn):
     # airports = airports.fillna(0)
 
     airports = airports.groupby(airports.index).sum()
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" kerosene for aviation",
@@ -1355,61 +1606,23 @@ def add_aviation(n, cost, energy_totals, airports_fn):
     )
 
 
-def add_storage(n, costs):
-    "function to add the different types of storage systems"
-    logger.info("Add battery storage")
+def h2_hc_conversions(n: pypsa.Network, costs: pd.DataFrame) -> None:
+    """
+    function to add the conversion technologies between H2 and hydrocarbons
 
-    n.add("Carrier", "battery")
+    Parameters
+    ----------
+    n : pypsa.Network
+        The PyPSA network to which the conversion technologies will be added.
+    costs : pd.DataFrame
+        DataFrame containing the costs for the conversion technologies.
 
-    n.madd(
-        "Bus",
-        spatial.nodes + " battery",
-        location=spatial.nodes,
-        carrier="battery",
-        x=n.buses.loc[list(spatial.nodes)].x.values,
-        y=n.buses.loc[list(spatial.nodes)].y.values,
-    )
-
-    n.madd(
-        "Store",
-        spatial.nodes + " battery",
-        bus=spatial.nodes + " battery",
-        e_cyclic=True,
-        e_nom_extendable=True,
-        carrier="battery",
-        capital_cost=costs.at["battery storage", "fixed"],
-        lifetime=costs.at["battery storage", "lifetime"],
-    )
-
-    n.madd(
-        "Link",
-        spatial.nodes + " battery charger",
-        bus0=spatial.nodes,
-        bus1=spatial.nodes + " battery",
-        carrier="battery charger",
-        efficiency=costs.at["battery inverter", "efficiency"] ** 0.5,
-        capital_cost=costs.at["battery inverter", "fixed"],
-        p_nom_extendable=True,
-        lifetime=costs.at["battery inverter", "lifetime"],
-    )
-
-    n.madd(
-        "Link",
-        spatial.nodes + " battery discharger",
-        bus0=spatial.nodes + " battery",
-        bus1=spatial.nodes,
-        carrier="battery discharger",
-        efficiency=costs.at["battery inverter", "efficiency"] ** 0.5,
-        marginal_cost=options["marginal_cost_storage"],
-        p_nom_extendable=True,
-        lifetime=costs.at["battery inverter", "lifetime"],
-    )
-
-
-def h2_hc_conversions(n, costs):
-    "function to add the conversion technologies between H2 and hydrocarbons"
+    Returns
+    -------
+    None
+    """
     if options["methanation"]:
-        n.madd(
+        n.add(
             "Link",
             spatial.nodes,
             suffix=" Sabatier",
@@ -1428,7 +1641,7 @@ def h2_hc_conversions(n, costs):
         )
 
     if options["helmeth"]:
-        n.madd(
+        n.add(
             "Link",
             spatial.nodes,
             suffix=" helmeth",
@@ -1445,8 +1658,28 @@ def h2_hc_conversions(n, costs):
         )
 
 
-def add_shipping(n, costs, energy_totals, ports_fn):
-    ports = pd.read_csv(ports_fn, index_col=None, keep_default_na=False).squeeze()
+def add_shipping(
+    n: pypsa.Network, costs: pd.DataFrame, energy_totals: pd.DataFrame, ports_fn: str
+) -> None:
+    """
+    Add shipping technologies to the sector model
+
+    Parameters
+    ----------
+    n: pypsa.Network
+        PyPSA Network to which the shipping technologies will be added
+    costs: pd.DataFrame
+        DataFrame containing the costs for the shipping technologies
+    energy_totals: pd.DataFrame
+        DataFrame containing energy total values for different sectors
+    ports_fn: str
+        File path to the ports data file
+
+    Returns
+    -------
+    None
+    """
+    ports = read_csv_nafix(ports_fn, index_col=None, keep_default_na=False).squeeze()
     ports = ports[ports.country.isin(countries)]
 
     gadm_layer_id = snakemake.params.gadm_layer_id
@@ -1464,6 +1697,7 @@ def add_shipping(n, costs, energy_totals, ports_fn):
         options["shipping_hydrogen_share"], demand_sc + "_" + str(investment_year)
     )
 
+    # TODO: verify and check ability to generalize with/without GADM shapes
     ports = locate_bus(
         ports,
         countries,
@@ -1485,13 +1719,19 @@ def add_shipping(n, costs, energy_totals, ports_fn):
         # TODO double check the use of efficiency
     )  # TODO use real data here
 
-    ports = pd.concat([ports, ind]).drop("Bus", axis=1)
+    # map the country demand per port before aggregating to nodes, since
+    # summing the "country" column joins the codes (e.g. "EGEG")
+    ports["navigation_p_set"] = (
+        ports["fraction"] * ports["country"].map(navigation_demand) * 1e6 / 8760
+    )
+
+    ports = pd.concat([ports, ind]).drop(["Bus", "name"], axis=1, errors="ignore")
 
     # ports = ports.fillna(0.0)
     ports = ports.groupby(ports.index).sum()
 
     if options["shipping_hydrogen_liquefaction"]:
-        n.madd(
+        n.add(
             "Bus",
             spatial.nodes,
             suffix=" H2 liquid",
@@ -1500,7 +1740,7 @@ def add_shipping(n, costs, energy_totals, ports_fn):
         )
 
         # link the H2 supply to liquified H2
-        n.madd(
+        n.add(
             "Link",
             spatial.nodes + " H2 liquefaction",
             bus0=spatial.nodes + " H2",
@@ -1520,7 +1760,7 @@ def add_shipping(n, costs, energy_totals, ports_fn):
         snakemake.params.h2_policy["is_reference"]
         and snakemake.params.h2_policy["remove_h2_load"]
     ):
-        n.madd(
+        n.add(
             "Load",
             spatial.nodes,
             suffix=" H2 for shipping",
@@ -1532,15 +1772,9 @@ def add_shipping(n, costs, energy_totals, ports_fn):
     if shipping_hydrogen_share < 1:
         shipping_oil_share = 1 - shipping_hydrogen_share
 
-        ports["p_set"] = (
-            shipping_oil_share
-            * ports["fraction"]
-            * ports["country"].map(navigation_demand)
-            * 1e6
-            / 8760
-        )
+        ports["p_set"] = shipping_oil_share * ports["navigation_p_set"]
 
-        n.madd(
+        n.add(
             "Load",
             spatial.nodes,
             suffix=" shipping oil",
@@ -1572,10 +1806,10 @@ def add_shipping(n, costs, energy_totals, ports_fn):
         )
 
     if "oil" not in n.buses.carrier.unique():
-        n.madd("Bus", spatial.oil.nodes, location=spatial.oil.locations, carrier="oil")
+        n.add("Bus", spatial.oil.nodes, location=spatial.oil.locations, carrier="oil")
     if "oil" not in n.stores.carrier.unique():
         # could correct to e.g. 0.001 EUR/kWh * annuity and O&M
-        n.madd(
+        n.add(
             "Store",
             [oil_bus + " Store" for oil_bus in spatial.oil.nodes],
             bus=spatial.oil.nodes,
@@ -1585,7 +1819,7 @@ def add_shipping(n, costs, energy_totals, ports_fn):
         )
 
     if "oil" not in n.generators.carrier.unique():
-        n.madd(
+        n.add(
             "Generator",
             spatial.oil.nodes,
             bus=spatial.oil.nodes,
@@ -1596,24 +1830,36 @@ def add_shipping(n, costs, energy_totals, ports_fn):
 
 
 def add_industry(
-    n,
-    costs,
-    industrial_demand_fn,
-):
+    n: pypsa.Network, costs: pd.DataFrame, industrial_demand_fn: str
+) -> None:
+    """
+    Add industrial technologies and industrial demands to the sector network
+
+    Parameters
+    ----------
+    n: pypsa.Network
+        PyPSA Network to which industrial demands will be added
+    costs: pd.DataFrame
+        DataFrame containing the costs for industrial technologies
+    industrial_demand_fn: str
+        File path to the industrial demand data file
+
+    Returns
+    -------
+    None
+    """
     logger.info("adding industrial demand")
 
     # Load industry demand data
-    industrial_demand = pd.read_csv(
+    industrial_demand = read_csv_nafix(
         industrial_demand_fn, index_col=0, header=0
     )  # * 1e6
 
     # 1e6 to convert TWh to MWh
 
-    # industrial_demand.reset_index(inplace=True)
-
     # Add carrier Biomass
 
-    n.madd(
+    n.add(
         "Bus",
         spatial.biomass.industry,
         location=spatial.biomass.locations,
@@ -1630,7 +1876,7 @@ def add_industry(
     else:
         p_set = industrial_demand["solid biomass"].sum() / 8760
 
-    n.madd(
+    n.add(
         "Load",
         spatial.biomass.industry,
         bus=spatial.biomass.industry,
@@ -1638,7 +1884,7 @@ def add_industry(
         p_set=p_set,
     )
 
-    n.madd(
+    n.add(
         "Link",
         spatial.biomass.industry,
         bus0=spatial.biomass.nodes,
@@ -1648,7 +1894,7 @@ def add_industry(
         efficiency=1.0,
     )
     if snakemake.params.sector_options["cc"]:
-        n.madd(
+        n.add(
             "Link",
             spatial.biomass.industry_cc,
             bus0=spatial.biomass.nodes,
@@ -1677,7 +1923,7 @@ def add_industry(
     # industrial_demand.set_index("TWh/a (MtCO2/a)", inplace=True)
 
     # n.add("Bus", "gas for industry", location="Earth", carrier="gas for industry")
-    n.madd(
+    n.add(
         "Bus",
         spatial.gas.industry,
         location=spatial.gas.locations,
@@ -1691,7 +1937,7 @@ def add_industry(
     else:
         spatial_gas_demand = gas_demand.sum()
 
-    n.madd(
+    n.add(
         "Load",
         spatial.gas.industry,
         bus=spatial.gas.industry,
@@ -1699,12 +1945,10 @@ def add_industry(
         p_set=spatial_gas_demand,
     )
 
-    n.madd(
+    n.add(
         "Link",
         spatial.gas.industry,
-        # bus0="Earth gas",
         bus0=spatial.gas.nodes,
-        # bus1="gas for industry",
         bus1=spatial.gas.industry,
         bus2="co2 atmosphere",
         carrier="gas for industry",
@@ -1713,11 +1957,9 @@ def add_industry(
         efficiency2=costs.at["gas", "CO2 intensity"],
     )
     if snakemake.params.sector_options["cc"]:
-        n.madd(
+        n.add(
             "Link",
             spatial.gas.industry_cc,
-            # suffix=" gas for industry CC",
-            # bus0="Earth gas",
             bus0=spatial.gas.nodes,
             bus1=spatial.gas.industry,
             bus2="co2 atmosphere",
@@ -1740,38 +1982,35 @@ def add_industry(
         snakemake.params.h2_policy["is_reference"]
         and snakemake.params.h2_policy["remove_h2_load"]
     ):
-        n.madd(
+        n.add(
             "Load",
             spatial.nodes,
             suffix=" H2 for industry",
             bus=spatial.nodes + " H2",
             carrier="H2 for industry",
-            p_set=industrial_demand["hydrogen"].apply(lambda frac: frac / 8760),
+            p_set=industrial_demand["hydrogen"] / 8760,
         )
 
     # CARRIER = LIQUID HYDROCARBONS
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" naphtha for industry",
         bus=spatial.oil.nodes,
         carrier="naphtha for industry",
-        p_set=industrial_demand["oil"] / 8760,
+        p_set=industrial_demand.loc[spatial.nodes, "oil"] / 8760,
     )
 
     #     #NB: CO2 gets released again to atmosphere when plastics decay or kerosene is burned
     #     #except for the process emissions when naphtha is used for petrochemicals, which can be captured with other industry process emissions
     #     #tco2 per hour
     # TODO kerosene for aviation should be added too but in the right func.
-    co2_release = [" naphtha for industry"]
     # check land transport
 
     co2 = (
-        n.loads.loc[spatial.nodes + co2_release, "p_set"].sum()
+        n.loads.loc[spatial.nodes + " naphtha for industry", "p_set"].sum()
         * costs.at["oil", "CO2 intensity"]
-        # - industrial_demand["process emission from feedstock"].sum()
-        # / 8760
-    )
+    )  # No division by 8760 because p_set is already in MW
 
     n.add(
         "Load",
@@ -1798,7 +2037,7 @@ def add_industry(
 
     ########################################################### CARRIER = HEAT
     # TODO simplify bus expression
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" low-temperature heat for industry",
@@ -1826,45 +2065,30 @@ def add_industry(
         if n.loads_t.p_set.columns.intersection(loads_i).empty:
             continue
 
-    # if not snakemake.config["custom_data"]["elec_demand"]:
-    #     # if electricity demand is provided by pypsa-earth, the electricity used
-    #     # in industry is included, and need to be removed from the default elec
-    #     # demand here, and added as "industry electricity"
-    #     factor = (
-    #         1
-    #         - industrial_demand.loc[loads_i, "current electricity"].sum()
-    #         / n.loads_t.p_set[loads_i].sum().sum()
-    #     )
-    #     n.loads_t.p_set[loads_i] *= factor
-    #     industrial_elec = industrial_demand["current electricity"].apply(
-    #         lambda frac: frac / 8760
-    #     )
-
-    # else:
     industrial_elec = industrial_demand["electricity"] / 8760
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" industry electricity",
         bus=spatial.nodes,
         carrier="industry electricity",
-        p_set=industrial_elec,
+        p_set=industrial_elec.loc[spatial.nodes],
     )
 
     n.add("Bus", "process emissions", location="Earth", carrier="process emissions")
 
     # this should be process emissions fossil+feedstock
     # then need load on atmosphere for feedstock emissions that are currently going to atmosphere via Link Fischer-Tropsch demand
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" process emissions",
         bus="process emissions",
         carrier="process emissions",
         p_set=-(
-            #    industrial_demand["process emission from feedstock"]+
-            industrial_demand["process emissions"]
+            #    industrial_demand.loc[spatial.nodes, "process emission from feedstock"]+
+            industrial_demand.loc[spatial.nodes, "process emissions"]
         )
         / 8760,
     )
@@ -1881,7 +2105,7 @@ def add_industry(
 
     # assume enough local waste heat for CC
     if snakemake.params.sector_options["cc"]:
-        n.madd(
+        n.add(
             "Link",
             spatial.co2.locations,
             suffix=" process emissions CC",
@@ -1895,6 +2119,99 @@ def add_industry(
             efficiency2=costs.at["cement capture", "capture_rate"],
             lifetime=costs.at["cement capture", "lifetime"],
         )
+
+
+def add_ammonia(
+    n: pypsa.Network, costs: pd.DataFrame, industrial_demand_fn: str
+) -> None:
+    """
+    Add conventional Haber-Bosch ammonia production and demand to the network.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The PyPSA network to which ammonia production and demand will be added.
+    costs : pd.DataFrame
+        DataFrame containing cost information for ammonia production technologies.
+    industrial_demand_fn : str
+        Path to the industrial demand CSV file. Must contain an 'ammonia'
+        column in MWh/year, indexed by spatial nodes.
+
+    Returns
+    -------
+    None
+    """
+    industrial_demand = pd.read_csv(industrial_demand_fn, index_col=0, header=0)
+
+    logger.info("Adding conventional Haber-Bosch ammonia industry")
+
+    if "NH3" not in n.carriers.index:
+        n.add("Carrier", "NH3", co2_emissions=0)
+
+    n.add(
+        "Bus",
+        spatial.ammonia.nodes,
+        location=spatial.ammonia.locations,
+        carrier="NH3",
+    )
+
+    # Define ammonia demand
+    n.add(
+        "Load",
+        spatial.nodes,
+        suffix=" NH3",
+        bus=spatial.ammonia.nodes,
+        carrier="NH3",
+        p_set=industrial_demand.loc[spatial.nodes, "ammonia"] / 8760,
+    )
+
+    # Define Haber-Bosch
+    n.add(
+        "Link",
+        spatial.nodes,
+        suffix=" Haber-Bosch",
+        bus0=spatial.nodes + " H2",
+        bus1=spatial.ammonia.nodes,
+        bus2=spatial.nodes,
+        carrier="Haber-Bosch",
+        p_nom_extendable=True,
+        efficiency=1 / costs.at["Haber-Bosch", "hydrogen-input"],
+        efficiency2=-costs.at["Haber-Bosch", "electricity-input"]
+        / costs.at["Haber-Bosch", "hydrogen-input"],
+        capital_cost=costs.at["Haber-Bosch", "fixed"]
+        / costs.at["Haber-Bosch", "hydrogen-input"],  # costs are per MWh_NH3
+        marginal_cost=costs.at["Haber-Bosch", "VOM"]
+        / costs.at["Haber-Bosch", "hydrogen-input"],
+        lifetime=costs.at["Haber-Bosch", "lifetime"],
+    )
+
+    # Ammonia cracker (NH3 to H2)
+    n.add(
+        "Link",
+        spatial.nodes,
+        suffix=" ammonia cracker",
+        bus0=spatial.ammonia.nodes,
+        bus1=spatial.nodes + " H2",
+        carrier="ammonia cracker",
+        p_nom_extendable=True,
+        efficiency=1 / costs.at["Ammonia cracker", "ammonia-input"],
+        capital_cost=costs.at["Ammonia cracker", "fixed"]
+        / costs.at["Ammonia cracker", "ammonia-input"],  # costs are per MWh_H2
+        lifetime=costs.at["Ammonia cracker", "lifetime"],
+    )
+
+    # Ammonia liquid storage (incl. liquefaction)
+    n.add(
+        "Store",
+        spatial.ammonia.nodes,
+        suffix=" ammonia store",
+        bus=spatial.ammonia.nodes,
+        carrier="ammonia store",
+        e_nom_extendable=True,
+        e_cyclic=True,
+        capital_cost=costs.at["NH3 (l) storage tank incl. liquefaction", "fixed"],
+        lifetime=costs.at["NH3 (l) storage tank incl. liquefaction", "lifetime"],
+    )
 
 
 def get(item, investment_year=None):
@@ -1918,26 +2235,129 @@ Missing data:
 """
 
 
+def align_transport_profile(
+    profile: pd.DataFrame,
+    snapshots: pd.Index,
+    aggregation: str,
+) -> pd.DataFrame:
+    """
+    Align a transport profile to the network snapshots.
+
+    Profiles at a finer regular resolution are aggregated before being
+    reindexed. Mismatched irregular snapshots raise an error instead of being
+    silently sampled.
+    """
+    if profile.index.equals(snapshots):
+        return profile
+
+    if not isinstance(profile.index, pd.DatetimeIndex) or not isinstance(
+        snapshots, pd.DatetimeIndex
+    ):
+        raise ValueError("Cannot align transport profiles with non-datetime snapshots.")
+
+    target_frequency = snapshots.freqstr
+
+    if target_frequency is None and len(snapshots) >= 3:
+        target_frequency = pd.infer_freq(snapshots)
+
+    if target_frequency is None:
+        raise ValueError(
+            "Cannot infer the network snapshot frequency required "
+            "to align transport profiles."
+        )
+
+    resampler = profile.resample(target_frequency)
+
+    if aggregation == "mean":
+        aligned = resampler.mean()
+    elif aggregation == "max":
+        aligned = resampler.max()
+    else:
+        raise ValueError(f"Unsupported transport-profile aggregation: {aggregation}")
+
+    missing_snapshots = snapshots.difference(aligned.index)
+
+    if not missing_snapshots.empty:
+        raise ValueError(
+            "Transport profiles do not cover all network snapshots. "
+            f"Missing: {missing_snapshots.tolist()}"
+        )
+
+    return aligned.reindex(snapshots)
+
+
 def add_land_transport(
-    n,
-    costs,
-    transport_fn,
-    avail_profile_fn,
-    dsm_profile_fn,
-    nodal_transport_data_fn,
-):
+    n: pypsa.Network,
+    costs: pd.DataFrame,
+    transport_fn: str,
+    avail_profile_fn: str,
+    dsm_profile_fn: str,
+    nodal_transport_data_fn: str,
+) -> None:
     """
     Function to add land transport to network.
+
+    Parameters
+    ----------
+    n: pypsa.Network
+        The PyPSA network to which land transport will be added.
+    costs: pd.DataFrame
+        DataFrame containing cost information for land transport technologies.
+    transport_fn: str
+        File path to the transport demand data file.
+    avail_profile_fn: str
+        File path to the availability profile data file for electric vehicles.
+    dsm_profile_fn: str
+        File path to the demand-side management profile data file for electric vehicles.
+    nodal_transport_data_fn: str
+        File path to the nodal transport data file containing information such as the number of cars.
+
+    Returns
+    -------
+    None
     """
     # Get the data required for land transport
     # TODO Leon, This contains transport demand, right? if so let's change it to transport_demand?
-    transport = pd.read_csv(transport_fn, index_col=0, parse_dates=True).reindex(
-        columns=spatial.nodes, fill_value=0.0
+    transport = read_csv_nafix(
+        transport_fn,
+        index_col=0,
+        parse_dates=True,
+    ).reindex(columns=spatial.nodes, fill_value=0.0)
+
+    avail_profile = read_csv_nafix(
+        avail_profile_fn,
+        index_col=0,
+        parse_dates=True,
     )
 
-    avail_profile = pd.read_csv(avail_profile_fn, index_col=0, parse_dates=True)
-    dsm_profile = pd.read_csv(dsm_profile_fn, index_col=0, parse_dates=True)
-    nodal_transport_data = pd.read_csv(nodal_transport_data_fn, index_col=0)
+    dsm_profile = read_csv_nafix(
+        dsm_profile_fn,
+        index_col=0,
+        parse_dates=True,
+    )
+
+    transport = align_transport_profile(
+        transport,
+        n.snapshots,
+        aggregation="mean",
+    )
+
+    avail_profile = align_transport_profile(
+        avail_profile,
+        n.snapshots,
+        aggregation="mean",
+    )
+
+    dsm_profile = align_transport_profile(
+        dsm_profile,
+        n.snapshots,
+        aggregation="max",
+    )
+
+    nodal_transport_data = read_csv_nafix(
+        nodal_transport_data_fn,
+        index_col=0,
+    )
     # TODO nodal_transport_data only includes no. of cars, change name to something descriptive?
     # TODO options?
 
@@ -1975,7 +2395,7 @@ def add_land_transport(
     if electric_share > 0:
         n.add("Carrier", "Li ion")
 
-        n.madd(
+        n.add(
             "Bus",
             spatial.nodes,
             location=spatial.nodes,
@@ -1995,13 +2415,13 @@ def add_land_transport(
             / 3
         )
 
-        n.madd(
+        n.add(
             "Load",
             spatial.nodes,
             suffix=" land transport EV",
             bus=spatial.nodes + " EV battery",
             carrier="land transport EV",
-            p_set=p_set,
+            p_set=p_set.loc[n.snapshots],
         )
 
         p_nom = (
@@ -2010,7 +2430,7 @@ def add_land_transport(
             * electric_share
         )
 
-        n.madd(
+        n.add(
             "Link",
             spatial.nodes,
             suffix=" BEV charger",
@@ -2018,7 +2438,7 @@ def add_land_transport(
             bus1=spatial.nodes + " EV battery",
             p_nom=p_nom,
             carrier="BEV charger",
-            p_max_pu=avail_profile[spatial.nodes],
+            p_max_pu=avail_profile[spatial.nodes].loc[n.snapshots],
             efficiency=options.get("bev_charge_efficiency", 0.9),
             # These were set non-zero to find LU infeasibility when availability = 0.25
             # p_nom_extendable=True,
@@ -2027,7 +2447,7 @@ def add_land_transport(
         )
 
     if electric_share > 0 and options["v2g"]:
-        n.madd(
+        n.add(
             "Link",
             spatial.nodes,
             suffix=" V2G",
@@ -2035,7 +2455,7 @@ def add_land_transport(
             bus0=spatial.nodes + " EV battery",
             p_nom=p_nom,
             carrier="V2G",
-            p_max_pu=avail_profile[spatial.nodes],
+            p_max_pu=avail_profile[spatial.nodes].loc[n.snapshots],
             efficiency=options.get("bev_charge_efficiency", 0.9),
         )
 
@@ -2047,7 +2467,7 @@ def add_land_transport(
             * electric_share
         )
 
-        n.madd(
+        n.add(
             "Store",
             spatial.nodes,
             suffix=" EV battery storage",
@@ -2056,7 +2476,7 @@ def add_land_transport(
             e_cyclic=True,
             e_nom=e_nom,
             e_max_pu=1,
-            e_min_pu=dsm_profile[spatial.nodes],
+            e_min_pu=dsm_profile[spatial.nodes].loc[n.snapshots],
         )
 
     if fuel_cell_share > 0:
@@ -2064,7 +2484,7 @@ def add_land_transport(
             snakemake.params.h2_policy["is_reference"]
             and snakemake.params.h2_policy["remove_h2_load"]
         ):
-            n.madd(
+            n.add(
                 "Load",
                 spatial.nodes,
                 suffix=" land transport fuel cell",
@@ -2072,30 +2492,31 @@ def add_land_transport(
                 carrier="land transport fuel cell",
                 p_set=fuel_cell_share
                 / options["transport_fuel_cell_efficiency"]
-                * transport[spatial.nodes],
+                * transport[spatial.nodes].loc[n.snapshots],
             )
 
     if ice_share > 0:
         if "oil" not in n.buses.carrier.unique():
-            n.madd(
+            n.add(
                 "Bus", spatial.oil.nodes, location=spatial.oil.locations, carrier="oil"
             )
         ice_efficiency = options["transport_internal_combustion_efficiency"]
 
-        n.madd(
+        n.add(
             "Load",
             spatial.nodes,
             suffix=" land transport oil",
             bus=spatial.oil.nodes,
             carrier="land transport oil",
-            p_set=ice_share / ice_efficiency * transport[spatial.nodes],
+            p_set=ice_share
+            / ice_efficiency
+            * transport[spatial.nodes].loc[n.snapshots],
         )
 
         co2 = (
             ice_share
             / ice_efficiency
-            * transport[spatial.nodes].sum().sum()
-            / 8760
+            * transport[spatial.nodes].sum(axis=1)
             * costs.at["oil", "CO2 intensity"]
         )
 
@@ -2108,39 +2529,135 @@ def add_land_transport(
         )
 
 
+def create_nodes_for_heat_sector(district_heat_share: pd.DataFrame) -> tuple:
+    """
+    Create nodes for the heat sector based on population layout and district heating share.
+
+    Parameters
+    ----------
+    district_heat_share : pd.DataFrame
+        DataFrame containing the share of district heating at each node.
+
+    Returns
+    -------
+    h_nodes : dict
+        Dictionary containing the nodes for each heat sector.
+    dist_fraction_node : pd.Series
+        Series containing the district heating share at each node.
+    urban_fraction : pd.Series
+        Series containing the urban fraction at each node.
+    """
+    # TODO pop_layout
+
+    # rural are areas with low heating density and individual heating
+    # urban are areas with high heating density
+    # urban can be split into district heating (central) and individual heating (decentral)
+
+    ct_urban = pop_layout.urban.groupby(pop_layout.ct).sum()
+    # distribution of urban population within a country
+    pop_layout["urban_ct_fraction"] = pop_layout.urban / pop_layout.ct.map(ct_urban.get)
+
+    sectors = ["residential", "services"]
+
+    h_nodes = {}
+    urban_fraction = pop_layout.urban / pop_layout[["rural", "urban"]].sum(axis=1)
+
+    for sector in sectors:
+        h_nodes[sector + " rural"] = pop_layout.index
+        h_nodes[sector + " urban decentral"] = pop_layout.index
+
+    # maximum potential of urban demand covered by district heating
+    central_fraction = options["district_heating"]["potential"]
+    # district heating share at each node
+    dist_fraction_node = (
+        district_heat_share["district heat share"]
+        * pop_layout["urban_ct_fraction"]
+        / pop_layout["fraction"]
+    )
+    h_nodes["urban central"] = dist_fraction_node.index
+    # if district heating share larger than urban fraction -> set urban
+    # fraction to district heating share
+    urban_fraction = pd.concat([urban_fraction, dist_fraction_node], axis=1).max(axis=1)
+    # difference of max potential and today's share of district heating
+    diff = (urban_fraction * central_fraction) - dist_fraction_node
+    progress = get(options["district_heating"]["progress"], investment_year)
+    dist_fraction_node += diff * progress
+    # logger.info(
+    #     "The current district heating share compared to the maximum",
+    #     f"possible is increased by a progress factor of\n{progress}",
+    #     "resulting in a district heating share of",  # "\n{dist_fraction_node}", #TODO fix district heat share
+    # )
+
+    return h_nodes, dist_fraction_node, urban_fraction
+
+
+def create_nodes_for_cooling_sector():
+
+    # assume that all the cooling technologies are applicable both for urban and rural areas
+    # district heating is not accounted for
+    c_nodes = {}
+
+    # for sector in sectors:
+    #    c_nodes[sector + " rural"] = pop_layout.index
+    c_nodes["cooling" + " overall"] = pop_layout.index
+
+    return c_nodes
+
+
 def add_heat(
-    n,
-    costs,
-    heat_demand_fn,
-    solar_thermal_fn,
-    gshp_cop_fn,
-    ashp_cop_fn,
-    district_heat_share_fn,
-):
+    n: pypsa.Network,
+    costs: pd.DataFrame,
+    heat_demand_fn: str,
+    solar_thermal_fn: str,
+    gshp_cop_fn: str,
+    ashp_cop_fn: str,
+    district_heat_share_fn: str,
+) -> None:
+    """
+    Add heat sector to the network
 
-    logger.info("adding heat")
+    Parameters
+    ----------
+    n: pypsa.Network
+        The PyPSA network to which the heat sector will be added.
+    costs: pd.DataFrame
+        DataFrame containing cost information for heat sector technologies.
+    heat_demand_fn: str
+        File path to the heat demand data file.
+    solar_thermal_fn: str
+        File path to the solar thermal availability profiles data file.
+    gshp_cop_fn: str
+        File path to the ground-sourced heat pump coefficient of performance data file.
+    ashp_cop_fn: str
+        File path to the air-sourced heat pump coefficient of performance data file.
+    district_heat_share_fn: str
+        File path to the district heating share data file.
 
-    # Load data required for the heat sector
-    heat_demand = pd.read_csv(
+    Returns
+    -------
+    None
+    """
+    # Load data required for heat sector
+    heat_demand = read_csv_nafix(
         heat_demand_fn, index_col=0, header=[0, 1], parse_dates=True
     ).fillna(0)
 
     # Solar thermal availability profiles
-    solar_thermal = pd.read_csv(solar_thermal_fn, index_col=0, parse_dates=True)
+    solar_thermal = read_csv_nafix(solar_thermal_fn, index_col=0, parse_dates=True)
 
     # Ground-sourced heatpump coefficient of performance
-    gshp_cop = pd.read_csv(
+    gshp_cop = read_csv_nafix(
         gshp_cop_fn, index_col=0, parse_dates=True
     )  # only needed with heat dep. hp cop allowed from config
     # TODO add option heat_dep_hp_cop to the config
 
     # Air-sourced heatpump coefficient of performance
-    ashp_cop = pd.read_csv(
+    ashp_cop = read_csv_nafix(
         ashp_cop_fn, index_col=0, parse_dates=True
     )  # only needed with heat dep. hp cop allowed from config
 
     # Share of district heating at each node
-    district_heat_share = pd.read_csv(district_heat_share_fn, index_col=0)
+    district_heat_share = read_csv_nafix(district_heat_share_fn, index_col=0)
 
     sectors = ["residential", "services"]
 
@@ -2171,7 +2688,7 @@ def add_heat(
 
         n.add("Carrier", name + " heat")
 
-        n.madd(
+        n.add(
             "Bus",
             h_nodes[name] + " {} heat".format(name),
             location=h_nodes[name],
@@ -2196,27 +2713,29 @@ def add_heat(
             if sector in name:
                 heat_load = (
                     heat_demand[[sector + " water", sector + " space"]]
-                    .groupby(level=1, axis=1)
-                    .sum()[h_nodes[name]]
+                    .T.groupby(level=1)
+                    .sum()
+                    .T[h_nodes[name]]
                     .multiply(factor)
                 )
 
         if name == "urban central":
             heat_load = (
-                heat_demand.groupby(level=1, axis=1)
-                .sum()[h_nodes[name]]
+                heat_demand.T.groupby(level=1)
+                .sum()
+                .T[h_nodes[name]]
                 .multiply(
                     factor * (1 + options["district_heating"]["district_heating_loss"])
                 )
             )
 
-        n.madd(
+        n.add(
             "Load",
             h_nodes[name],
             suffix=f" {name} heat",
             bus=h_nodes[name] + f" {name} heat",
             carrier=name + " heat",
-            p_set=heat_load,
+            p_set=heat_load.loc[n.snapshots],
         )
 
         # Add "generators" for heating
@@ -2232,14 +2751,14 @@ def add_heat(
             else costs.at[costs_name, "efficiency"]
         )
 
-        n.madd(
+        n.add(
             "Link",
             h_nodes[name],
             suffix=f" {name} {heat_pump_type} heat pump",
             bus0=h_nodes[name],
             bus1=h_nodes[name] + f" {name} heat",
             carrier=f"{name} {heat_pump_type} heat pump",
-            efficiency=efficiency,
+            efficiency=efficiency.loc[n.snapshots],
             capital_cost=costs.at[costs_name, "efficiency"]
             * costs.at[costs_name, "fixed"],
             p_nom_extendable=True,
@@ -2249,14 +2768,14 @@ def add_heat(
         if options["tes"]:
             n.add("Carrier", name + " water tanks")
 
-            n.madd(
+            n.add(
                 "Bus",
                 h_nodes[name] + f" {name} water tanks",
                 location=h_nodes[name],
                 carrier=name + " water tanks",
             )
 
-            n.madd(
+            n.add(
                 "Link",
                 h_nodes[name] + f" {name} water tanks charger",
                 bus0=h_nodes[name] + f" {name} heat",
@@ -2266,7 +2785,7 @@ def add_heat(
                 p_nom_extendable=True,
             )
 
-            n.madd(
+            n.add(
                 "Link",
                 h_nodes[name] + f" {name} water tanks discharger",
                 bus0=h_nodes[name] + f" {name} water tanks",
@@ -2290,7 +2809,7 @@ def add_heat(
                 costs.at[name_type + " water tank storage", "fixed"] / 0.00117 / 40
             )
 
-            n.madd(
+            n.add(
                 "Store",
                 h_nodes[name] + f" {name} water tanks",
                 bus=h_nodes[name] + f" {name} water tanks",
@@ -2305,7 +2824,7 @@ def add_heat(
         if options["boilers"]:
             key = f"{name_type} resistive heater"
 
-            n.madd(
+            n.add(
                 "Link",
                 h_nodes[name] + f" {name} resistive heater",
                 bus0=h_nodes[name],
@@ -2319,7 +2838,7 @@ def add_heat(
 
             key = f"{name_type} gas boiler"
 
-            n.madd(
+            n.add(
                 "Link",
                 h_nodes[name] + f" {name} gas boiler",
                 p_nom_extendable=True,
@@ -2333,10 +2852,10 @@ def add_heat(
                 lifetime=costs.at[key, "lifetime"],
             )
 
-        if options["solar_thermal"]:
+        if options["solar_thermal_collector"]["enable"]:
             n.add("Carrier", name + " solar thermal")
 
-            n.madd(
+            n.add(
                 "Generator",
                 h_nodes[name],
                 suffix=f" {name} solar thermal collector",
@@ -2344,13 +2863,13 @@ def add_heat(
                 carrier=name + " solar thermal",
                 p_nom_extendable=True,
                 capital_cost=costs.at[name_type + " solar thermal", "fixed"],
-                p_max_pu=solar_thermal[h_nodes[name]],
+                p_max_pu=solar_thermal[h_nodes[name]].loc[n.snapshots],
                 lifetime=costs.at[name_type + " solar thermal", "lifetime"],
             )
 
         if options["chp"] and name == "urban central":
             # add gas CHP; biomass CHP is added in biomass section
-            n.madd(
+            n.add(
                 "Link",
                 h_nodes[name] + " urban central gas CHP",
                 bus0=spatial.gas.nodes,
@@ -2369,7 +2888,7 @@ def add_heat(
                 lifetime=costs.at["central gas CHP", "lifetime"],
             )
             if snakemake.params.sector_options["cc"]:
-                n.madd(
+                n.add(
                     "Link",
                     h_nodes[name] + " urban central gas CHP CC",
                     # bus0="Earth gas",
@@ -2409,7 +2928,7 @@ def add_heat(
                 )
 
         if options["chp"] and options["micro_chp"] and name != "urban central":
-            n.madd(
+            n.add(
                 "Link",
                 h_nodes[name] + f" {name} micro gas CHP",
                 p_nom_extendable=True,
@@ -2438,18 +2957,18 @@ def add_cooling(
     logger.info("adding cooling")
 
     # Load data required for the cooling sector
-    cooling_demand = pd.read_csv(
+    cooling_demand = read_csv_nafix(
         cooling_demand_fn, index_col=0, header=[0, 1], parse_dates=True
     ).fillna(0)
 
     # Heatpump coefficient of performance when in cooling mode
-    hp_cooling_cop = pd.read_csv(cop_hp_fn, index_col=0, parse_dates=True)
+    hp_cooling_cop = read_csv_nafix(cop_hp_fn, index_col=0, parse_dates=True)
 
     # Air conditioners coefficient of performance
-    ac_cooling_cop = pd.read_csv(cop_ac_fn, index_col=0, parse_dates=True)
+    ac_cooling_cop = read_csv_nafix(cop_ac_fn, index_col=0, parse_dates=True)
 
     # Capacity coefficient of absorption chillers
-    abch_cooling_cop = pd.read_csv(capft_abch_fn, index_col=0, parse_dates=True)
+    abch_cooling_cop = read_csv_nafix(capft_abch_fn, index_col=0, parse_dates=True)
 
     c_nodes = create_nodes_for_cooling_sector()
 
@@ -2460,7 +2979,7 @@ def add_cooling(
     for name in cooling_systems:
         n.add("Carrier", name + " cooling")
 
-        n.madd(
+        n.add(
             "Bus",
             c_nodes[name] + " {} cooling".format(name),
             location=c_nodes[name],
@@ -2469,12 +2988,13 @@ def add_cooling(
 
         cooling_load = (
             cooling_demand[["space"]]
-            .groupby(level=1, axis=1)
-            .sum()[c_nodes[name]]
+            .T.groupby(level=1)
+            .sum()
+            .T[c_nodes[name]]
             # .multiply(factor)
         )
 
-        n.madd(
+        n.add(
             "Load",
             c_nodes[name],
             suffix=f" {name} cooling",
@@ -2496,7 +3016,7 @@ def add_cooling(
             else cooling_costs.at["air conditioner", "efficiency"]
         )
 
-        n.madd(
+        n.add(
             "Link",
             c_nodes[name],
             suffix=f" {name} air conditioner",
@@ -2518,7 +3038,7 @@ def add_cooling(
             else cooling_costs.at["heat pump cooling", "efficiency"]
         )
 
-        n.madd(
+        n.add(
             "Link",
             c_nodes[name],
             suffix=f" {name} heat pump cooling",
@@ -2559,9 +3079,24 @@ def add_cooling(
         # )
 
 
-def average_every_nhours(n, offset):
+def average_every_nhours(n: pypsa.Network, offset: str) -> pypsa.Network:
+    """
+    Resample the network to a lower temporal resolution by averaging every n hours.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The PyPSA network to be resampled.
+    offset : str
+        The offset string representing the new temporal resolution (e.g., '2H' for 2 hours).
+
+    Returns
+    -------
+    pypsa.Network
+        A new PyPSA network resampled to the specified temporal resolution.
+    """
     # logger.info(f'Resampling the network to {offset}')
-    m = n.copy(with_time=False)
+    m = n.copy(snapshots=[])
 
     snapshot_weightings = n.snapshot_weightings.resample(offset.casefold()).sum()
     m.set_snapshots(snapshot_weightings.index)
@@ -2581,7 +3116,21 @@ def average_every_nhours(n, offset):
     return m
 
 
-def add_dac(n, costs):
+def add_dac(n: pypsa.Network, costs: pd.DataFrame) -> None:
+    """
+    Add direct air capture (DAC) technology to the network.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The PyPSA network to which DAC will be added.
+    costs : pd.DataFrame
+        DataFrame containing cost information for DAC technology.
+
+    Returns
+    -------
+    None
+    """
     heat_carriers = ["urban central heat", "services urban decentral heat"]
     heat_buses = n.buses.index[n.buses.carrier.isin(heat_carriers)]
     locations = n.buses.location[heat_buses]
@@ -2595,7 +3144,7 @@ def add_dac(n, costs):
         - costs.at["direct air capture", "compression-heat-output"]
     )
 
-    n.madd(
+    n.add(
         "Link",
         heat_buses.str.replace(" heat", " DAC"),
         bus0="co2 atmosphere",
@@ -2612,7 +3161,25 @@ def add_dac(n, costs):
     )
 
 
-def add_services(n, costs, energy_totals):
+def add_services(
+    n: pypsa.Network, costs: pd.DataFrame, energy_totals: pd.DataFrame
+) -> None:
+    """
+    Add services sector to the network.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        PyPSA network to which the services sector will be added.
+    costs : pd.DataFrame
+        DataFrame containing cost information for services sector technologies.
+    energy_totals : pd.DataFrame
+        DataFrame containing energy total information for the services sector.
+
+    Returns
+    -------
+    None
+    """
     temporal_resolution = n.snapshot_weightings.generators
     buses = spatial.nodes.intersection(n.loads_t.p_set.columns)
 
@@ -2624,7 +3191,7 @@ def add_services(n, costs, energy_totals):
         "services electricity", profile_residential, energy_totals, temporal_resolution
     )
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" services electricity",
@@ -2636,7 +3203,7 @@ def add_services(n, costs, energy_totals):
         "services biomass", profile_residential, energy_totals, temporal_resolution
     )
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" services biomass",
@@ -2660,7 +3227,7 @@ def add_services(n, costs, energy_totals):
         "services oil", profile_residential, energy_totals, temporal_resolution
     )
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" services oil",
@@ -2669,8 +3236,7 @@ def add_services(n, costs, energy_totals):
         p_set=p_set_oil,
     )
 
-    # TODO check with different snapshot settings
-    co2 = p_set_oil.sum(axis=1).mean() * costs.at["oil", "CO2 intensity"]
+    co2 = p_set_oil.sum(axis=1) * costs.at["oil", "CO2 intensity"]
 
     n.add(
         "Load",
@@ -2684,7 +3250,7 @@ def add_services(n, costs, energy_totals):
         "services gas", profile_residential, energy_totals, temporal_resolution
     )
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" services gas",
@@ -2693,8 +3259,7 @@ def add_services(n, costs, energy_totals):
         p_set=p_set_gas,
     )
 
-    # TODO check with different snapshot settings
-    co2 = p_set_gas.sum(axis=1).mean() * costs.at["gas", "CO2 intensity"]
+    co2 = p_set_gas.sum(axis=1) * costs.at["gas", "CO2 intensity"]
 
     n.add(
         "Load",
@@ -2705,15 +3270,33 @@ def add_services(n, costs, energy_totals):
     )
 
 
-def add_agriculture(n, costs, nodal_energy_totals_fn):
-    nodal_energy_totals = pd.read_csv(
+def add_agriculture(
+    n: pypsa.Network, costs: pd.DataFrame, nodal_energy_totals_fn: str
+) -> None:
+    """
+    Add agriculture to the pypsa network.
+
+    Parameters
+    ----------
+    n: pypsa.Network
+        The PyPSA network to which agriculture technologies will be added
+    costs: pd.DataFrame
+        DataFrame containing cost information for agriculture technologies
+    nodal_energy_totals_fn: str
+        File path to the nodal energy totals data file
+
+    Returns
+    -------
+    None
+    """
+    nodal_energy_totals = read_csv_nafix(
         nodal_energy_totals_fn,
         index_col=0,
         keep_default_na=False,
         na_values=[""],
     )
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" agriculture electricity",
@@ -2724,7 +3307,7 @@ def add_agriculture(n, costs, nodal_energy_totals_fn):
         / 8760,
     )
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" agriculture oil",
@@ -2792,7 +3375,25 @@ def p_set_from_scaling(col, scaling, energy_totals, nhours):
     )
 
 
-def add_residential(n, costs, energy_totals):
+def add_residential(
+    n: pypsa.Network, costs: pd.DataFrame, energy_totals: pd.DataFrame
+) -> None:
+    """
+    Add residential sector to the network
+
+    Parameters
+    ----------
+    n: pypsa.Network
+        The PyPSA Network to which the residential sector will be added
+    costs: pd.DataFrame
+        DataFrame containing cost information for residential sector technologies
+    energy_totals: pd.DataFrame
+        DataFrame containing energy total information for the residential sector
+
+    Returns
+    -------
+    None
+    """
     # need to adapt for many countries #TODO
 
     # if snakemake.config["custom_data"]["heat_demand"]:
@@ -2864,7 +3465,7 @@ def add_residential(n, costs, energy_totals):
         + heat_gas_demand
     )
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" residential oil",
@@ -2873,8 +3474,7 @@ def add_residential(n, costs, energy_totals):
         p_set=p_set_oil,
     )
 
-    # TODO: check 8760 compatibility with different snapshot settings
-    co2 = p_set_oil.sum(axis=1).mean() * costs.at["oil", "CO2 intensity"]
+    co2 = p_set_oil.sum(axis=1) * costs.at["oil", "CO2 intensity"]
 
     n.add(
         "Load",
@@ -2883,7 +3483,7 @@ def add_residential(n, costs, energy_totals):
         carrier="oil emissions",
         p_set=-co2,
     )
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" residential biomass",
@@ -2892,7 +3492,7 @@ def add_residential(n, costs, energy_totals):
         p_set=p_set_biomass,
     )
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" residential gas",
@@ -2901,8 +3501,7 @@ def add_residential(n, costs, energy_totals):
         p_set=p_set_gas,
     )
 
-    # TODO: check 8760 compatibility with different snapshot settings
-    co2 = p_set_gas.sum(axis=1).mean() * costs.at["gas", "CO2 intensity"]
+    co2 = p_set_gas.sum(axis=1) * costs.at["gas", "CO2 intensity"]
 
     n.add(
         "Load",
@@ -2962,10 +3561,25 @@ def add_residential(n, costs, energy_totals):
     )
 
 
-def add_electricity_distribution_grid(n, costs):
+def add_electricity_distribution_grid(n: pypsa.Network, costs: pd.DataFrame) -> None:
+    """
+    Add electricity distribution grid to the network
+
+    Parameters
+    ----------
+    n: pypsa.Network
+        The PyPSA network to which the electricity distribution grid will be added
+    costs: pd.DataFrame
+        DataFrame containing cost information for electricity distribution grid technology
+
+    Returns
+    -------
+    None
+
+    """
     logger.info("Adding electricity distribution network")
 
-    n.madd(
+    n.add(
         "Bus",
         spatial.nodes + " low voltage",
         location=spatial.nodes,
@@ -2973,7 +3587,7 @@ def add_electricity_distribution_grid(n, costs):
         unit="MWh_el",
     )
 
-    n.madd(
+    n.add(
         "Link",
         spatial.nodes + " electricity distribution grid",
         bus0=spatial.nodes,
@@ -3039,7 +3653,7 @@ def add_electricity_distribution_grid(n, costs):
 
             solar_rooftop_layout = pd.concat(
                 [
-                    pd.read_csv(snakemake.input[fn], index_col=0)
+                    read_csv_nafix(snakemake.input[fn], index_col=0)
                     for fn in snakemake.input.keys()
                     if "solar_rooftop_layout" in fn
                 ]
@@ -3070,18 +3684,19 @@ def add_electricity_distribution_grid(n, costs):
             f"Adding solar rooftop technology with potential based on {solar_logger}"
         )
 
-        n.madd(
+        solar_rooftop_index = potential.index
+        n.add(
             "Generator",
-            solar,
+            solar_rooftop_index,
             suffix=" rooftop",
-            bus=n.generators.loc[solar, "bus"] + " low voltage",
+            bus=n.generators.loc[solar_rooftop_index, "bus"] + " low voltage",
             carrier="solar rooftop",
             p_nom_extendable=True,
-            p_nom_max=potential.loc[solar],
-            marginal_cost=n.generators.loc[solar, "marginal_cost"],
+            p_nom_max=potential.loc[solar_rooftop_index],
+            marginal_cost=n.generators.loc[solar_rooftop_index, "marginal_cost"],
             capital_cost=costs.at["solar-rooftop", "fixed"],
-            efficiency=n.generators.loc[solar, "efficiency"],
-            p_max_pu=n.generators_t.p_max_pu[solar],
+            efficiency=n.generators.loc[solar_rooftop_index, "efficiency"],
+            p_max_pu=n.generators_t.p_max_pu[solar_rooftop_index],
             lifetime=costs.at["solar-rooftop", "lifetime"],
         )
 
@@ -3089,7 +3704,7 @@ def add_electricity_distribution_grid(n, costs):
         logger.info("Adding home battery technology")
         n.add("Carrier", "home battery")
 
-        n.madd(
+        n.add(
             "Bus",
             spatial.nodes + " home battery",
             location=spatial.nodes,
@@ -3097,7 +3712,7 @@ def add_electricity_distribution_grid(n, costs):
             unit="MWh_el",
         )
 
-        n.madd(
+        n.add(
             "Store",
             spatial.nodes + " home battery",
             bus=spatial.nodes + " home battery",
@@ -3109,7 +3724,7 @@ def add_electricity_distribution_grid(n, costs):
             lifetime=costs.at["battery storage", "lifetime"],
         )
 
-        n.madd(
+        n.add(
             "Link",
             spatial.nodes + " home battery charger",
             bus0=spatial.nodes + " low voltage",
@@ -3121,7 +3736,7 @@ def add_electricity_distribution_grid(n, costs):
             lifetime=costs.at["battery inverter", "lifetime"],
         )
 
-        n.madd(
+        n.add(
             "Link",
             spatial.nodes + " home battery discharger",
             bus0=spatial.nodes + " home battery",
@@ -3134,10 +3749,36 @@ def add_electricity_distribution_grid(n, costs):
         )
 
 
-def add_co2_budget(n, co2_budget, investment_year, elec_opts):
+def add_co2_budget(
+    n: pypsa.Network,
+    co2: dict,
+    investment_year: int,
+    elec_opts: dict | None = None,
+) -> None:
+    """
+    Add CO2 budget constraint to the network based on the specified co2_budget parameters.
+
+    Parameters
+    ----------
+    n: pypsa.Network
+        The PyPSA network to which the CO2 budget constraint will be added.
+    co2: dict
+        Dictionary containing CO2 budget parameters
+    investment_year: int
+        The year for which the CO2 budget constraint is being added
+    elec_opts: dict
+        Dictionary containing electricity options, used if co2base_value is 'co2limit' or 'co2base'
+
+    Returns
+    -------
+    None
+    """
+
+    budget = co2["budget"]
+
     # Check if CO2Limit already exists
     if "CO2Limit" in n.global_constraints.index:
-        if co2_budget["override_co2opt"]:
+        if budget["override_co2opt"]:
             logger.warning("CO2Limit already exists, value will be overwritten.")
             n.global_constraints.drop(index="CO2Limit", inplace=True)
         else:
@@ -3146,23 +3787,22 @@ def add_co2_budget(n, co2_budget, investment_year, elec_opts):
 
     # Get base year emission factor
     factor = (
-        co2_budget["year"][investment_year]
-        if investment_year in co2_budget["year"]
-        else 1.0
+        budget["year"][investment_year] if investment_year in budget["year"] else 1.0
     )
 
-    co2base_value = co2_budget["co2base_value"]
-    if co2base_value == "co2limit":
-        annual_emissions = factor * elec_opts["co2limit"]
-    elif co2base_value == "co2base":
-        annual_emissions = factor * elec_opts["co2base"]
-    elif co2base_value == "absolute":
+    base_value = budget["base_value"]
+    if base_value == "limit":
+        annual_emissions = factor * co2["limit"]
+    elif base_value == "base":
+        annual_emissions = factor * co2["base"]
+    elif base_value == "absolute":
         annual_emissions = factor
-    elif isinstance(co2base_value, float):
-        annual_emissions = factor * co2base_value
+    elif isinstance(base_value, float):
+        annual_emissions = factor * base_value
     else:
         raise ValueError(
-            f"co2base_value: {co2base_value} is not an option for co2_budget"
+            f"co2.budget.base_value: '{base_value}' is not valid. "
+            "Choose from: 'limit', 'base', 'absolute', or a float."
         )
 
     Nyears = n.snapshot_weightings.objective.sum() / 8760.0
@@ -3173,9 +3813,21 @@ def add_co2_budget(n, co2_budget, investment_year, elec_opts):
     add_co2limit(n, annual_emissions, Nyears)
 
 
-def add_custom_water_cost(n):
+def add_custom_water_cost(n: pypsa.Network) -> None:
+    """
+    Add custom water cost to the network based on country-specific water cost data.
+
+    Parameters
+    ----------
+    n: pypsa.Network
+        The PyPSA network to which the custom water cost will be added.
+
+    Returns
+    -------
+    None
+    """
     for country in countries:
-        water_costs = pd.read_csv(
+        water_costs = read_csv_nafix(
             os.path.join(
                 BASE_DIR,
                 "resources/custom_data/{}_water_costs.csv".format(country),
@@ -3184,22 +3836,34 @@ def add_custom_water_cost(n):
             )
         )
         water_costs = water_costs.filter(like=country, axis=0).loc[spatial.nodes]
-        electrolysis_links = n.links.filter(like=country, axis=0).filter(
-            like="lectrolysis", axis=0
-        )
 
         elec_index = n.links[
             (n.links.carrier == "H2 Electrolysis")
             & (n.links.bus0.str.contains(country))
         ].index
         n.links.loc[elec_index, "marginal_cost"] = water_costs.values
-        # n.links.filter(like=country, axis=0).filter(like='lectrolysis', axis=0)["marginal_cost"] = water_costs.values
-        # n.links.filter(like=country, axis=0).filter(like='lectrolysis', axis=0).apply(lambda x: water_costs[x.index], axis=0)
-        # print(n.links.filter(like=country, axis=0).filter(like='lectrolysis', axis=0).marginal_cost)
 
 
-def add_rail_transport(n, costs, nodal_energy_totals_fn):
-    nodal_energy_totals = pd.read_csv(
+def add_rail_transport(
+    n: pypsa.Network, costs: pd.DataFrame, nodal_energy_totals_fn: str
+) -> None:
+    """
+    Add rail transport sector to the network based on nodal energy totals for rail transport.
+
+    Parameters
+    ----------
+    n: pypsa.Network
+        The PyPSA network to which the rail transport sector will be added.
+    costs: pd.DataFrame
+        DataFrame containing cost information for rail transport technologies.
+    nodal_energy_totals_fn: str
+        File path to the nodal energy totals data file for rail transport.
+
+    Returns
+    -------
+    None
+    """
+    nodal_energy_totals = read_csv_nafix(
         nodal_energy_totals_fn,
         index_col=0,
         keep_default_na=False,
@@ -3208,7 +3872,7 @@ def add_rail_transport(n, costs, nodal_energy_totals_fn):
     p_set_elec = nodal_energy_totals.loc[spatial.nodes, "electricity rail"]
     p_set_oil = (nodal_energy_totals.loc[spatial.nodes, "total rail"]) - p_set_elec
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" rail transport oil",
@@ -3217,7 +3881,7 @@ def add_rail_transport(n, costs, nodal_energy_totals_fn):
         p_set=p_set_oil * 1e6 / 8760,
     )
 
-    n.madd(
+    n.add(
         "Load",
         spatial.nodes,
         suffix=" rail transport electricity",
@@ -3226,60 +3890,125 @@ def add_rail_transport(n, costs, nodal_energy_totals_fn):
         p_set=p_set_elec * 1e6 / 8760,
     )
 
+    co2 = p_set_oil.sum() * 1e6 / 8760 * costs.at["oil", "CO2 intensity"]
 
-def get_capacities_from_elec(n, carriers, component):
+    n.add(
+        "Load",
+        "rail transport oil emissions",
+        bus="co2 atmosphere",
+        carrier="rail transport oil emissions",
+        p_set=-co2,
+    )
+
+
+def convert_conventional_generators_to_links(
+    n: pypsa.Network, costs: pd.DataFrame
+) -> None:
     """
-    Gets capacities and efficiencies for {carrier} in n.{component} that were
-    previously assigned in add_electricity.
+    Convert conventional generators from electricity network to Link components
+    in sector network, preserving existing capacities, efficiencies, build_year,
+    lifetime, and extendability.
+
+    The function:
+    1. Extracts existing generator data
+    2. Removes original generators and their carriers (to avoid name collision)
+    3. Adds fuel carrier buses (gas, coal, oil, etc.)
+    4. Adds generators as Links
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The PyPSA network object to modify.
+    costs : pd.DataFrame
+        DataFrame containing cost data.
+
+    Returns
+    -------
+    None
     """
-    component_list = ["generators", "storage_units", "links", "stores"]
-    component_dict = {name: getattr(n, name) for name in component_list}
-    e_nom_carriers = ["stores"]
-    nom_col = {x: "e_nom" if x in e_nom_carriers else "p_nom" for x in component_list}
-    eff_col = "efficiency"
+    logger.info("Converting conventional generators to links")
 
-    capacity_dict = {}
-    efficiency_dict = {}
-    node_dict = {}
-    for carrier in carriers:
-        capacity_dict[carrier] = component_dict[component].query("carrier in @carrier")[
-            nom_col[component]
-        ]
-        efficiency_dict[carrier] = component_dict[component].query(
-            "carrier in @carrier"
-        )[eff_col]
-        node_dict[carrier] = component_dict[component].query("carrier in @carrier")[
-            "bus"
-        ]
+    fallback = {"OCGT": "gas", "CCGT": "gas"}
+    conventionals = options.get("conventional_generation", fallback)
 
-    return capacity_dict, efficiency_dict, node_dict
+    # Extract all conventional generators (all carriers and vintage years)
+    conventional_generators = n.generators[
+        n.generators.carrier.isin(conventionals.keys())
+    ].copy()
 
-
-def remove_elec_base_techs(n):
-    """
-    Remove conventional generators (e.g. OCGT, oil) build in electricity-only network,
-    since they're re-added here using links.
-    """
-    conventional_generators = options.get("conventional_generation", {})
-    to_remove = pd.Index(conventional_generators.keys())
-    # remove only conventional_generation carriers present in the network
-    to_remove = pd.Index(
-        snakemake.params.electricity.get("conventional_carriers", [])
-    ).intersection(to_remove)
-
-    if to_remove.empty:
+    if conventional_generators.empty:
+        logger.info("No conventional generators found to convert")
         return
 
-    logger.info(f"Removing Generators with carrier {list(to_remove)}")
-    names = n.generators.index[n.generators.carrier.isin(to_remove)]
-    for name in names:
-        n.remove("Generator", name)
-    n.carriers.drop(to_remove, inplace=True, errors="ignore")
+    # Remove generators
+    logger.info(f"Removing {len(conventional_generators)} conventional generators")
+    n.remove("Generator", conventional_generators.index)
+
+    # Remove carrier definitions for technology carriers (not fuel carriers)
+    carriers_to_remove = pd.Index(conventionals.keys()).intersection(n.carriers.index)
+    if not carriers_to_remove.empty:
+        logger.info(f"Removing carrier definitions: {list(carriers_to_remove)}")
+        n.carriers.drop(carriers_to_remove, inplace=True, errors="ignore")
+
+    # Convert generators to links for each carrier
+    for carrier, fuel_carrier in conventionals.items():
+        carrier_gens = conventional_generators[
+            conventional_generators.carrier == carrier
+        ]
+
+        # Add fuel carrier buses if not already added
+        add_carrier_buses(n, fuel_carrier)
+
+        if carrier_gens.empty:
+            logger.info(f"No generators with carrier {carrier} found to convert")
+            continue
+
+        # Map each generator's AC bus to its fuel bus using spatial
+        fuel_carrier_df = vars(spatial)[fuel_carrier].df
+        fuel_buses = fuel_carrier_df.loc[carrier_gens["bus"], "nodes"]
+
+        # Add generators as links
+        n.add(
+            "Link",
+            carrier_gens.index,
+            bus0=fuel_buses.values,
+            bus1=carrier_gens["bus"],
+            bus2="co2 atmosphere",
+            carrier=carrier,
+            p_nom=carrier_gens["p_nom"] / carrier_gens["efficiency"],
+            p_nom_extendable=carrier_gens["p_nom_extendable"],
+            efficiency=carrier_gens["efficiency"],
+            efficiency2=costs.at[fuel_carrier, "CO2 intensity"],
+            marginal_cost=costs.at[carrier, "efficiency"] * costs.at[carrier, "VOM"],
+            capital_cost=costs.at[carrier, "efficiency"] * costs.at[carrier, "fixed"],
+            build_year=carrier_gens["build_year"],
+            lifetime=carrier_gens["lifetime"],
+        )
+
+        logger.info(
+            f"Converted {len(carrier_gens)} {carrier} generators with {carrier_gens['p_nom'].sum():.2f} MW total capacity to links"
+        )
+
+        # Set carrier co2_emissions to 0 because handled by link
+        n.carriers.loc[fuel_carrier, "co2_emissions"] = 0
 
 
-def remove_carrier_related_components(n, carriers_to_drop):
+def remove_carrier_related_components(
+    n: pypsa.Network, carriers_to_drop: list[str]
+) -> None:
     """
     Removes carrier related components, such as "Carrier", "Generator", "Link", "Store", and "Storage Unit"
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The PyPSA network object to modify.
+    carriers_to_drop : list[str]
+        List of carrier names to remove from the network.
+
+    Returns
+    -------
+    None
     """
     # remove carriers
     n.carriers.drop(carriers_to_drop, inplace=True, errors="ignore")
@@ -3290,7 +4019,7 @@ def remove_carrier_related_components(n, carriers_to_drop):
         names = c.df.index[c.df.carrier.isin(carriers_to_drop)]
         if c.name == "Bus":
             buses_to_remove = names
-        n.mremove(c.name, names)
+        n.remove(c.name, names)
 
     # remove links connected to buses that were removed
     bus_cols = [c for c in n.links.columns if c.startswith("bus")]
@@ -3298,7 +4027,7 @@ def remove_carrier_related_components(n, carriers_to_drop):
     logger.info(
         f"Removing links with carrier {list(n.links.loc[links_to_remove].carrier.unique())}"
     )
-    n.mremove("Link", links_to_remove)
+    n.remove("Link", links_to_remove)
 
 
 if __name__ == "__main__":
@@ -3307,17 +4036,17 @@ if __name__ == "__main__":
         snakemake = mock_snakemake(
             "prepare_sector_network",
             simpl="",
-            clusters="10",
+            clusters="4",
             ll="copt",
-            opts="Co2L-24H",
+            opts="CCL-Co2L-24h",
             planning_horizons="2030",
-            sopts="144H",
+            sopts="144h",
             discountrate=0.071,
-            demand="AB",
+            configfiles="test/config.sector.yaml",
         )
 
     # Load population layout
-    pop_layout = pd.read_csv(snakemake.input.clustered_pop_layout, index_col=0)
+    pop_layout = read_csv_nafix(snakemake.input.clustered_pop_layout, index_col=0)
 
     # Load all sector wildcards
     options = snakemake.params.sector_options
@@ -3350,19 +4079,10 @@ if __name__ == "__main__":
 
     # Fetch wildcards
     investment_year = int(snakemake.wildcards.planning_horizons[-4:])
-    demand_sc = snakemake.wildcards.demand  # loading the demand scenario wildcard
+    demand_sc = snakemake.params.demand_scenario
 
     # Prepare the costs dataframe
-    costs = prepare_costs(
-        snakemake.input.costs,
-        snakemake.config["costs"],
-        snakemake.params.costs["output_currency"],
-        snakemake.params.costs["fill_values"],
-        Nyears,
-        snakemake.params.costs["default_exchange_rate"],
-        snakemake.params.costs["future_exchange_rate_strategy"],
-        snakemake.params.costs["custom_future_exchange_rate"],
-    )
+    costs = read_csv_nafix(snakemake.input.costs, index_col=0)
     # TODO Replace a temporary solution with a more stable one
     cooling_costs = prepare_costs(
         snakemake.input.cooling_costs,
@@ -3378,35 +4098,14 @@ if __name__ == "__main__":
     # Define spatial for biomass and co2. They require the same spatial definition
     spatial = define_spatial(pop_layout.index, options)
 
-    if snakemake.params.foresight in ["myopic", "perfect"]:
-        add_lifetime_wind_solar(n, costs)
-
     # TODO logging
 
-    energy_totals = pd.read_csv(
+    energy_totals = read_csv_nafix(
         snakemake.input.energy_totals,
         index_col=0,
         keep_default_na=False,
         na_values=[""],
     )
-
-    avail_profile = pd.read_csv(
-        snakemake.input.avail_profile, index_col=0, parse_dates=True
-    )
-    dsm_profile = pd.read_csv(
-        snakemake.input.dsm_profile, index_col=0, parse_dates=True
-    )
-    nodal_transport_data = pd.read_csv(  # TODO This only includes no. of cars, change name to something descriptive?
-        snakemake.input.nodal_transport_data, index_col=0
-    )
-
-    # Load data required for aviation and navigation
-    # TODO follow the same structure as land transport and heat
-
-    # Load industry demand data
-    industrial_demand = pd.read_csv(
-        snakemake.input.industrial_demand, index_col=0, header=0
-    )  # * 1e6
 
     ##########################################################################
     ############## Functions adding different carrires and sectors ###########
@@ -3414,31 +4113,13 @@ if __name__ == "__main__":
 
     # TODO Add existing capacities of air conditioning
 
-    # read existing installed capacities of generators
-    if options.get("keep_existing_capacities", False):
-        existing_capacities, existing_efficiencies, existing_nodes = (
-            get_capacities_from_elec(
-                n,
-                carriers=options.get("conventional_generation").keys(),
-                component="generators",
-            )
-        )
-    else:
-        existing_capacities, existing_efficiencies, existing_nodes = 0, None, None
-
     add_co2(n, costs, options["co2_network"])  # TODO add costs
 
-    # remove conventional generators built in elec-only model
-    remove_elec_base_techs(n)
+    # Convert conventional generators to links
+    convert_conventional_generators_to_links(n, costs)
 
-    add_generation(n, costs, existing_capacities, existing_efficiencies, existing_nodes)
-
-    # remove H2 and battery technologies added in elec-only model
-    remove_carrier_related_components(n, carriers_to_drop=["H2", "battery"])
-
-    add_hydrogen(n, costs)  # TODO add costs
-
-    add_storage(n, costs)
+    # Add hydrogen related technologies
+    add_hydrogen(n, costs)
 
     if options["fischer_tropsch"]:
         H2_liquid_fossil_conversions(n, costs)
@@ -3475,6 +4156,9 @@ if __name__ == "__main__":
             costs,
             industrial_demand_fn=snakemake.input.industrial_demand,
         )
+
+    if options["ammonia"]["enable"]:
+        add_ammonia(n, costs, industrial_demand_fn=snakemake.input.industrial_demand)
 
     if enable["shipping"]:
         add_shipping(
@@ -3524,6 +4208,9 @@ if __name__ == "__main__":
     if options.get("electricity_distribution_grid", False):
         add_electricity_distribution_grid(n, costs)
 
+    if options.get("enable_electricity_connection_cost", False):
+        add_electricity_grid_connection(n, costs)
+
     sopts = snakemake.wildcards.sopts.split("-")
 
     for o in sopts:
@@ -3532,14 +4219,9 @@ if __name__ == "__main__":
             n = average_every_nhours(n, m.group(0))
             break
 
-    co2_budget = snakemake.params.co2_budget
-    if co2_budget["enable"]:
-        add_co2_budget(
-            n,
-            co2_budget,
-            investment_year,
-            snakemake.params.electricity,
-        )
+    co2 = snakemake.params.co2
+    if co2["budget"]["enable"]:
+        add_co2_budget(n, co2, investment_year)
 
     if options["dac"]:
         add_dac(n, costs)
