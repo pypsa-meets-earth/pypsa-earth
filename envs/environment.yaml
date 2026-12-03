@@ -38,7 +38,7 @@ dependencies:
 - xarray>=2026.1
 - netcdf4
 - libgdal-netcdf
-- libgdal-core<3.13
+- libgdal-core<3.13  # 3.13 fails to read WorldPop GeoTIFFs in build_shapes: "TIFFFillStrip: Likely invalid strip byte count", see PR #2154
 - networkx
 - scipy
 - shapely!=2.0.4
