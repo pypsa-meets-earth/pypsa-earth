@@ -398,17 +398,17 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                 </a>
             </td>
             <td align="center">
-                <a href="https://github.com/Emre-Yorat89">
-                    <img src="https://avatars.githubusercontent.com/u/62134151?v=4" width="100;" alt="Emre-Yorat89"/>
-                    <br />
-                    <sub><b>Emre-Yorat89</b></sub>
-                </a>
-            </td>
-            <td align="center">
                 <a href="https://github.com/ljansen-iee">
                     <img src="https://avatars.githubusercontent.com/u/47030274?v=4" width="100;" alt="ljansen-iee"/>
                     <br />
                     <sub><b>ljansen-iee</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/Emre-Yorat89">
+                    <img src="https://avatars.githubusercontent.com/u/62134151?v=4" width="100;" alt="Emre-Yorat89"/>
+                    <br />
+                    <sub><b>Emre-Yorat89</b></sub>
                 </a>
             </td>
 		</tr>
@@ -442,12 +442,21 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                 </a>
             </td>
             <td align="center">
+                <a href="https://github.com/jakharmonika364">
+                    <img src="https://avatars.githubusercontent.com/u/235066719?v=4" width="100;" alt="jakharmonika364"/>
+                    <br />
+                    <sub><b>jakharmonika364</b></sub>
+                </a>
+            </td>
+            <td align="center">
                 <a href="https://github.com/Ly0n">
                     <img src="https://avatars.githubusercontent.com/u/6413976?v=4" width="100;" alt="Ly0n"/>
                     <br />
                     <sub><b>Ly0n</b></sub>
                 </a>
             </td>
+		</tr>
+		<tr>
             <td align="center">
                 <a href="https://github.com/Tooblippe">
                     <img src="https://avatars.githubusercontent.com/u/805313?v=4" width="100;" alt="Tooblippe"/>
@@ -455,8 +464,6 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                     <sub><b>Tooblippe</b></sub>
                 </a>
             </td>
-		</tr>
-		<tr>
             <td align="center">
                 <a href="https://github.com/Femkemilene">
                     <img src="https://avatars.githubusercontent.com/u/26096675?v=4" width="100;" alt="Femkemilene"/>
@@ -465,24 +472,10 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                 </a>
             </td>
             <td align="center">
-                <a href="https://github.com/wingerter">
-                    <img src="https://avatars.githubusercontent.com/u/6619839?v=4" width="100;" alt="wingerter"/>
+                <a href="https://github.com/willu47">
+                    <img src="https://avatars.githubusercontent.com/u/3727919?v=4" width="100;" alt="willu47"/>
                     <br />
-                    <sub><b>wingerter</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/carlosfv92">
-                    <img src="https://avatars.githubusercontent.com/u/103258059?v=4" width="100;" alt="carlosfv92"/>
-                    <br />
-                    <sub><b>carlosfv92</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/cpschau">
-                    <img src="https://avatars.githubusercontent.com/u/124347782?v=4" width="100;" alt="cpschau"/>
-                    <br />
-                    <sub><b>cpschau</b></sub>
+                    <sub><b>willu47</b></sub>
                 </a>
             </td>
             <td align="center">
@@ -493,14 +486,35 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                 </a>
             </td>
             <td align="center">
-                <a href="https://github.com/willu47">
-                    <img src="https://avatars.githubusercontent.com/u/3727919?v=4" width="100;" alt="willu47"/>
+                <a href="https://github.com/cpschau">
+                    <img src="https://avatars.githubusercontent.com/u/124347782?v=4" width="100;" alt="cpschau"/>
                     <br />
-                    <sub><b>willu47</b></sub>
+                    <sub><b>cpschau</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/cpalazzi">
+                    <img src="https://avatars.githubusercontent.com/u/61022595?v=4" width="100;" alt="cpalazzi"/>
+                    <br />
+                    <sub><b>cpalazzi</b></sub>
                 </a>
             </td>
 		</tr>
 		<tr>
+            <td align="center">
+                <a href="https://github.com/carlosfv92">
+                    <img src="https://avatars.githubusercontent.com/u/103258059?v=4" width="100;" alt="carlosfv92"/>
+                    <br />
+                    <sub><b>carlosfv92</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/wingerter">
+                    <img src="https://avatars.githubusercontent.com/u/6619839?v=4" width="100;" alt="wingerter"/>
+                    <br />
+                    <sub><b>wingerter</b></sub>
+                </a>
+            </td>
             <td align="center">
                 <a href="https://github.com/AlexanderMeisinger">
                     <img src="https://avatars.githubusercontent.com/u/91368938?v=4" width="100;" alt="AlexanderMeisinger"/>
@@ -529,6 +543,8 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                     <sub><b>Mwiche96</b></sub>
                 </a>
             </td>
+		</tr>
+		<tr>
             <td align="center">
                 <a href="https://github.com/LucieRC">
                     <img src="https://avatars.githubusercontent.com/u/104382956?v=4" width="100;" alt="LucieRC"/>
@@ -543,8 +559,6 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                     <sub><b>jome1</b></sub>
                 </a>
             </td>
-		</tr>
-		<tr>
             <td align="center">
                 <a href="https://github.com/choiHenry">
                     <img src="https://avatars.githubusercontent.com/u/51810088?v=4" width="100;" alt="choiHenry"/>
@@ -567,10 +581,19 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                 </a>
             </td>
             <td align="center">
-                <a href="https://github.com/Netotse">
-                    <img src="https://avatars.githubusercontent.com/u/89367243?v=4" width="100;" alt="Netotse"/>
+                <a href="https://github.com/ArchieTyagi">
+                    <img src="https://avatars.githubusercontent.com/u/231758521?v=4" width="100;" alt="ArchieTyagi"/>
                     <br />
-                    <sub><b>Netotse</b></sub>
+                    <sub><b>ArchieTyagi</b></sub>
+                </a>
+            </td>
+		</tr>
+		<tr>
+            <td align="center">
+                <a href="https://github.com/AlessandroPampado99">
+                    <img src="https://avatars.githubusercontent.com/u/156424082?v=4" width="100;" alt="AlessandroPampado99"/>
+                    <br />
+                    <sub><b>AlessandroPampado99</b></sub>
                 </a>
             </td>
             <td align="center">
@@ -587,8 +610,6 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                     <sub><b>pitmonticone</b></sub>
                 </a>
             </td>
-		</tr>
-		<tr>
             <td align="center">
                 <a href="https://github.com/Sanika1356">
                     <img src="https://avatars.githubusercontent.com/u/212070592?v=4" width="100;" alt="Sanika1356"/>
@@ -596,6 +617,22 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                     <sub><b>Sanika1356</b></sub>
                 </a>
             </td>
+            <td align="center">
+                <a href="https://github.com/SANJANAKUMARI83">
+                    <img src="https://avatars.githubusercontent.com/u/124440172?v=4" width="100;" alt="SANJANAKUMARI83"/>
+                    <br />
+                    <sub><b>SANJANAKUMARI83</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/setusher">
+                    <img src="https://avatars.githubusercontent.com/u/185233348?v=4" width="100;" alt="setusher"/>
+                    <br />
+                    <sub><b>setusher</b></sub>
+                </a>
+            </td>
+		</tr>
+		<tr>
             <td align="center">
                 <a href="https://github.com/siddharth-krishna">
                     <img src="https://avatars.githubusercontent.com/u/10712637?v=4" width="100;" alt="siddharth-krishna"/>
@@ -631,15 +668,6 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                     <sub><b>zeel2104</b></sub>
                 </a>
             </td>
-		</tr>
-		<tr>
-            <td align="center">
-                <a href="https://github.com/cpalazzi">
-                    <img src="https://avatars.githubusercontent.com/u/61022595?v=4" width="100;" alt="cpalazzi"/>
-                    <br />
-                    <sub><b>cpalazzi</b></sub>
-                </a>
-            </td>
             <td align="center">
                 <a href="https://github.com/juli-a-ko">
                     <img src="https://avatars.githubusercontent.com/u/126512394?v=4" width="100;" alt="juli-a-ko"/>
@@ -647,6 +675,8 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                     <sub><b>juli-a-ko</b></sub>
                 </a>
             </td>
+		</tr>
+		<tr>
             <td align="center">
                 <a href="https://github.com/ollie-bell">
                     <img src="https://avatars.githubusercontent.com/u/56110893?v=4" width="100;" alt="ollie-bell"/>
@@ -675,8 +705,6 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                     <sub><b>saikumarvasa100-hash</b></sub>
                 </a>
             </td>
-		</tr>
-		<tr>
             <td align="center">
                 <a href="https://github.com/Lianting-Wang">
                     <img src="https://avatars.githubusercontent.com/u/53719791?v=4" width="100;" alt="Lianting-Wang"/>
@@ -685,91 +713,19 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                 </a>
             </td>
             <td align="center">
-                <a href="https://github.com/milyas009">
-                    <img src="https://avatars.githubusercontent.com/u/144870279?v=4" width="100;" alt="milyas009"/>
+                <a href="https://github.com/AndreCNF">
+                    <img src="https://avatars.githubusercontent.com/u/19359510?v=4" width="100;" alt="AndreCNF"/>
                     <br />
-                    <sub><b>milyas009</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/kwaku-duah">
-                    <img src="https://avatars.githubusercontent.com/u/74660152?v=4" width="100;" alt="kwaku-duah"/>
-                    <br />
-                    <sub><b>kwaku-duah</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/kma33">
-                    <img src="https://avatars.githubusercontent.com/u/25573938?v=4" width="100;" alt="kma33"/>
-                    <br />
-                    <sub><b>kma33</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/juliusmeier">
-                    <img src="https://avatars.githubusercontent.com/u/66074166?v=4" width="100;" alt="juliusmeier"/>
-                    <br />
-                    <sub><b>juliusmeier</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/jessLryan">
-                    <img src="https://avatars.githubusercontent.com/u/122939887?v=4" width="100;" alt="jessLryan"/>
-                    <br />
-                    <sub><b>jessLryan</b></sub>
+                    <sub><b>AndreCNF</b></sub>
                 </a>
             </td>
 		</tr>
 		<tr>
             <td align="center">
-                <a href="https://github.com/jarry7">
-                    <img src="https://avatars.githubusercontent.com/u/27745389?v=4" width="100;" alt="jarry7"/>
+                <a href="https://github.com/EmreYorat">
+                    <img src="https://avatars.githubusercontent.com/u/93644024?v=4" width="100;" alt="EmreYorat"/>
                     <br />
-                    <sub><b>jarry7</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/JanTautorus">
-                    <img src="https://avatars.githubusercontent.com/u/157734880?v=4" width="100;" alt="JanTautorus"/>
-                    <br />
-                    <sub><b>JanTautorus</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/Blizzeq">
-                    <img src="https://avatars.githubusercontent.com/u/85968118?v=4" width="100;" alt="Blizzeq"/>
-                    <br />
-                    <sub><b>Blizzeq</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/huyhoang-mike">
-                    <img src="https://avatars.githubusercontent.com/u/109945762?v=4" width="100;" alt="huyhoang-mike"/>
-                    <br />
-                    <sub><b>huyhoang-mike</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/HanaElattar">
-                    <img src="https://avatars.githubusercontent.com/u/87770004?v=4" width="100;" alt="HanaElattar"/>
-                    <br />
-                    <sub><b>HanaElattar</b></sub>
-                </a>
-            </td>
-            <td align="center">
-                <a href="https://github.com/Vamsipriya22">
-                    <img src="https://avatars.githubusercontent.com/u/188459113?v=4" width="100;" alt="Vamsipriya22"/>
-                    <br />
-                    <sub><b>Vamsipriya22</b></sub>
-                </a>
-            </td>
-		</tr>
-		<tr>
-            <td align="center">
-                <a href="https://github.com/giovannicozzolongo">
-                    <img src="https://avatars.githubusercontent.com/u/79092266?v=4" width="100;" alt="giovannicozzolongo"/>
-                    <br />
-                    <sub><b>giovannicozzolongo</b></sub>
+                    <sub><b>EmreYorat</b></sub>
                 </a>
             </td>
             <td align="center">
@@ -780,24 +736,98 @@ The documentation is available here: [documentation](https://pypsa-earth.readthe
                 </a>
             </td>
             <td align="center">
-                <a href="https://github.com/EmreYorat">
-                    <img src="https://avatars.githubusercontent.com/u/93644024?v=4" width="100;" alt="EmreYorat"/>
+                <a href="https://github.com/giovannicozzolongo">
+                    <img src="https://avatars.githubusercontent.com/u/79092266?v=4" width="100;" alt="giovannicozzolongo"/>
                     <br />
-                    <sub><b>EmreYorat</b></sub>
+                    <sub><b>giovannicozzolongo</b></sub>
                 </a>
             </td>
             <td align="center">
-                <a href="https://github.com/AndreCNF">
-                    <img src="https://avatars.githubusercontent.com/u/19359510?v=4" width="100;" alt="AndreCNF"/>
+                <a href="https://github.com/Vamsipriya22">
+                    <img src="https://avatars.githubusercontent.com/u/188459113?v=4" width="100;" alt="Vamsipriya22"/>
                     <br />
-                    <sub><b>AndreCNF</b></sub>
+                    <sub><b>Vamsipriya22</b></sub>
                 </a>
             </td>
             <td align="center">
-                <a href="https://github.com/AlessandroPampado99">
-                    <img src="https://avatars.githubusercontent.com/u/156424082?v=4" width="100;" alt="AlessandroPampado99"/>
+                <a href="https://github.com/HanaElattar">
+                    <img src="https://avatars.githubusercontent.com/u/87770004?v=4" width="100;" alt="HanaElattar"/>
                     <br />
-                    <sub><b>AlessandroPampado99</b></sub>
+                    <sub><b>HanaElattar</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/huyhoang-mike">
+                    <img src="https://avatars.githubusercontent.com/u/109945762?v=4" width="100;" alt="huyhoang-mike"/>
+                    <br />
+                    <sub><b>huyhoang-mike</b></sub>
+                </a>
+            </td>
+		</tr>
+		<tr>
+            <td align="center">
+                <a href="https://github.com/Blizzeq">
+                    <img src="https://avatars.githubusercontent.com/u/85968118?v=4" width="100;" alt="Blizzeq"/>
+                    <br />
+                    <sub><b>Blizzeq</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/JanTautorus">
+                    <img src="https://avatars.githubusercontent.com/u/157734880?v=4" width="100;" alt="JanTautorus"/>
+                    <br />
+                    <sub><b>JanTautorus</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/jarry7">
+                    <img src="https://avatars.githubusercontent.com/u/27745389?v=4" width="100;" alt="jarry7"/>
+                    <br />
+                    <sub><b>jarry7</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/jessLryan">
+                    <img src="https://avatars.githubusercontent.com/u/122939887?v=4" width="100;" alt="jessLryan"/>
+                    <br />
+                    <sub><b>jessLryan</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/juliusmeier">
+                    <img src="https://avatars.githubusercontent.com/u/66074166?v=4" width="100;" alt="juliusmeier"/>
+                    <br />
+                    <sub><b>juliusmeier</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/kma33">
+                    <img src="https://avatars.githubusercontent.com/u/25573938?v=4" width="100;" alt="kma33"/>
+                    <br />
+                    <sub><b>kma33</b></sub>
+                </a>
+            </td>
+		</tr>
+		<tr>
+            <td align="center">
+                <a href="https://github.com/kwaku-duah">
+                    <img src="https://avatars.githubusercontent.com/u/74660152?v=4" width="100;" alt="kwaku-duah"/>
+                    <br />
+                    <sub><b>kwaku-duah</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/milyas009">
+                    <img src="https://avatars.githubusercontent.com/u/144870279?v=4" width="100;" alt="milyas009"/>
+                    <br />
+                    <sub><b>milyas009</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/Netotse">
+                    <img src="https://avatars.githubusercontent.com/u/89367243?v=4" width="100;" alt="Netotse"/>
+                    <br />
+                    <sub><b>Netotse</b></sub>
                 </a>
             </td>
 		</tr>
