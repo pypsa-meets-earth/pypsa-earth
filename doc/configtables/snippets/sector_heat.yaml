@@ -32,15 +32,6 @@
     heat_demand_total: 1
     cool_demand_total: 1
 
-
-  thermal_load_regionalisation:
-    enable: false
-    calibr_dir: "data/thermal_load"
-    calibr_heat_fl: "mod_heating_calibr_clean.csv"
-    calibr_cool_fl: "mod_cooling_calibr_clean.csv"
-    # administrative level at which calibration inputs are provided
-    regionalisation_level: 1
-
   tes: true
   tes_tau: # 180 day time constant for centralised, 3 day for decentralised
     decentral: 3

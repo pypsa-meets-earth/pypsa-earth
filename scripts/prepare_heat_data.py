@@ -40,14 +40,13 @@ This module builds nodal heating energy totals, hourly heat demand time series, 
 profiles for air-source and ground-source heat pumps, solar thermal time series and the district heating share per node.
 """
 
-import os
 from itertools import product
 
 import pandas as pd
 import pypsa
 import pytz
 import xarray as xr
-from _helpers import locate_bus, mock_snakemake, read_csv_nafix
+from _helpers import mock_snakemake, read_csv_nafix
 
 
 def generate_periodic_profiles(
@@ -99,7 +98,7 @@ def generate_periodic_profiles(
     return week_df
 
 
-def scale_demand(data_df, calibr_df, load_mode, geom_id, k=1):
+def scale_demand(data_df, load_mode, k=1):
     """
     Apply a linear transformation to the demand dataframe to match
     the demand values with the measured or modeled ones.
@@ -108,29 +107,12 @@ def scale_demand(data_df, calibr_df, load_mode, geom_id, k=1):
     ----------
     data_df : DataFrame
         Original demand
-    calibr_df : DataFrame
-        Calibration coefficients
     load_mode : string
         "heating" or "cooling" as is defined in the calibration data
-    geom_id : string
-        ID of the bus shapes
     """
 
-    data_col = "scaling_" + load_mode
-
-    if calibr_df is not None:
-        scale_coeff = calibr_df[[data_col, geom_id]].set_index(geom_id)
-        # some GADM sub-regions can be missed from the scaling factors calculations
-        subregions_missed = data_df.columns.difference(scale_coeff.index)
-        default_scaling = pd.DataFrame(
-            data=[1.0] * len(subregions_missed),
-            index=subregions_missed,
-            columns=[data_col],
-        )
-        scale_coeff_clean = pd.concat([scale_coeff[data_col], default_scaling])
-        data_df.mul(scale_coeff_clean.to_dict()[data_col], axis=1)
     # TODO Avoid using the global variables
-    elif load_mode == "heating":
+    if load_mode == "heating":
         k = thermal_load_calibrate["heat_demand_total"] / data_df.sum().sum()
         data_df = k * data_df
     elif load_mode == "cooling":
@@ -286,46 +268,6 @@ def prepare_heat_data(n, snapshots, countries, thermal_load_calibrate):
         snakemake.input.cooling_profile, index_col=0
     )  # TODO GHALAT
 
-    if thermal_load_calibrate["enable"]:
-        calibr_heat_df = pd.read_csv(
-            os.path.join(
-                thermal_load_calibrate["calibr_dir"],
-                thermal_load_calibrate["calibr_heat_fl"],
-            ),
-            index_col=0,
-        )
-        calibr_cool_df = pd.read_csv(
-            os.path.join(
-                thermal_load_calibrate["calibr_dir"],
-                thermal_load_calibrate["calibr_cool_fl"],
-            ),
-            index_col=0,
-        )
-
-        calibr_heat_buses_df = locate_bus(
-            df=calibr_heat_df,
-            countries=countries,
-            gadm_level=1,
-            path_to_gadm=snakemake.input.shapes_path,
-            gadm_clustering=True,
-            dropnull=True,
-            col_out=None,
-        )
-
-        calibr_cool_buses_df = locate_bus(
-            df=calibr_cool_df,
-            countries=countries,
-            gadm_level=1,
-            path_to_gadm=snakemake.input.shapes_path,
-            gadm_clustering=True,
-            dropnull=True,
-            col_out=None,
-        )
-
-    else:
-        calibr_heat_buses_df = None
-        calibr_cool_buses_df = None
-
     loads = ["heating", "cooling"]
     sectors = ["residential", "services"]
     uses = ["water", "space"]
@@ -375,9 +317,7 @@ def prepare_heat_data(n, snapshots, countries, thermal_load_calibrate):
 
     heat_demand = scale_demand(
         data_df=heat_demand,
-        calibr_df=calibr_heat_buses_df,
         load_mode="heating",
-        geom_id=thermal_load_calibrate["calibration_level"],
     )
 
     electric_heat_supply = pd.concat(electric_heat_supply, axis=1)
@@ -420,9 +360,7 @@ def prepare_heat_data(n, snapshots, countries, thermal_load_calibrate):
     # TODO Account for the differences in a column name alternative/Voronoi clustering
     cooling_demand = scale_demand(
         data_df=cooling_demand,
-        calibr_df=calibr_cool_buses_df,
         load_mode="cooling",
-        geom_id=thermal_load_calibrate["calibration_level"],
     )
 
     return (
