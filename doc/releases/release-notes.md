@@ -24,6 +24,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Use the built-in PyPSA time segmentation in `prepare_network`, which also fixes the segmentation option with tsam v3+ [PR #2150](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2150)
+
 * Retrieve the number of registered vehicles from the WHO GHO OData API, as the legacy Athena API used in `retrieve_transport_data_input` is no longer available [PR #2118](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2118)
 
 * Fix logging calls in `monte_carlo` and `prepare_transport_data_input` that passed values without a `%s` placeholder and printed a logging error instead of the message [PR #2135](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2135)
@@ -35,6 +37,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Filter custom powerplants by the modelled countries in `add_custom_powerplants` [PR #2141](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2141)
 
 * Ignore query strings like `?download=1` when building the file name of `direct` and `post` databundle downloads [PR #2122](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2122)
+
+* Run `prepare_gas_network` only under its `__main__` guard, so importing the script no longer executes the workflow [PR #2127](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2127)
 
 * Keep the CRS of country, offshore and extended country shapes in `build_shapes`, which was lost during polygon simplification and caused CRS warnings [PR #2137](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2137)
 
