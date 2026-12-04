@@ -2642,6 +2642,49 @@ def separate_heat_profiles(heat_demand, energy_totals, node_countries):
     return decentral, purchased, geothermal
 
 
+def build_historical_heat_fuel_targets(energy_totals):
+    """Build annual heating energy targets in TWh for calibrated countries."""
+    targets = {}
+
+    for sector in ("residential", "services"):
+        marker = f"heat end use {sector}"
+
+        if marker not in energy_totals:
+            continue
+
+        for country in energy_totals.index[energy_totals[marker].eq(1)]:
+            fuel_targets = {}
+
+            for fuel in ("electricity", "gas", "oil", "biomass", "solar thermal"):
+                if fuel == "solar thermal":
+                    columns = [
+                        f"direct {sector} {use} solar thermal"
+                        for use in ("space", "water")
+                    ]
+                else:
+                    columns = [
+                        f"final {sector} {use} {fuel}" for use in ("space", "water")
+                    ]
+
+                if not all(col in energy_totals for col in columns):
+                    raise ValueError(
+                        f"Missing historical heating data: {country}, {sector}, {fuel}"
+                    )
+
+                values = energy_totals.loc[country, columns].to_numpy(dtype=float)
+
+                if not np.isfinite(values).all() or (values < 0).any():
+                    raise ValueError(
+                        f"Invalid historical heating data: {country}, {sector}, {fuel}"
+                    )
+
+                fuel_targets[fuel] = float(values.sum())
+
+            targets.setdefault(country, {})[sector] = fuel_targets
+
+    return targets
+
+
 def add_heat(
     n: pypsa.Network,
     costs: pd.DataFrame,
@@ -4190,6 +4233,28 @@ if __name__ == "__main__":
 
     sanitize_carriers(n, snakemake.config)
     sanitize_locations(n)
+
+    if options.get("enforce_historical_heat_fuel_mix", False):
+        if not enable["heat"]:
+            raise ValueError("Historical heating calibration requires the heat sector.")
+
+        if not options["district_heating"].get("use_purchased_heat", False):
+            raise ValueError(
+                "Historical heating calibration requires reported heat separation."
+            )
+
+        if options["reduce_space_heat_exogenously"]:
+            raise ValueError(
+                "Historical heating calibration is incompatible with exogenous "
+                "space heating demand reductions."
+            )
+
+        n.meta = {
+            **n.meta,
+            "historical_heat_fuel_targets": build_historical_heat_fuel_targets(
+                energy_totals
+            ),
+        }
 
     n.export_to_netcdf(snakemake.output[0])
 

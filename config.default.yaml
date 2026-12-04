@@ -869,6 +869,7 @@ sector:
     decentral: 3
     central: 180
   heat_end_use_shares:
+  enforce_historical_heat_fuel_mix: false
   boilers: true
   oil_boilers: false
   chp: true

@@ -256,3 +256,30 @@ This is an approximation rather than observed plant-level production.
 
 Countries without heat end-use calibration retain the legacy district
 heating allocation. The option is disabled by default.
+
+## Historical heating fuel mix
+
+Enable `sector.enforce_historical_heat_fuel_mix` together with
+heat end-use reconstruction and purchased heat separation.
+
+Annual constraints are applied separately to each calibrated
+country and to residential and services decentral heating:
+
+- Electricity input to heat pumps and resistive heaters.
+- Gas input to gas boilers.
+- Oil input to oil boilers.
+- Biomass input to biomass boilers.
+- Direct solar thermal generation.
+
+Annual energy is calculated using generator snapshot weights.
+Standard and leap-year annual horizons are supported.
+
+The corresponding heating technologies must be enabled when
+their historical targets are positive. Exogenous space heating
+demand reductions must be disabled.
+
+The constraints calibrate annual energy consumption rather
+than installed heating capacity or individual technology shares.
+Central heating production is not constrained by these targets.
+
+The option is disabled by default.

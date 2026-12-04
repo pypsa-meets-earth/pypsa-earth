@@ -61,3 +61,4 @@ sector:
   district_heating:
     use_purchased_heat: false
   heat_end_use_shares:
+  enforce_historical_heat_fuel_mix: false
