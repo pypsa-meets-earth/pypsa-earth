@@ -10,6 +10,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Distinguish purchased heat from direct renewable heat [PR #2188](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2188)
+
 * Introduce optional useful heat demand reconstruction from final energy consumption using country-specific heating end-use shares and conversion efficiencies [PR #2186](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2186)
 
 * Integrate `planning_horizon` wildcard into electricity-only networks. The cost year now follows `scenario.planning_horizons` and `costs.year` is removed (a deprecation warning is raised if it is still set) [PR #1859](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1859)
