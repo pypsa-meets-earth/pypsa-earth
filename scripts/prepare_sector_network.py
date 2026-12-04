@@ -78,6 +78,7 @@ Relevant Settings
             central:
         boilers:
         oil_boilers:
+        biomass_boilers:
         chp:
         micro_chp:
         solar_thermal:
@@ -2590,6 +2591,64 @@ def create_nodes_for_heat_sector(district_heat_share: pd.DataFrame) -> tuple:
     return h_nodes, dist_fraction_node, urban_fraction
 
 
+def add_decentral_fuel_boilers(n: pypsa.Network, costs: pd.DataFrame) -> None:
+    """Add optional decentral oil and solid biomass heating technologies."""
+    if not options["boilers"]:
+        return
+
+    for fuel, key in (
+        ("oil", "decentral oil boiler"),
+        ("biomass", "biomass boiler"),
+    ):
+        if not options.get(f"{fuel}_boilers", False):
+            continue
+
+        if fuel == "biomass" and not options["enable"]["biomass"]:
+            raise ValueError("Biomass boilers require the biomass sector.")
+
+        if fuel == "oil":
+            add_carrier_buses(n, "oil")
+            n.carriers.loc["oil", "co2_emissions"] = 0.0
+
+        for name in (
+            "residential rural",
+            "services rural",
+            "residential urban decentral",
+            "services urban decentral",
+        ):
+            heat_buses = n.buses.loc[n.buses.carrier.eq(f"{name} heat")]
+
+            if heat_buses.empty:
+                continue
+
+            nodes = pd.Index(heat_buses.location)
+            fuel_buses = getattr(spatial, fuel).df.loc[nodes, "nodes"]
+
+            missing = pd.Index(fuel_buses).difference(n.buses.index)
+            if not missing.empty:
+                raise ValueError(f"Missing {fuel} buses: {missing.tolist()}")
+
+            emission_attributes = {}
+            if fuel == "oil":
+                emission_attributes = {
+                    "bus2": "co2 atmosphere",
+                    "efficiency2": costs.at["oil", "CO2 intensity"],
+                }
+
+            n.add(
+                "Link",
+                nodes + f" {name} {fuel} boiler",
+                bus0=fuel_buses.to_numpy(),
+                bus1=heat_buses.index.to_numpy(),
+                carrier=f"{name} {fuel} boiler",
+                efficiency=costs.at[key, "efficiency"],
+                capital_cost=costs.at[key, "efficiency"] * costs.at[key, "fixed"],
+                p_nom_extendable=True,
+                lifetime=costs.at[key, "lifetime"],
+                **emission_attributes,
+            )
+
+
 def add_heat(
     n: pypsa.Network,
     costs: pd.DataFrame,
@@ -3956,6 +4015,9 @@ if __name__ == "__main__":
 
     if enable["biomass"]:
         add_biomass(n, costs)
+
+    if enable["heat"]:
+        add_decentral_fuel_boilers(n, costs)
 
     if enable["industry"]:
         add_industry(
