@@ -56,3 +56,7 @@ solving:
   solver:
     name: glpk
     options: glpk-default
+
+sector:
+  oil_boilers: false
+  biomass_boilers: false
