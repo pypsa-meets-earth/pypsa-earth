@@ -58,4 +58,6 @@ solving:
     options: glpk-default
 
 sector:
+  district_heating:
+    use_purchased_heat: false
   heat_end_use_shares:

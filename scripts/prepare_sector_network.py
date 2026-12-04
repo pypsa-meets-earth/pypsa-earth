@@ -2591,6 +2591,57 @@ def create_nodes_for_heat_sector(district_heat_share: pd.DataFrame) -> tuple:
     return h_nodes, dist_fraction_node, urban_fraction
 
 
+def separate_heat_profiles(heat_demand, energy_totals, node_countries):
+    """Separate purchased and direct geothermal heat from useful heat profiles."""
+    decentral = heat_demand.copy()
+    purchased = heat_demand * 0.0
+    geothermal = heat_demand * 0.0
+
+    for sector in ("residential", "services"):
+        marker = f"heat end use {sector}"
+
+        if marker not in energy_totals:
+            continue
+
+        calibrated = energy_totals[marker].eq(1)
+
+        for use in ("space", "water"):
+            key = f"{sector} {use}"
+            total = energy_totals.loc[calibrated, f"useful {key}"]
+
+            shares = {}
+
+            for source, column in (
+                ("purchased", f"purchased {key}"),
+                ("geothermal", f"direct {key} geothermal"),
+            ):
+                amount = energy_totals.loc[calibrated, column]
+
+                if not amount.ge(0).all() or not amount.le(total + 1e-10).all():
+                    raise ValueError(f"Invalid {source} heat demand: {key}")
+
+                shares[source] = amount.div(total.where(total > 0)).fillna(0)
+
+            if (shares["purchased"] + shares["geothermal"] > 1 + 1e-10).any():
+                raise ValueError(f"Reported heat exceeds useful demand: {key}")
+
+            for source, target in (
+                ("purchased", purchased),
+                ("geothermal", geothermal),
+            ):
+                node_share = (
+                    node_countries.reindex(heat_demand[key].columns)
+                    .map(shares[source])
+                    .fillna(0)
+                )
+
+                target[key] = heat_demand[key].multiply(node_share, axis=1)
+
+            decentral[key] = heat_demand[key] - purchased[key]
+
+    return decentral, purchased, geothermal
+
+
 def add_heat(
     n: pypsa.Network,
     costs: pd.DataFrame,
@@ -2660,6 +2711,35 @@ def add_heat(
         for sector in sectors:
             heat_demand[sector + " space"] = (1 - dE) * heat_demand[sector + " space"]
 
+    purchased_heat = None
+    geothermal_heat = None
+
+    if (
+        options["district_heating"].get("use_purchased_heat", False)
+        and "heat end use residential" in energy_totals
+    ):
+        heat_demand, purchased_heat, geothermal_heat = separate_heat_profiles(
+            heat_demand, energy_totals, pop_layout.ct
+        )
+
+        calibrated = energy_totals.index[
+            energy_totals["heat end use residential"].eq(1)
+        ]
+        calibrated_nodes = pop_layout.index[pop_layout.ct.isin(calibrated)]
+
+        # Purchased heat determines central demand in calibrated countries.
+        h_nodes["urban central"] = h_nodes["urban central"].union(
+            calibrated_nodes, sort=False
+        )
+        dist_fraction = dist_fraction.reindex(h_nodes["urban central"])
+        dist_fraction.loc[calibrated_nodes] = 0.0
+
+        urban_fraction.loc[calibrated_nodes] = (
+            pop_layout.urban.div(pop_layout.urban + pop_layout.rural)
+            .fillna(0.0)
+            .loc[calibrated_nodes]
+        )
+
     heat_systems = [
         "residential rural",
         "services rural",
@@ -2706,13 +2786,13 @@ def add_heat(
 
         if name == "urban central":
             heat_load = (
-                heat_demand.T.groupby(level=1)
-                .sum()
-                .T[h_nodes[name]]
-                .multiply(
-                    factor * (1 + options["district_heating"]["district_heating_loss"])
-                )
+                heat_demand.T.groupby(level=1).sum().T[h_nodes[name]].multiply(factor)
             )
+
+            if purchased_heat is not None:
+                heat_load += purchased_heat.T.groupby(level=1).sum().T[h_nodes[name]]
+
+            heat_load *= 1 + options["district_heating"]["district_heating_loss"]
 
         n.add(
             "Load",
@@ -2722,6 +2802,39 @@ def add_heat(
             carrier=name + " heat",
             p_set=heat_load.loc[n.snapshots],
         )
+
+        # Represent direct geothermal heat as prescribed useful heat output.
+        if geothermal_heat is not None and name != "urban central":
+            sector = name.split()[0]
+            profile = (
+                geothermal_heat[[f"{sector} space", f"{sector} water"]]
+                .T.groupby(level=1)
+                .sum()
+                .T[h_nodes[name]]
+                .multiply(factor)
+                .loc[n.snapshots]
+            )
+
+            capacity = profile.max()
+            capacity = capacity[capacity > 0]
+
+            if not capacity.empty:
+                carrier = f"{name} geothermal heat"
+                nodes = capacity.index
+                availability = profile[nodes].div(capacity)
+
+                n.add("Carrier", carrier)
+                n.add(
+                    "Generator",
+                    nodes,
+                    suffix=f" {carrier}",
+                    bus=nodes + f" {name} heat",
+                    carrier=carrier,
+                    p_nom=capacity,
+                    p_nom_extendable=False,
+                    p_min_pu=availability,
+                    p_max_pu=availability,
+                )
 
         ## Add heat pumps
 

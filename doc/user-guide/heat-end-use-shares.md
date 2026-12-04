@@ -235,3 +235,24 @@ portion of final energy consumption when heat is enabled.
 - Residential electrical heating efficiencies are also applied to services.
 - Biomass heating allocations are assumptions rather than observed end-use shares.
 - Services coal heating is excluded from the reconstruction.
+
+## Purchased heat and direct renewable heat
+
+Set `sector.district_heating.use_purchased_heat: true` together
+with `sector.heat_end_use_shares` to distinguish purchased heat
+from direct geothermal and solar thermal heat using UNSD commodity data.
+
+Purchased heat is allocated to central heating buses. Distribution
+losses are added only to central heating demand. The remaining useful
+heat demand is allocated to decentral heating systems.
+
+Direct geothermal heat is represented by fixed generators with
+prescribed dispatch profiles. Direct solar thermal heat remains part
+of useful heat demand and can be supplied by solar thermal collectors.
+
+National heat source shares are applied to both space and water
+heating and distributed spatially using the heating demand profiles.
+This is an approximation rather than observed plant-level production.
+
+Countries without heat end-use calibration retain the legacy district
+heating allocation. The option is disabled by default.

@@ -1,5 +1,6 @@
 Parameter,Unit,Values,Description
 district_heating,  ,  ,"  "
+-- use_purchased_heat,bool,"{true, false}",Use reported purchased heat for central heating in calibrated countries and represent direct renewable heat separately.
 -- potential,float,"[0, 1]",Maximum fraction of urban demand which can be supplied by district heating
 -- progress,float/dict,"[0, 1] or {planning_horizons}: [0, 1]",Increase of today's district heating demand to potential maximum district heating share. Progress = 0 means today's district heating share. Progress = 1 means maximum fraction of urban demand is supplied by district heating.
 -- district_heating_loss,float,"[0, 1]",Share increase in district heat demand in urban central due to heat losses.

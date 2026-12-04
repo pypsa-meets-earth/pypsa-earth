@@ -111,6 +111,53 @@ def reconstruct_useful_heat(projected, heat_shares, countries):
     return result
 
 
+def separate_reported_heat(reconstructed, projected, base):
+    """Split reported heat into purchased and direct renewable heat in TWh."""
+    result = reconstructed.copy()
+
+    for sector in ("residential", "services"):
+        marker = f"heat end use {sector}"
+
+        if marker not in result:
+            continue
+
+        for country in result.index[result[marker].eq(1)]:
+            for use in ("space", "water"):
+                reported = projected.at[country, f"total {sector} {use}"]
+                shares = {}
+
+                for source in ("geothermal", "solar thermal"):
+                    column = f"{sector} direct {source} share"
+
+                    if column not in base or pd.isna(base.at[country, column]):
+                        if reported > 0:
+                            raise ValueError(
+                                f"Missing heat source data: {country}, {column}"
+                            )
+                        shares[source] = 0.0
+                    else:
+                        shares[source] = float(base.at[country, column])
+
+                if not all(0 <= share <= 1 for share in shares.values()):
+                    raise ValueError(f"Invalid direct heat shares: {country}, {sector}")
+
+                if sum(shares.values()) > 1 + 1e-10:
+                    raise ValueError(
+                        f"Direct heat exceeds reported heat: {country}, {sector}"
+                    )
+
+                for source, share in shares.items():
+                    result.at[country, f"direct {sector} {use} {source}"] = (
+                        reported * share
+                    )
+
+                result.at[country, f"purchased {sector} {use}"] = reported * max(
+                    0.0, 1 - sum(shares.values())
+                )
+
+    return result
+
+
 if __name__ == "__main__":
     if "snakemake" not in globals():
         from _helpers import mock_snakemake
@@ -175,6 +222,14 @@ if __name__ == "__main__":
         * growth_factors.loc[countries]
     )
 
+    # Source shares are dimensionless and must not be projected.
+    source_columns = [
+        col
+        for col in base_energy_totals
+        if " direct " in col and col.endswith(" share")
+    ]
+    energy_totals = energy_totals.drop(columns=source_columns, errors="ignore")
+
     # Reconstruct useful heat before applying legacy fuel switching.
     reconstructed_heat = None
     heat_shares_path = getattr(snakemake.input, "heat_end_use_shares", [])
@@ -187,6 +242,16 @@ if __name__ == "__main__":
 
         reconstructed_heat = reconstruct_useful_heat(
             energy_totals, read_csv_nafix(heat_shares_path), countries
+        )
+
+    if options["enable"]["heat"] and options["district_heating"].get(
+        "use_purchased_heat", False
+    ):
+        if reconstructed_heat is None:
+            raise ValueError("Purchased heat requires heat end-use reconstruction.")
+
+        reconstructed_heat = separate_reported_heat(
+            reconstructed_heat, energy_totals, base_energy_totals
         )
 
     # Residential
