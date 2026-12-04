@@ -116,3 +116,73 @@ def test_ccl_with_fixed_and_extendable_generators(
 
     assert minimum.tolist() == pytest.approx([expected_min])
     assert maximum.tolist() == pytest.approx([expected_max])
+
+
+def test_ccl_preserves_missing_limits(monkeypatch):
+    """Missing limits must not introduce unintended capacity constraints."""
+    n = pypsa.Network()
+    n.set_snapshots(pd.date_range("2030-01-01", periods=2, freq="h"))
+    n.add("Carrier", "solar")
+
+    for country, fixed_capacity in [("DE", 20.0), ("FR", 40.0)]:
+        n.add("Bus", country, country=country)
+
+        n.add(
+            "Generator",
+            f"{country}_fixed",
+            bus=country,
+            carrier="solar",
+            p_nom=fixed_capacity,
+        )
+        n.add(
+            "Generator",
+            f"{country}_extendable",
+            bus=country,
+            carrier="solar",
+            p_nom_extendable=True,
+            p_nom_max=200,
+            capital_cost=1,
+        )
+        n.add("Load", f"{country}_load", bus=country, p_set=50)
+
+    n.optimize.create_model()
+
+    limits = pd.DataFrame(
+        {
+            ("2030", "min"): [50.0],
+            ("2030", "max"): [float("nan")],
+        },
+        index=pd.MultiIndex.from_tuples(
+            [("DE", "solar")],
+            names=["country", "carrier"],
+        ),
+    )
+
+    monkeypatch.setattr(
+        solve_network,
+        "snakemake",
+        SimpleNamespace(
+            input=SimpleNamespace(agg_p_nom_minmax="unused.csv"),
+            wildcards=SimpleNamespace(planning_horizons="2030"),
+        ),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        solve_network,
+        "read_csv_nafix",
+        lambda *args, **kwargs: limits,
+    )
+
+    config = {"electricity": {"agg_p_nom_limits": {"include_existing": True}}}
+
+    solve_network.add_CCL_constraints(n, config)
+
+    constraints = n.model.constraints
+
+    # Only DE's minimum constraint should exist.
+    assert "agg_p_nom_min" in constraints
+    assert "agg_p_nom_max" not in constraints
+
+    minimum = constraints["agg_p_nom_min"]
+    assert list(minimum.rhs.indexes["group"]) == [("DE", "solar")]
+    assert np.asarray(minimum.rhs).ravel().tolist() == pytest.approx([30.0])

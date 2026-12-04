@@ -274,12 +274,11 @@ def add_CCL_constraints(n, config):
             [fixed_grouper["country"], fixed_grouper["carrier"]]
         ).sum()
 
-        min_values = min_values.subtract(existing_capacities, fill_value=0).clip(
-            lower=0
+        existing_capacities = existing_capacities.reindex(
+            agg_p_nom_minmax.index, fill_value=0
         )
-        max_values = max_values.subtract(existing_capacities, fill_value=0).clip(
-            lower=0
-        )
+        min_values = (min_values - existing_capacities).clip(lower=0)
+        max_values = (max_values - existing_capacities).clip(lower=0)
 
         logger.info("Considered existing fixed capacities in CCL constraints.")
 
