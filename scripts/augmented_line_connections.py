@@ -50,8 +50,6 @@ the complete default mapping is used. Availability is evaluated separately
 for AC and DC mappings.
 """
 
-from __future__ import annotations
-
 import networkx as nx
 import numpy as np
 import pandas as pd
