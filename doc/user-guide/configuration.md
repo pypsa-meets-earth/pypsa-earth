@@ -545,6 +545,8 @@ Solar thermal collector settings live under ``sector.solar_thermal_collector`` (
 
 {{ read_csv('configtables/sector_heat.csv') }}
 
+See [heat end-use shares and useful heat reconstruction](../heat_end_use_shares.md) for the optional reconstruction methodology.
+
 #### land transport sector
 
 ```yaml

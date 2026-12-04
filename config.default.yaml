@@ -867,6 +867,7 @@ sector:
   tes_tau: # 180 day time constant for centralised, 3 day for decentralised
     decentral: 3
     central: 180
+  heat_end_use_shares:
   boilers: true
   oil_boilers: false
   chp: true

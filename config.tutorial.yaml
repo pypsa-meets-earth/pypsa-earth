@@ -56,3 +56,6 @@ solving:
   solver:
     name: glpk
     options: glpk-default
+
+sector:
+  heat_end_use_shares:
