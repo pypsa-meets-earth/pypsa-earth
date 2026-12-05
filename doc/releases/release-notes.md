@@ -24,7 +24,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Add NumPy-style docstrings, Python 3.10+ type hints, safer `chaospy.J` construction without `eval()`, and parameter validation guards in `scripts/monte_carlo.py` [PR #PLACEHOLDER](https://github.com/pypsa-meets-earth/pypsa-earth/pull/PLACEHOLDER)
+* Add NumPy-style docstrings, Python 3.10+ type hints, safer `chaospy.J` construction without `eval()`, and parameter validation guards in `scripts/monte_carlo.py` [PR #2191](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2191)
 
 * Use the built-in PyPSA time segmentation in `prepare_network`, which also fixes the segmentation option with tsam v3+ [PR #2150](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2150)
 
