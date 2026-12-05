@@ -47,6 +47,7 @@ import pypsa
 import pytz
 import xarray as xr
 from _helpers import mock_snakemake, read_csv_nafix
+from prepare_energy_totals import THERMAL_LOAD_COLS
 
 
 def generate_periodic_profiles(
@@ -187,6 +188,8 @@ def prepare_heat_data(n, snapshots, countries, thermal_load_calibrate):
 
     # district heat share not weighted by population
     district_heat_share = nodal_energy_totals["district heat share"]  # .round(2)
+    # thermal load shares not weighted by population
+    nodal_load_shares = nodal_energy_totals[THERMAL_LOAD_COLS]
     nodal_energy_totals = nodal_energy_totals.multiply(pop_layout.fraction, axis=0)
 
     # shares of heating/cooling load don't depend on population
@@ -220,8 +223,8 @@ def prepare_heat_data(n, snapshots, countries, thermal_load_calibrate):
     # energy_services = nodal_energy_totals.loc[:, services_cols].sum().sum()
     # energy_total = nodal_energy_totals.sum().sum()
 
-    energy_residential = nodal_energy_totals.loc[:, residential_supply_cols].sum().sum()
-    energy_services = nodal_energy_totals.loc[:, services_supply_cols].sum().sum()
+    energy_residential = nodal_energy_totals.loc[:, residential_supply_cols].sum(axis=1)
+    energy_services = nodal_energy_totals.loc[:, services_supply_cols].sum(axis=1)
     energy_total = nodal_energy_totals.sum().sum()
 
     residential_shares = {
