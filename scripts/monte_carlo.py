@@ -1,81 +1,73 @@
-# -*- coding: utf-8 -*-
 # SPDX-FileCopyrightText:  PyPSA-Earth and PyPSA-Eur Authors
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# -*- coding: utf-8 -*-
 """
 Prepares network files with monte-carlo parameter sweeps for solving process.
 
 Relevant Settings
 -----------------
 
-.. code:: yaml
-
-    monte_carlo:
-    options:
-        add_to_snakefile: false # When set to true, enables Monte Carlo sampling
-        samples: 9 # number of optimizations. Note that number of samples when using scipy has to be the square of a prime number
-        sampling_strategy: "chaospy"  # "chaospy", "scipy", packages that are supported
-        seed: 42 # set seedling for reproducibilty
-    uncertainties:
-        loads_t.p_set:
-          type: uniform
-          args: [0, 1]
-        generators_t.p_max_pu.loc[:, n.generators.carrier == "onwind"]:
-          type: lognormal
-          args: [1.5]
-        generators_t.p_max_pu.loc[:, n.generators.carrier == "solar"]:
-          type: beta
-          args: [0.5, 2]
+```yaml
+monte_carlo:
+  options:
+    add_to_snakefile: false # When set to true, enables Monte Carlo sampling
+    samples: 9 # number of optimizations; when using scipy, must be the square of a prime
+    sampling_strategy: "chaospy" # supported packages: "chaospy", "scipy"
+    seed: 42 # set seed for reproducibility
+  uncertainties:
+    loads_t.p_set:
+      type: uniform
+      args: [0, 1]
+    generators_t.p_max_pu.loc[:, n.generators.carrier == "onwind"]:
+      type: lognormal
+      args: [1.5]
+    generators_t.p_max_pu.loc[:, n.generators.carrier == "solar"]:
+      type: beta
+      args: [0.5, 2]
+```
 
 .. seealso::
     Documentation of the configuration file ``config.yaml`` at :ref:`monte_cf`
 
 Inputs
 ------
-- ``networks/elec_s_10_ec_lcopt_Co2L-24H_2030.nc``
+
+- ``networks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.nc``:
+  Base solved/prepared electricity network before Monte Carlo perturbations.
 
 Outputs
 -------
-- ``networks/elec_s_10_ec_lcopt_Co2L-24H_2030_{unc}.nc``
 
-e.g.    networks/elec_s_10_ec_lcopt_Co2L-24H_2030_m0.nc
-        networks/elec_s_10_ec_lcopt_Co2L-24H_2030_m1.nc
-        ...
+- ``networks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}_{unc}.nc``:
+  Perturbed network files for each Monte Carlo sample index (e.g. ``m0``, ``m1``, ...).
 
 Description
 -----------
-PyPSA-Earth is deterministic which means that a set of inputs give a set of outputs.
-Parameter sweeps can help to explore the uncertainty of the outputs cause by parameter changes.
-Many are familiar with the classical "sensitivity analysis" that can be applied by varying the
-input of only one feature, while exploring its outputs changes. Here implemented is a
-"global sensitivity analysis" that can help to explore the multi-dimensional uncertainty space
-when more than one feature are changed at the same time.
 
-To do so, the scripts is separated in two building blocks: One creates the experimental design,
-the other, modifies and outputs the network file. Building the experimental design is currently
-supported by the packages chaospy and scipy. This should give users the freedom to
-explore alternative approaches. The orthogonal latin hypercube sampling is thereby found as most
-performant, hence, implemented here. Sampling the multi-dimensional uncertainty space is relatively
-easy. It only requires two things: The number of *samples* (defines the number of total networks to
-be optimized) and *features* (pypsa network object e.g loads_t.p_set or generators_t.p_max_pu). This
-results in an experimental design of the dimension (samples X features).
+PyPSA-Earth is deterministic, meaning a fixed set of inputs yields a fixed set of
+outputs. Parameter sweeps explore output sensitivity across a multi-dimensional
+uncertainty space when multiple input features vary simultaneously.
 
-The experimental design `lh` (dimension: sample X features) is used to modify the PyPSA
-networks. Thereby, this script creates samples x amount of networks. The iterators comes from the
-wildcard {unc}, which is described in the config.yaml and created in the Snakefile as a range from
-0 to (total number of) SAMPLES.
+The script is split into two stages:
+
+1. Build an experimental design ``lh`` of shape ``(SAMPLES, N_FEATURES)`` using
+   either ``chaospy`` or ``scipy.stats.qmc`` (orthogonal Latin hypercube sampling)
+   and rescale each column to the configured probability distribution.
+2. Apply the ``{unc}`` sample row factors to the configured PyPSA network
+   attributes and export the perturbed network with sampling metadata.
 """
+
+from collections.abc import Iterable
+from typing import Any
 
 import chaospy
 import numpy as np
 import pandas as pd
 import pypsa
 from _helpers import configure_logging, create_logger
-from scipy.stats import qmc
-from sklearn.preprocessing import MinMaxScaler
-from solve_network import *
+from scipy.stats import beta, gamma, lognorm, norm, qmc, triang
+from sklearn.preprocessing import MinMaxScaler, minmax_scale
 
 logger = create_logger(__name__)
 
@@ -83,22 +75,36 @@ logger = create_logger(__name__)
 def monte_carlo_sampling_chaospy(
     N_FEATURES: int,
     SAMPLES: int,
-    uncertainties_values: dict,
-    seed: int,
+    uncertainties_values: Iterable[dict[str, Any]],
+    seed: int | None,
     rule: str = "latin_hypercube",
 ) -> np.ndarray:
     """
-    Creates Latin Hypercube Sample (LHS) implementation from chaospy.
+    Create a Latin Hypercube Sample (LHS) using ``chaospy``.
 
-    Documentation on Chaospy: https://chaospy.readthedocs.io/en/master/ (fixes latin_cube errors)
-    Documentation on Chaospy latin-hyper cube (quasi-Monte Carlo method): https://chaospy.readthedocs.io/en/master/user_guide/fundamentals/quasi_random_samples.html#Quasi-random-samples
+    Parameters
+    ----------
+    N_FEATURES : int
+        Number of uncertain input features (dimensions).
+    SAMPLES : int
+        Number of Monte Carlo samples to draw.
+    uncertainties_values : Iterable[dict[str, Any]]
+        Distribution specifications with ``type`` and ``args`` keys for each feature.
+    seed : int | None
+        Random seed for reproducibility.
+    rule : str, default "latin_hypercube"
+        Quasi-Monte Carlo sampling rule passed to ``chaospy.Distribution.sample``.
+
+    Returns
+    -------
+    np.ndarray
+        Rescaled sample matrix of shape ``(SAMPLES, N_FEATURES)``.
+
+    Notes
+    -----
+    See Chaospy documentation: https://chaospy.readthedocs.io/en/master/
     """
-
-    # generate a Nfeatures-dimensional latin hypercube varying between 0 and 1:
-    N_FEATURES = "chaospy.Uniform(0, 1), " * N_FEATURES
-    uniform_cube = eval(
-        f"chaospy.J({N_FEATURES})"
-    )  # writes Nfeatures times the chaospy.uniform... command)
+    uniform_cube = chaospy.J(*(chaospy.Uniform(0, 1) for _ in range(N_FEATURES)))
     lh = uniform_cube.sample(SAMPLES, rule=rule, seed=seed).T
 
     lh = rescale_distribution(lh, uncertainties_values)
@@ -109,29 +115,40 @@ def monte_carlo_sampling_chaospy(
 def monte_carlo_sampling_scipy(
     N_FEATURES: int,
     SAMPLES: int,
-    uncertainties_values: dict,
-    seed: int,
+    uncertainties_values: Iterable[dict[str, Any]],
+    seed: int | None,
     strength: int = 2,
-    optimization: str = None,
+    optimization: str | None = None,
 ) -> np.ndarray:
     """
-    Creates Latin Hypercube Sample (LHS) implementation from SciPy with various
-    options:
+    Create a Latin Hypercube Sample (LHS) using ``scipy.stats.qmc``.
 
-    - Center the point within the multi-dimensional grid, centered=True
-    - Optimization scheme, optimization="random-cd"
-    - Strength=1, classical LHS
-    - Strength=2, performant orthogonal LHS, requires the sample to be square of a prime e.g. sq(11)=121
+    Parameters
+    ----------
+    N_FEATURES : int
+        Number of uncertain input features (dimensions).
+    SAMPLES : int
+        Number of Monte Carlo samples to draw. For ``strength=2`` orthogonal LHS,
+        this must be the square of a prime number (e.g., 9, 25, 49, 121).
+    uncertainties_values : Iterable[dict[str, Any]]
+        Distribution specifications with ``type`` and ``args`` keys for each feature.
+    seed : int | None
+        Random seed for reproducibility.
+    strength : int, default 2
+        Strength of the Latin hypercube (1 for classical, 2 for orthogonal array).
+    optimization : str | None, default None
+        Optional optimization scheme (e.g., ``"random-cd"`` or ``"lloyd"``).
 
-    Options could be combined to produce an optimized centered orthogonal array
-    based LHS. After optimization, the result would not be guaranteed to be of strength 2.
+    Returns
+    -------
+    np.ndarray
+        Rescaled sample matrix of shape ``(SAMPLES, N_FEATURES)``.
 
-    Documentation for Quasi-Monte Carlo approaches: https://docs.scipy.org/doc/scipy/reference/stats.qmc.html
-    Documentation for Latin Hypercube: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.qmc.LatinHypercube.html#scipy.stats.qmc.LatinHypercube
-    Orthogonal LHS is better than basic LHS: https://github.com/scipy/scipy/pull/14546/files, https://en.wikipedia.org/wiki/Latin_hypercube_sampling
+    Notes
+    -----
+    See SciPy QMC documentation:
+    https://docs.scipy.org/doc/scipy/reference/stats.qmc.html
     """
-    from scipy.stats import qmc
-
     sampler = qmc.LatinHypercube(
         d=N_FEATURES,
         strength=strength,
@@ -146,11 +163,17 @@ def monte_carlo_sampling_scipy(
     return lh
 
 
-def report_discrepancy(latin_hypercube: np.ndarray):
+def report_discrepancy(latin_hypercube: np.ndarray) -> None:
     """
-    Calculates the discrepancy of a Latin hypercube sample (LHS) using the
-    `scipy.stats.qmc` module. The discrepancy is a measure of how uniformly
-    the sample points are distributed in the multi-dimensional space.
+    Calculate and log the discrepancy of a Latin hypercube sample.
+
+    Uses ``scipy.stats.qmc.discrepancy`` after scaling sample points to ``[0, 1]``
+    to measure how uniformly points fill the multi-dimensional space.
+
+    Parameters
+    ----------
+    latin_hypercube : np.ndarray
+        Sample matrix of shape ``(SAMPLES, N_FEATURES)``.
     """
     # samples space needs to be from 0 to 1
     mm = MinMaxScaler(feature_range=(0, 1), clip=True)
@@ -163,42 +186,40 @@ def report_discrepancy(latin_hypercube: np.ndarray):
 
 
 def rescale_distribution(
-    latin_hypercube: np.ndarray, uncertainties_values: dict
+    latin_hypercube: np.ndarray, uncertainties_values: Iterable[dict[str, Any]]
 ) -> np.ndarray:
     """
-    Rescales a Latin hypercube sampling (LHS) using specified distribution
-    parameters. More information on the distributions can be found
-    here https://docs.scipy.org/doc/scipy/reference/stats.html
+    Rescale a unit-cube Latin hypercube sample using specified distributions.
 
-    **Parameters**:
+    Parameters
+    ----------
+    latin_hypercube : np.ndarray
+        Unit-cube Latin hypercube sample array of shape ``(SAMPLES, N_FEATURES)``.
+    uncertainties_values : Iterable[dict[str, Any]]
+        Iterable of dictionaries containing ``type`` (distribution name) and
+        ``args`` (distribution parameters) for each feature column.
 
-    - latin_hypercube (np.array): The Latin hypercube sampling to be rescaled.
-    - uncertainties_values (list): List of dictionaries containing distribution information.
+    Returns
+    -------
+    np.ndarray
+        Rescaled sample array of shape ``(SAMPLES, N_FEATURES)``.
 
-    Each dictionary should have 'type' key specifying the distribution type and 'args' key
-    containing parameters specific to the chosen distribution.
+    Raises
+    ------
+    ValueError
+        If an unsupported distribution type is encountered.
 
-    **Returns**:
+    Notes
+    -----
+    Supported distributions:
 
-    - np.array: Rescaled Latin hypercube sampling with values in the range [0, 1].
-
-    **Supported Distributions**:
-
-    - "uniform": Rescaled to the specified lower and upper bounds.
-    - "normal": Rescaled using the inverse of the normal distribution function with specified mean and std.
-    - "lognormal": Rescaled using the inverse of the log-normal distribution function with specified mean and std.
-    - "triangle": Rescaled using the inverse of the triangular distribution function with mean calculated from given parameters.
-    - "beta": Rescaled using the inverse of the beta distribution function with specified shape parameters.
-    - "gamma": Rescaled using the inverse of the gamma distribution function with specified shape and scale parameters.
-
-    **Note**:
-
-    - The function supports rescaling for uniform, normal, lognormal, triangle, beta, and gamma distributions.
-    - The rescaled samples will have values in the range [0, 1].
+    - ``"uniform"``: Rescaled to ``[lower, upper]`` bounds.
+    - ``"normal"``: Inverse CDF with ``[mean, std]``.
+    - ``"lognormal"``: Inverse CDF with ``[shape]``.
+    - ``"triangle"``: Inverse CDF with ``[midpoint]`` in ``[0, 1]``.
+    - ``"beta"``: Inverse CDF with shape parameters ``[a, b]``.
+    - ``"gamma"``: Inverse CDF with ``[shape, scale]``.
     """
-    from scipy.stats import beta, gamma, lognorm, norm, triang
-    from sklearn.preprocessing import minmax_scale
-
     for idx, value in enumerate(uncertainties_values):
         dist = value.get("type")
         params = value.get("args")
@@ -226,6 +247,8 @@ def rescale_distribution(
                 latin_hypercube[:, idx] = gamma.ppf(
                     latin_hypercube[:, idx], shape, scale
                 )
+            case _:
+                raise ValueError(f"Unsupported distribution type: {dist}")
 
     report_discrepancy(latin_hypercube)
 
@@ -233,54 +256,52 @@ def rescale_distribution(
 
 
 def validate_parameters(
-    sampling_strategy: str, samples: int, uncertainties_values: dict
+    sampling_strategy: str | None,
+    samples: int | None,
+    uncertainties_values: Iterable[dict[str, Any]],
 ) -> None:
     """
-    Validates the parameters for a given probability distribution. Inputs from
-    user through the config file needs to be validated before proceeding to
-    perform monte-carlo simulations.
+    Validate Monte Carlo sampling strategy, sample count, and distributions.
 
-    **Parameters**:
+    Parameters
+    ----------
+    sampling_strategy : str | None
+        Sampling backend name, either ``"chaospy"`` or ``"scipy"``.
+    samples : int | None
+        Number of samples to generate for the simulation (positive integer).
+    uncertainties_values : Iterable[dict[str, Any]]
+        Iterable of distribution specifications containing ``type`` and ``args``.
 
-    - sampling_strategy: str
-        The chosen sampling strategy from chaospy and scipy
-    - samples: int
-        The number of samples to generate for the simulation
-    - distribution: str
-        The name of the probability distribution.
-    - distribution_params: list
-        The parameters associated with the probability distribution.
-
-    **Raises**:
-
-    - ValueError: If the parameters are invalid for the specified distribution.
+    Raises
+    ------
+    ValueError
+        If ``samples``, ``sampling_strategy``, or any distribution parameters are invalid.
     """
-
     valid_strategy = ["chaospy", "scipy"]
     valid_distribution = ["uniform", "normal", "lognormal", "triangle", "beta", "gamma"]
 
     # verifying samples and distribution_params
     if samples is None:
-        raise ValueError(f"assign a value to samples")
-    elif type(samples) is float or type(samples) is str:
-        raise ValueError(f"samples must be an integer")
+        raise ValueError("assign a value to samples")
+    elif not isinstance(samples, int) or isinstance(samples, bool) or samples <= 0:
+        raise ValueError("samples must be a positive integer")
 
     # verify sampling strategy
     if sampling_strategy not in valid_strategy:
         raise ValueError(
-            f" Invalid sampling strategy: {sampling_strategy}. Choose from {valid_strategy}"
+            f"Invalid sampling strategy: {sampling_strategy}. Choose from {valid_strategy}"
         )
 
-    for idx, value in enumerate(uncertainties_values):
+    for value in uncertainties_values:
         dist_type = value.get("type")
         param = value.get("args")
 
-        if dist_type is None or len(param) == 0:
-            raise ValueError(f"assign a list of parameters to distribution_params")
+        if dist_type is None or not param:
+            raise ValueError("assign a list of parameters to distribution_params")
 
         if dist_type not in valid_distribution:
             raise ValueError(
-                f"Unsupported Distribution : {dist_type}. Choose from {valid_distribution}"
+                f"Unsupported Distribution: {dist_type}. Choose from {valid_distribution}"
             )
 
         if dist_type == "triangle":
@@ -305,8 +326,6 @@ def validate_parameters(
                     f"{dist_type} distribution cannot have values lower than zero in parameters"
                 )
 
-    return None
-
 
 if __name__ == "__main__":
     if "snakemake" not in globals():
@@ -324,7 +343,6 @@ if __name__ == "__main__":
     monte_carlo_config = snakemake.params.monte_carlo
 
     # SCENARIO INPUTS
-    ###
     MONTE_CARLO_PYPSA_FEATURES = [
         k for k in monte_carlo_config["uncertainties"].keys() if k
     ]  # removes key value pairs with empty value e.g. []
@@ -336,7 +354,7 @@ if __name__ == "__main__":
         "samples"
     )  # TODO: What is the optimal sampling? Fabian Neumann answered that in "Broad ranges" paper
     SAMPLING_STRATEGY = MONTE_CARLO_OPTIONS.get("sampling_strategy")
-    UNCERTAINTIES_VALUES = monte_carlo_config["uncertainties"].values()
+    UNCERTAINTIES_VALUES = list(monte_carlo_config["uncertainties"].values())
     SEED = MONTE_CARLO_OPTIONS.get("seed")
 
     # PARAMETERS VALIDATION
@@ -344,7 +362,6 @@ if __name__ == "__main__":
     validate_parameters(SAMPLING_STRATEGY, SAMPLES, UNCERTAINTIES_VALUES)
 
     # SCENARIO CREATION / SAMPLING STRATEGY
-    ###
     if SAMPLING_STRATEGY == "scipy":
         lh = monte_carlo_sampling_scipy(
             N_FEATURES,
@@ -354,7 +371,7 @@ if __name__ == "__main__":
             strength=2,
             optimization=None,
         )
-    if SAMPLING_STRATEGY == "chaospy":
+    elif SAMPLING_STRATEGY == "chaospy":
         lh = monte_carlo_sampling_chaospy(
             N_FEATURES, SAMPLES, UNCERTAINTIES_VALUES, seed=SEED, rule="latin_hypercube"
         )
@@ -368,12 +385,10 @@ if __name__ == "__main__":
     #     ).figure.savefig(f"{MONTE_CARLO_PYPSA_FEATURES[idx]}.png", bbox_inches="tight")
 
     # MONTE-CARLO MODIFICATIONS
-    ###
     n = pypsa.Network(snakemake.input[0])
     unc_wildcards = snakemake.wildcards[-1]
     i = int(unc_wildcards[1:])
-    j = 0
-    for k in MONTE_CARLO_PYPSA_FEATURES:
+    for j, k in enumerate(MONTE_CARLO_PYPSA_FEATURES):
         # this loop sets in one scenario each "i" feature assumption
         # k is the config input key "loads_t.p_set"
         # v is the lower and upper bound [0.8,1.3], that was used for lh_scaled
@@ -381,10 +396,8 @@ if __name__ == "__main__":
         # Example: n.loads_t.p_set = network.loads_t.p_set = .loads_t.p_set * lh_scaled[0,0]
         exec(f"n.{k} = n.{k} * {lh[i,j]}")
         logger.info(f"Scaled n.{k} by factor {lh[i,j]} in the {i} scenario")
-        j = j + 1
 
     # EXPORT AND METADATA
-    #
     latin_hypercube_dict = (
         pd.DataFrame(lh).rename_axis("Nruns").add_suffix("_feature")
     ).to_dict()
