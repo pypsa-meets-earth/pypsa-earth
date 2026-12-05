@@ -24,7 +24,9 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Add full module docstring (Relevant Settings, Inputs, Outputs, Description), NumPy-style docstrings, Python 3.10+ type hints to `scripts/plot_summary.py`; fix potential `KeyError` on unknown technology colors and resource leak on empty-data early return [PR #2168](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2168)
+* Add full module docstring (Relevant Settings, Inputs, Outputs, Description), NumPy-style docstrings, Python 3.10+ type hints to `scripts/plot_summary.py`; use `costs.output_currency` in cost plot labels, fix potential `KeyError` on unknown technology colors, and close figures on early return [PR #2168](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2168)
+
+* Fix RES and EQ custom constraints by updating Linopy grouping, aggregating RES shares annually by country, handling optional storage and link components, and correcting charging/discharging accounting [PR #2107](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2107)
 
 * Use the built-in PyPSA time segmentation in `prepare_network`, which also fixes the segmentation option with tsam v3+ [PR #2150](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2150)
 

@@ -9,6 +9,9 @@ Relevant Settings
 -----------------
 
 ```yaml
+costs:
+  output_currency:
+
 plotting:
   costs_max:
   costs_threshold:
@@ -19,7 +22,8 @@ plotting:
 ```
 
 .. seealso::
-    Documentation of the configuration file ``config.yaml`` at :ref:`plotting_cf`
+    Documentation of the configuration file ``config.yaml`` at
+    :ref:`costs_cf` and :ref:`plotting_cf`
 
 Inputs
 ------
@@ -36,14 +40,13 @@ Outputs
 Description
 -----------
 
-Plots aggregated energy (in TWh/a) or total system costs (in billion EUR/a) for
-solved networks across evaluated planning horizons and wildcard options.
+Plots aggregated energy (in TWh/a) or total system costs (in billion
+``costs.output_currency``/a, e.g. EUR/a) for solved networks across evaluated
+planning horizons and wildcard options.
 Categories falling below configurable thresholds are filtered out, and bars are
 arranged in a standardized preferred order with consistent technology color
 schemes.
 """
-
-from __future__ import annotations
 
 import os
 from typing import Any
@@ -184,7 +187,8 @@ def plot_costs(
     if costs_max is not None:
         ax.set_ylim([0, costs_max])
 
-    ax.set_ylabel("System Cost [EUR billion per year]")
+    output_currency = snmk.config.get("costs", {}).get("output_currency", "EUR")
+    ax.set_ylabel(f"System Cost [{output_currency} billion per year]")
 
     ax.set_xlabel("")
 
