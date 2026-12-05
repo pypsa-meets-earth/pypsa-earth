@@ -104,7 +104,7 @@ def monte_carlo_sampling_chaospy(
     -----
     See Chaospy documentation: https://chaospy.readthedocs.io/en/master/
     """
-    uniform_cube = chaospy.J(*([chaospy.Uniform(0, 1)] * N_FEATURES))
+    uniform_cube = chaospy.J(*(chaospy.Uniform(0, 1) for _ in range(N_FEATURES)))
     lh = uniform_cube.sample(SAMPLES, rule=rule, seed=seed).T
 
     lh = rescale_distribution(lh, uncertainties_values)

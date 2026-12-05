@@ -26,6 +26,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add NumPy-style docstrings, Python 3.10+ type hints, safer `chaospy.J` construction without `eval()`, and parameter validation guards in `scripts/monte_carlo.py` [PR #2191](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2191)
 
+* Fix RES and EQ custom constraints by updating Linopy grouping, aggregating RES shares annually by country, handling optional storage and link components, and correcting charging/discharging accounting [PR #2107](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2107)
+
 * Use the built-in PyPSA time segmentation in `prepare_network`, which also fixes the segmentation option with tsam v3+ [PR #2150](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2150)
 
 * Retrieve the number of registered vehicles from the WHO GHO OData API, as the legacy Athena API used in `retrieve_transport_data_input` is no longer available [PR #2118](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2118)
