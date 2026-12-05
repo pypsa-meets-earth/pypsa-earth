@@ -308,7 +308,7 @@ def add_EQ_constraints(n, o, scaling=1e-1):
     """
     float_regex = r"[0-9]*\.?[0-9]+"
     level = float(re.findall(float_regex, o)[0])
-    if o[-1] == "c":
+    if o[-1].lower() == "c":
         ggrouper = n.generators.bus.map(n.buses.country)
         lgrouper = n.loads.bus.map(n.buses.country)
         sgrouper = n.storage_units.bus.map(n.buses.country)
@@ -1040,21 +1040,25 @@ def extra_functionality(n, snapshots):
     """
     opts = n.opts
     config = n.config
-    if "BAU" in opts and n.generators.p_nom_extendable.any():
+    opts_upper = [o.upper() for o in opts]
+    if "BAU" in opts_upper and n.generators.p_nom_extendable.any():
         add_BAU_constraints(n, config)
-    if "SAFE" in opts and n.generators.p_nom_extendable.any():
+    if "SAFE" in opts_upper and n.generators.p_nom_extendable.any():
         add_SAFE_constraints(n, config)
-    if "CCL" in opts and n.generators.p_nom_extendable.any():
+    if "CCL" in opts_upper and n.generators.p_nom_extendable.any():
         add_CCL_constraints(n, config)
     reserve = config["electricity"].get("operational_reserve", {})
     if reserve.get("activate"):
         add_operational_reserve_margin(n, snapshots, config)
     for o in opts:
-        if "RES" in o:
-            res_share = float(re.findall(r"[0-9]*\.?[0-9]+$", o)[0])
+        if re.search(r"^res", o, re.IGNORECASE):
+            m = re.findall(r"[0-9]*\.?[0-9]+$", o)
+            res_share = (
+                float(m[0]) if m else float(config["electricity"].get("res_share", 0.0))
+            )
             add_RES_constraints(n, res_share, config)
     for o in opts:
-        if "EQ" in o:
+        if re.search(r"^eq", o, re.IGNORECASE):
             add_EQ_constraints(n, o)
 
     add_battery_constraints(n)
