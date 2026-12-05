@@ -135,6 +135,13 @@ def read_nc(fl, t_index):
     return data_xr
 
 
+def calibrate_sector(df, sector, sector_df, shares):
+    df[f"total {sector} space"] = shares["heat_space"] * sector_df
+    df[f"total {sector} water"] = shares["heat_water"] * sector_df
+    df[f"electricity {sector} space"] = shares["electricity_space"] * sector_df
+    return df
+
+
 def prepare_heat_data(n, snapshots, countries, thermal_load_calibrate):
     """
     Apply a linear transformation to the demand dataframe to match
@@ -216,13 +223,6 @@ def prepare_heat_data(n, snapshots, countries, thermal_load_calibrate):
     energy_residential = nodal_energy_totals.loc[:, residential_supply_cols].sum().sum()
     energy_services = nodal_energy_totals.loc[:, services_supply_cols].sum().sum()
     energy_total = nodal_energy_totals.sum().sum()
-
-    def calibrate_sector(df, sector, sector_df, shares):
-        df[f"heat {sector} space"] = shares["heat_space"] * sector_df
-        df[f"heat {sector} water"] = shares["heat_water"] * sector_df
-        df[f"cool {sector} space"] = shares["cool_space"] * sector_df
-        df[f"electricity {sector} space"] = shares["electricity_space"] * sector_df
-        return df
 
     residential_shares = {
         "heat_space": thermal_load_calibrate["share_heat_resid_demand"],
