@@ -26,6 +26,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add full module-level docstrings (description, settings, inputs, outputs), NumPy-style function docstrings, type hints, and bare-`except` fixes to `scripts/non_workflow/zip_folder.py` and `scripts/non_workflow/zenodo_handler.py`, addressing part of [Issue #1837](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1837) [PR #2152](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2152)
 
+* Fix RES and EQ custom constraints by updating Linopy grouping, aggregating RES shares annually by country, handling optional storage and link components, and correcting charging/discharging accounting [PR #2107](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2107)
+
 * Use the built-in PyPSA time segmentation in `prepare_network`, which also fixes the segmentation option with tsam v3+ [PR #2150](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2150)
 
 * Retrieve the number of registered vehicles from the WHO GHO OData API, as the legacy Athena API used in `retrieve_transport_data_input` is no longer available [PR #2118](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2118)

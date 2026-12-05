@@ -4,12 +4,14 @@
 """
 Utility to compress PyPSA-Earth output folders for upload to cloud storage.
 
+Description
+-----------
 This non-workflow helper script zips a directory tree (data, resources, or
 cutouts) so that the resulting archive can be shared via Google Drive, Zenodo,
 or any equivalent service.
 
-**Typical usage**
-
+Typical usage
+-------------
 Run the script directly from the repository root:
 
 ```bash
@@ -19,13 +21,13 @@ python scripts/non_workflow/zip_folder.py
 Uncomment the relevant ``zipFilesInDir`` call at the bottom of the file to
 choose which folder to compress.
 
-**Inputs**
-
+Inputs
+------
 - A local directory (e.g. ``./data``, ``./resources``, ``./cutouts``) that
   already contains the files to archive.
 
-**Outputs**
-
+Outputs
+-------
 - A ``.zip`` archive in the current working directory
   (e.g. ``data.zip``).
 """
