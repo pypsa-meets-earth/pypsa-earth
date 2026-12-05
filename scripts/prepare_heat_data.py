@@ -228,32 +228,18 @@ def prepare_heat_data(n, snapshots, countries, thermal_load_calibrate):
     energy_total = nodal_energy_totals.sum().sum()
 
     residential_shares = {
-        "heat_space": thermal_load_calibrate["share_heat_resid_demand"],
-        "heat_water": thermal_load_calibrate["share_water_resid_demand"],
-        "cool_space": thermal_load_calibrate["share_cool_resid_demand"],
-        "electricity_space": thermal_load_calibrate["share_electricity_resid_space"],
+        "heat_space": nodal_load_shares["share_heat_resid_demand"],
+        "heat_water": nodal_load_shares["share_water_resid_demand"],
+        "cool_space": nodal_load_shares["share_cool_resid_demand"],
+        "electricity_space": nodal_load_shares["share_electricity_resid_space"],
     }
 
     services_shares = {
-        "heat_space": thermal_load_calibrate["share_heat_services_demand"],
-        "heat_water": thermal_load_calibrate["share_water_services_demand"],
-        "cool_space": thermal_load_calibrate["share_cool_services_demand"],
-        "electricity_space": thermal_load_calibrate["share_electricity_services_space"],
+        "heat_space": nodal_load_shares["share_heat_services_demand"],
+        "heat_water": nodal_load_shares["share_water_services_demand"],
+        "cool_space": nodal_load_shares["share_cool_services_demand"],
+        "electricity_space": nodal_load_shares["share_electricity_services_space"],
     }
-
-    nodal_energy_totals = calibrate_sector(
-        df=nodal_energy_totals,
-        sector="residential",
-        sector_df=energy_residential,
-        shares=residential_shares,
-    )
-
-    nodal_energy_totals = calibrate_sector(
-        df=nodal_energy_totals,
-        sector="services",
-        sector_df=energy_services,
-        shares=services_shares,
-    )
 
     # heating/cooling demand profiles
     # copy forward the daily average heat demand into each hour, so it can be multiplied by the intraday profile
@@ -274,6 +260,30 @@ def prepare_heat_data(n, snapshots, countries, thermal_load_calibrate):
     intraday_profiles_cooling = pd.read_csv(
         snakemake.input.cooling_profile, index_col=0
     )  # TODO GHALAT
+
+    # without thermal balance details, the energy balance statistics are used as is
+    if thermal_load_calibrate["enable"]:
+        nodal_energy_totals = calibrate_sector(
+            df=nodal_energy_totals,
+            sector="residential",
+            sector_df=energy_residential,
+            shares=residential_shares,
+        )
+
+        nodal_energy_totals = calibrate_sector(
+            df=nodal_energy_totals,
+            sector="services",
+            sector_df=energy_services,
+            shares=services_shares,
+        )
+
+    # energy balance statistics have no cooling data, so cooling always comes from the shares
+    nodal_energy_totals["cool residential space"] = (
+        residential_shares["cool_space"] * energy_residential
+    )
+    nodal_energy_totals["cool services space"] = (
+        services_shares["cool_space"] * energy_services
+    )
 
     loads = ["heating", "cooling"]
     sectors = ["residential", "services"]
