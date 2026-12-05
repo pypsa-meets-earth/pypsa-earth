@@ -58,8 +58,6 @@ The script is split into two stages:
    attributes and export the perturbed network with sampling metadata.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterable
 from typing import Any
 
