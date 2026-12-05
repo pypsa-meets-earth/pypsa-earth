@@ -98,10 +98,12 @@ def generate_periodic_profiles(
     return week_df
 
 
-def scale_demand(data_df, load_mode, k=1):
+def scale_demand(data_df, load_mode, k=1.0):
     """
     Apply a linear transformation to the demand dataframe to match
-    the demand values with the measured or modeled ones.
+    the demand values with the measured or modeled ones. Functionality
+    can be used to accommodate differences of the real thermal demands
+    from the values available of the energy balance data.
 
     Parameters
     ----------
@@ -109,6 +111,8 @@ def scale_demand(data_df, load_mode, k=1):
         Original demand
     load_mode : string
         "heating" or "cooling" as is defined in the calibration data
+    k : float
+        scaling coefficient defined by user
     """
 
     # TODO Avoid using the global variables
