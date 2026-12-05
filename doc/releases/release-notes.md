@@ -22,6 +22,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Streamline data management #1711 by externalising on-fly data downloads and creating a data inventory [PR #1711](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1711)
 
+* Revise heating and add cooling sector [PR #1376](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1376)
+
 **Minor Changes and bug-fixing**
 
 * Complete module docstring, add NumPy-style docstring and Python 3.10+ type hints to `haversine`, and guard empty candidate edge DataFrames in `scripts/augmented_line_connections.py` [PR #2180](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2180)

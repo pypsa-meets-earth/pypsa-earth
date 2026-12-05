@@ -63,7 +63,9 @@ sector:
   hydrogen:
     underground_storage:
       enabled: true
-
+  enable:
+    heat: true
+    cooling: true
 snapshots:
   # arguments to pd.date_range
   start: "2013-03-1"
