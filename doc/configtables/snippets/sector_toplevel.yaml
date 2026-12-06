@@ -1,6 +1,7 @@
 sector:
   enable:
     heat: true
+    cooling: false
     biomass: true
     industry: true
     shipping: true
