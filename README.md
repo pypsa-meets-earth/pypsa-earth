@@ -81,6 +81,8 @@ There are multiple ways to get involved and learn more about our work:
 
 ## Installation
 
+> **Note:** For the most up-to-date installation instructions, please refer to the [PyPSA-Earth Installation Documentation](https://pypsa-earth.readthedocs.io/en/latest/installation.html).
+
 1. Open your terminal at a location where you want to install pypsa-earth. Type the following in your terminal to download the package from GitHub:
 
    ```bash
