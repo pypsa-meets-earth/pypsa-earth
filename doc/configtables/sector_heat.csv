@@ -10,6 +10,7 @@ tes,bool,"{true, false}",Add option for storing thermal energy in large water pi
 tes_tau,  ,  ,"  "
 -- decentral,days,,The duration of a decentralized TES thermal energy is depleted due to standing losses.
 -- central,days,,The duration of a centralized TES thermal energy is depleted due to standing losses.
+heat_end_use_shares,str,null,Optional CSV path containing country-specific heating end-use shares and conversion efficiencies.
 boilers,bool,"{true, false}",Add option for transforming gas into heat using gas boilers.
 oil_boilers,bool,"{true, false}",Add option for transforming oil into heat using boilers.
 chp,bool,"{true, false}",Add option for using Combined Heat and Power (CHP).

@@ -76,6 +76,7 @@ Relevant Settings
         tes_tau:
             decentral:
             central:
+        heat_end_use_shares:
         boilers:
         oil_boilers:
         chp:
@@ -3031,6 +3032,18 @@ def add_services(
     None
     """
     temporal_resolution = n.snapshot_weightings.generators
+
+    # Retain only non-heating final energy demand for calibrated countries.
+    energy_totals = energy_totals.copy()
+    marker = "heat end use services"
+
+    if enable["heat"] and marker in energy_totals.columns:
+        calibrated = energy_totals[marker].eq(1)
+
+        for fuel in ("electricity", "gas", "oil", "biomass"):
+            energy_totals.loc[calibrated, f"services {fuel}"] = energy_totals.loc[
+                calibrated, f"final services other {fuel}"
+            ]
     buses = spatial.nodes.intersection(n.loads_t.p_set.columns)
 
     profile_residential = normalize_by_country(
@@ -3252,6 +3265,25 @@ def add_residential(
 
     temporal_resolution = n.snapshot_weightings.generators
 
+    # Remove heating energy already represented by conversion technologies.
+    energy_totals = energy_totals.copy()
+    calibrated = pd.Index([])
+    marker = "heat end use residential"
+
+    if enable["heat"] and marker in energy_totals.columns:
+        calibrated = energy_totals.index[energy_totals[marker].eq(1)]
+
+    if len(calibrated):
+        for fuel in ("oil", "gas", "biomass"):
+            energy_totals.loc[calibrated, f"residential {fuel}"] = energy_totals.loc[
+                calibrated, f"final residential other {fuel}"
+            ]
+            energy_totals.loc[calibrated, f"residential heat {fuel}"] = 0.0
+
+        energy_totals.loc[calibrated, "electricity residential"] = energy_totals.loc[
+            calibrated, "final residential other electricity"
+        ]
+
     heat_ind = (
         n.loads_t.p_set.filter(like="residential")
         .filter(like="heat")
@@ -3264,7 +3296,9 @@ def add_residential(
     )
     heat_shape = heat_shape.T.groupby(level=[0, 1]).sum().T
 
-    n.loads_t.p_set[heat_ind] = 1e6 * heat_shape_raw.mul(
+    # Preserve reconstructed useful heat profiles.
+    legacy_heat_ind = heat_ind[~heat_ind.str[:2].isin(calibrated)]
+    legacy_heat = 1e6 * heat_shape_raw.mul(
         energy_totals["total residential space"]
         + energy_totals["total residential water"]
         - energy_totals["residential heat biomass"]
@@ -3272,6 +3306,8 @@ def add_residential(
         - energy_totals["residential heat gas"],
         level=0,
     ).droplevel(level=0, axis=1).div(temporal_resolution, axis=0)
+
+    n.loads_t.p_set[legacy_heat_ind] = legacy_heat[legacy_heat_ind]
 
     heat_oil_demand = p_set_from_scaling(
         "residential heat oil", heat_shape, energy_totals, temporal_resolution
@@ -3362,6 +3398,9 @@ def add_residential(
     )
 
     for country in countries:
+        if country in calibrated:
+            continue
+
         rem_heat_demand = (
             energy_totals.loc[country, "total residential space"]
             + energy_totals.loc[country, "total residential water"]

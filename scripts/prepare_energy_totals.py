@@ -4,6 +4,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import logging
 
+import numpy as np
+import pandas as pd
 from _helpers import read_csv_nafix
 
 _logger = logging.getLogger(__name__)
@@ -29,6 +31,84 @@ def fill_country_data(df, country, default_key="DEFAULT", label="", logger=_logg
         logger.warning(f"No {label} data for {country} — using default data instead.")
     else:
         df.loc[country] = df.loc[country].fillna(df.loc[default_key])
+
+
+def reconstruct_useful_heat(projected, heat_shares, countries):
+    """Allocate projected final energy to end uses and reconstruct useful heat.
+
+    Energy totals are expressed in TWh. Heating efficiencies may exceed
+    one when representing heat pumps or aggregated heating technologies.
+    """
+    sectors = {"residential", "services"}
+    fuels = {"electricity", "gas", "oil", "biomass"}
+
+    shares = heat_shares.loc[heat_shares.country.isin(countries)].copy()
+    result = pd.DataFrame(index=projected.index)
+
+    if shares.duplicated(["country", "sector", "fuel"]).any():
+        raise ValueError("Duplicate heat end-use shares.")
+
+    for country, rows in shares.groupby("country"):
+        expected = {(sector, fuel) for sector in sectors for fuel in fuels}
+        actual = set(zip(rows.sector, rows.fuel))
+
+        if actual != expected:
+            raise ValueError(f"Incomplete or unsupported heat end-use data: {country}")
+
+    for row in shares.itertuples(index=False):
+        country, sector, fuel = row.country, row.sector, row.fuel
+
+        space_share = float(row.space_share)
+        water_share = float(row.water_share)
+
+        if not (
+            0 <= space_share <= 1
+            and 0 <= water_share <= 1
+            and space_share + water_share <= 1
+        ):
+            raise ValueError(f"Invalid heat end-use shares: {row}")
+
+        column = (
+            "electricity residential"
+            if sector == "residential" and fuel == "electricity"
+            else f"{sector} {fuel}"
+        )
+
+        total = projected.at[country, column]
+
+        if not np.isfinite(total) or total < 0:
+            raise ValueError(f"Invalid final energy demand: {country}, {column}")
+
+        result.at[country, f"final {sector} other {fuel}"] = total * (
+            1 - space_share - water_share
+        )
+
+        for use, share in (("space", space_share), ("water", water_share)):
+            efficiency = float(getattr(row, f"{use}_efficiency"))
+
+            if not np.isfinite(efficiency) or efficiency <= 0:
+                raise ValueError(f"Invalid heating efficiency: {row}")
+
+            final = total * share
+
+            result.at[country, f"final {sector} {use} {fuel}"] = final
+            result.at[country, f"useful {sector} {use} {fuel}"] = final * efficiency
+
+    for (country, sector), rows in shares.groupby(["country", "sector"]):
+        result.at[country, f"heat end use {sector}"] = 1
+
+        for use in ("space", "water"):
+            reported_heat = projected.at[country, f"total {sector} {use}"]
+
+            if not np.isfinite(reported_heat) or reported_heat < 0:
+                raise ValueError(f"Invalid reported heat demand: {country}, {sector}")
+
+            result.at[country, f"useful {sector} {use}"] = reported_heat + sum(
+                result.at[country, f"useful {sector} {use} {fuel}"]
+                for fuel in rows.fuel
+            )
+
+    return result
 
 
 if __name__ == "__main__":
@@ -94,6 +174,20 @@ if __name__ == "__main__":
         * efficiency_gains.loc[countries]
         * growth_factors.loc[countries]
     )
+
+    # Reconstruct useful heat before applying legacy fuel switching.
+    reconstructed_heat = None
+    heat_shares_path = getattr(snakemake.input, "heat_end_use_shares", [])
+
+    if heat_shares_path and options["enable"]["heat"]:
+        if not all(options["enable"][sector] for sector in ("residential", "services")):
+            raise ValueError(
+                "Heat end-use reconstruction requires residential and services sectors."
+            )
+
+        reconstructed_heat = reconstruct_useful_heat(
+            energy_totals, read_csv_nafix(heat_shares_path), countries
+        )
 
     # Residential
     efficiency_heat_oil_to_elec = snakemake.params.sector_options[
@@ -279,5 +373,8 @@ if __name__ == "__main__":
 
     energy_totals["electricity services space"] = 0
     energy_totals["electricity services water"] = 0
+
+    if reconstructed_heat is not None:
+        energy_totals = energy_totals.join(reconstructed_heat)
 
     energy_totals.fillna(0).to_csv(snakemake.output.energy_totals)
