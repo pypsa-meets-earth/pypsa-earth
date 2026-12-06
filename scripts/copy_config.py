@@ -53,9 +53,7 @@ files_to_copy = {
 }
 
 
-def copy_config_files(
-    files: dict[str, str], target_dir: str | os.PathLike
-) -> None:
+def copy_config_files(files: dict[str, str], target_dir: str | os.PathLike) -> None:
     """
     Copy workflow configuration and script files into a target directory.
 
