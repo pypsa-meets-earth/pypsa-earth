@@ -54,6 +54,7 @@ nav:
   - Data Workflow: user-guide/data-workflow.md
   - Data API: user-guide/data_api.md
   - Configuration: user-guide/configuration.md
+  - Heat End-Use Shares: user-guide/heat-end-use-shares.md
   - Wildcards: user-guide/wildcards.md
   - Costs: user-guide/costs.md
   - Custom Data Integration: user-guide/custom-data.md
