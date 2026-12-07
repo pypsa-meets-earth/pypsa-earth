@@ -468,7 +468,7 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, ref_year, q_ror, q_res
         )
 
         reservoir_buses = plants.query(
-            "technology not in ['Run-of-River', 'Pumped Storage']"
+            "technology not in ['Run-Of-River', 'Pumped Storage']"
         ).index  # Note: this implicitly induce the unknown hydro technologies to be considered as reservoirs
         ror_buses = plants.index.intersection(reservoir_buses)
 
