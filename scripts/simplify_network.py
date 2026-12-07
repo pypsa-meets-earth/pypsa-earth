@@ -603,7 +603,9 @@ def simplify_links(
             name = all_dc_lengths.idxmax() + "+{}".format(len(all_dc_branches) - 1)
 
             # branches of a segment run in parallel, segments run in series
-            segments = [[i for _, i in segment] for segment in dc_edges]
+            segments = [
+                [branch for component, branch in segment] for segment in dc_edges
+            ]
             length = sum(all_dc_lengths.loc[s].mean() for s in segments)
             p_nom = min(all_dc_capacities.loc[s].sum() for s in segments)
 
