@@ -415,7 +415,7 @@ def replace_natural_gas_technology(df: pd.DataFrame):
 
 def fill_missing_hydro_tech(ppl: pd.DataFrame, fill_missing_hydro_tech: str):
     """
-    Fill missing hydro technologies in the powerplants.csv based on the specified methodology:
+    Fill missing hydro technologies in the powerplants.csv based the option specified by the user:
     - ``ror``: Assign "Run-Of-River" to all hydro powerplants with missing technology.
     - ``reservoir``: Assign "Reservoir" to all hydro powerplants with missing technology.
     - ``reservoir-X``: Assign "Reservoir" to hydro powerplants with capacity greater than or equal to X MW, and "Run-Of-River" to those with capacity less than X MW.
@@ -439,27 +439,38 @@ def fill_missing_hydro_tech(ppl: pd.DataFrame, fill_missing_hydro_tech: str):
         "ror": "Run-Of-River",
         "reservoir": "Reservoir",
     }
+    HYDRO_TECHS = ["Run-Of-River", "Reservoir", "Pumped Storage"]
     codes = fill_missing_hydro_tech.split("-")
     method = codes[0]
-    min_capacity = float(codes[1]) if len(codes) > 1 else -np.inf
-    if fill_missing_hydro_tech not in configmap:
+    hydro_b = ppl["Fueltype"] == "Hydro"
+    hydro_missing_tech_b = hydro_b & ~ppl["Technology"].isin(HYDRO_TECHS)
+    if ~hydro_missing_tech_b.any():  # No missing hydro technologies
+        return ppl
+
+    if method == "ror":
+        ppl.loc[hydro_missing_tech_b, "Technology"] = configmap["ror"]
+        logger.info(
+            f"Filled {hydro_missing_tech_b.sum()} missing hydro technologies with 'Run-Of-River'."
+        )
+    elif method == "reservoir" and len(codes) == 1:
+        ppl.loc[hydro_missing_tech_b, "Technology"] = configmap["reservoir"]
+        logger.info(
+            f"Filled {hydro_missing_tech_b.sum()} missing hydro technologies with 'Reservoir'."
+        )
+    elif method == "reservoir" and len(codes) == 2:
+        min_capacity = float(codes[1])
+        ror_idx = hydro_missing_tech_b & (ppl["Capacity"] < min_capacity)
+        reservoir_idx = hydro_missing_tech_b & (ppl["Capacity"] >= min_capacity)
+        ppl.loc[ror_idx, "Technology"] = configmap["ror"]
+        ppl.loc[reservoir_idx, "Technology"] = configmap["reservoir"]
+        logger.info(
+            f"Filled {ror_idx.sum()} missing hydro technologies with 'Run-Of-River' and {reservoir_idx.sum()} with 'Reservoir'."
+        )
+    else:
         raise ValueError(
             f"Unknown fill_missing_hydro_tech value: {fill_missing_hydro_tech}. "
             "Accepted values are 'ror', 'reservoir', 'reservoir-X', or false."
         )
-    hydro_b = ppl["Fueltype"] == "Hydro"
-    hydro_missing_tech_b = hydro_b & ppl["Technology"].isnull()
-    if hydro_missing_tech_b.any():
-        n_missing_hydro = hydro_missing_tech_b.sum()
-        n_total_hydro = hydro_b.sum()
-        logger.info(
-            f"Filling missing hydro technology for {n_missing_hydro} "
-            f"out of {n_total_hydro} hydro powerplants."
-        )
-        ror_idx = hydro_b & (ppl["Capacity"] < min_capacity)
-        reservoir_idx = hydro_b & (ppl["Capacity"] >= min_capacity)
-        ppl.loc[ror_idx, "Technology"] = configmap["ror"]
-        ppl.loc[reservoir_idx, "Technology"] = configmap["reservoir"]
     return ppl
 
 
