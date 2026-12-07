@@ -40,7 +40,7 @@ Outputs
 Description
 -----------
 
-The configuration option ``electricity: powerplants_filter`` specifies a `pandas.query <https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.query.html>`_ command applied to the original powerplantmatching database. Country conditions must therefore use the full country names found in the original database, such as ``United States``. Country values are converted to ISO alpha-2 codes after the custom powerplant files have been applied.
+The configuration option ``electricity: powerplants_filter`` specifies a `pandas.query` command applied to the complete powerplant dataset, including both powerplantmatching and custom powerplants.
 
 The ``electricity: custom_powerplants`` section specifies the custom files and how they are applied. ``method`` accepts ``false``, ``merge``, or ``replace`` and is applied once to the complete set of configured files. ``merge`` appends all configured custom powerplants to the filtered powerplantmatching dataset, while ``replace`` discards the complete powerplantmatching dataset and uses all configured custom files instead.
 
@@ -179,7 +179,6 @@ from _helpers import (
     two_digits_2_name_country,
 )
 from scipy.spatial import cKDTree as KDTree
-from shapely.geometry import Point
 
 logger = create_logger(__name__)
 
@@ -307,6 +306,7 @@ def add_custom_powerplants(
     ppl: pd.DataFrame,
     custom_powerplants_files: list[str],
     method: bool | str,
+    countries_names: list[str],
 ) -> pd.DataFrame:
     """
     Merge or replace powerplantmatching data with custom powerplant files.
@@ -320,6 +320,9 @@ def add_custom_powerplants(
     method : bool or str
         Method applied to all custom files together. Accepted values are
         ``False``, ``"merge"``, and ``"replace"``.
+    countries_names : list[str]
+        Short names of the modelled countries. Custom powerplants located
+        in other countries are removed.
 
     Returns
     -------
@@ -354,6 +357,17 @@ def add_custom_powerplants(
         ignore_index=True,
         sort=False,
     )
+
+    # keep only custom powerplants located in the modelled countries
+    custom_ppls = custom_ppls.powerplant.convert_to_short_name()
+    n_custom_before = len(custom_ppls)
+    custom_ppls = custom_ppls.query("Country in @countries_names")
+    n_custom_dropped = n_custom_before - len(custom_ppls)
+    if n_custom_dropped > 0:
+        logger.info(
+            f"Removed {n_custom_dropped} custom powerplants located outside "
+            "the modelled countries"
+        )
 
     if method == "replace":
         return custom_ppls
@@ -463,7 +477,8 @@ if __name__ == "__main__":
         ppl=ppl,
         custom_powerplants_files=list(snakemake.input.custom_powerplants),
         method=custom_method,
-    )
+        countries_names=countries_names,
+    ).query(ppl_query)
 
     ppl = ppl.powerplant.convert_country_to_alpha2().pipe(
         replace_natural_gas_technology
