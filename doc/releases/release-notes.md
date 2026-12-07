@@ -10,6 +10,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
+
 * Integrate `planning_horizon` wildcard into electricity-only networks. The cost year now follows `scenario.planning_horizons` and `costs.year` is removed (a deprecation warning is raised if it is still set) [PR #1859](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1859)
 
 * Enable support of PyPSA 1+ and improve environment [PR #1676](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1676)
@@ -26,6 +28,20 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Raise a clear error when the tutorial is used for countries not covered by the tutorial data bundles [PR #2144](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2144)
 
+* Add full module-level docstrings (description, settings, inputs, outputs), NumPy-style function docstrings, type hints, and bare-`except` fixes to `scripts/non_workflow/zip_folder.py` and `scripts/non_workflow/zenodo_handler.py`, addressing part of [Issue #1837](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1837) [PR #2152](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2152)
+
+* Add full module docstring (Relevant Settings, Inputs, Outputs, Description), NumPy-style docstrings, Python 3.10+ type hints to `scripts/plot_summary.py`; use `costs.output_currency` in cost plot labels, fix potential `KeyError` on unknown technology colors, and close figures on early return [PR #2168](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2168)
+
+* Complete module docstring, add NumPy-style docstring and Python 3.10+ type hints to `haversine`, and guard empty candidate edge DataFrames in `scripts/augmented_line_connections.py` [PR #2180](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2180)
+
+* Add module-level docstrings, NumPy-style function docstrings, type hints, and fix multi-bundle selection and unclosed file descriptor in `scripts/non_workflow/databundle_cli.py`, addressing the final item of [Issue #1837](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1837) [PR #2164](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2164)
+
+* Fix RES and EQ custom constraints by updating Linopy grouping, aggregating RES shares annually by country, handling optional storage and link components, and correcting charging/discharging accounting [PR #2107](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2107)
+
+* Use the built-in PyPSA time segmentation in `prepare_network`, which also fixes the segmentation option with tsam v3+ [PR #2150](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2150)
+
+* Retrieve the number of registered vehicles from the WHO GHO OData API, as the legacy Athena API used in `retrieve_transport_data_input` is no longer available [PR #2118](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2118)
+
 * Fix logging calls in `monte_carlo` and `prepare_transport_data_input` that passed values without a `%s` placeholder and printed a logging error instead of the message [PR #2135](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2135)
 
 * Fix the ktCO2-to-tCO2 conversion for automatically derived historical CO2 limits. [PR #2136](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2136)
@@ -34,6 +50,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Filter custom powerplants by the modelled countries in `add_custom_powerplants` [PR #2141](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2141)
 * Ignore query strings like `?download=1` when building the file name of `direct` and `post` databundle downloads [PR #2122](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2122)
+
+* Run `prepare_gas_network` only under its `__main__` guard, so importing the script no longer executes the workflow [PR #2127](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2127)
 
 * Keep the CRS of country, offshore and extended country shapes in `build_shapes`, which was lost during polygon simplification and caused CRS warnings [PR #2137](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2137)
 
