@@ -22,6 +22,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Streamline data management #1711 by externalising on-fly data downloads and creating a data inventory [PR #1711](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1711)
 
+* Revise heating and add cooling sector [PR #1376](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1376)
+
 **Minor Changes and bug-fixing**
 
 * Add full module-level docstrings (description, settings, inputs, outputs), NumPy-style function docstrings, type hints, and bare-`except` fixes to `scripts/non_workflow/zip_folder.py` and `scripts/non_workflow/zenodo_handler.py`, addressing part of [Issue #1837](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1837) [PR #2152](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2152)

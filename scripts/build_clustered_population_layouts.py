@@ -43,6 +43,7 @@ if __name__ == "__main__":
     pop = pd.DataFrame(pop, index=clustered_regions.index)
 
     pop["ct"] = gpd.read_file(snakemake.input.regions_onshore).set_index("name").country
+
     country_population = pop.total.groupby(pop.ct).sum()
     pop["fraction"] = (pop.total / pop.ct.map(country_population)).fillna(0.0)
 

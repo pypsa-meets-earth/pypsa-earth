@@ -261,6 +261,7 @@ from _helpers import (
     sanitize_locations,
 )
 from prepare_network import add_co2limit
+from process_cost_data import prepare_costs
 
 logger = logging.getLogger(__name__)
 
@@ -2590,6 +2591,19 @@ def create_nodes_for_heat_sector(district_heat_share: pd.DataFrame) -> tuple:
     return h_nodes, dist_fraction_node, urban_fraction
 
 
+def create_nodes_for_cooling_sector():
+
+    # assume that all the cooling technologies are applicable both for urban and rural areas
+    # district heating is not accounted for
+    c_nodes = {}
+
+    # for sector in sectors:
+    #    c_nodes[sector + " rural"] = pop_layout.index
+    c_nodes["cooling" + " overall"] = pop_layout.index
+
+    return c_nodes
+
+
 def add_heat(
     n: pypsa.Network,
     costs: pd.DataFrame,
@@ -2627,22 +2641,23 @@ def add_heat(
     heat_demand = read_csv_nafix(
         heat_demand_fn, index_col=0, header=[0, 1], parse_dates=True
     ).fillna(0)
+
     # Solar thermal availability profiles
     solar_thermal = read_csv_nafix(solar_thermal_fn, index_col=0, parse_dates=True)
+
     # Ground-sourced heatpump coefficient of performance
-    gshp_cop = read_csv_nafix(gshp_cop_fn, index_col=0, parse_dates=True)
+    gshp_cop = read_csv_nafix(
+        gshp_cop_fn, index_col=0, parse_dates=True
+    )  # only needed with heat dep. hp cop allowed from config
+    # TODO add option heat_dep_hp_cop to the config
+
     # Air-sourced heatpump coefficient of performance
     ashp_cop = read_csv_nafix(
         ashp_cop_fn, index_col=0, parse_dates=True
     )  # only needed with heat dep. hp cop allowed from config
-    # TODO add option heat_dep_hp_cop to the config
 
     # Share of district heating at each node
     district_heat_share = read_csv_nafix(district_heat_share_fn, index_col=0)
-    # TODO options?
-    # TODO pop_layout?
-
-    logger.info("adding heat")
 
     sectors = ["residential", "services"]
 
@@ -2650,6 +2665,7 @@ def add_heat(
         district_heat_share
     )
 
+    # TODO Check if the comment is still relevant
     # NB: must add costs of central heating afterwards (EUR 400 / kWpeak, 50a, 1% FOM from Fraunhofer ISE)
 
     # exogenously reduce space heat demand
@@ -2722,8 +2738,9 @@ def add_heat(
             p_set=heat_load.loc[n.snapshots],
         )
 
-        ## Add heat pumps
+        # Add "generators" for heating
 
+        ## Add heat pumps
         heat_pump_type = "air" if "urban" in name else "ground"
 
         costs_name = f"{name_type} {heat_pump_type}-sourced heat pump"
@@ -2927,6 +2944,142 @@ def add_heat(
                 capital_cost=costs.at["micro CHP", "fixed"],
                 lifetime=costs.at["micro CHP", "lifetime"],
             )
+
+
+def add_cooling(
+    n,
+    costs,
+    cooling_demand_fn,
+    cop_hp_fn,
+    cop_ac_fn,
+    capft_abch_fn,
+):
+    logger.info("adding cooling")
+
+    # Load data required for the cooling sector
+    cooling_demand = read_csv_nafix(
+        cooling_demand_fn, index_col=0, header=[0, 1], parse_dates=True
+    ).fillna(0)
+
+    # Heatpump coefficient of performance when in cooling mode
+    hp_cooling_cop = read_csv_nafix(cop_hp_fn, index_col=0, parse_dates=True)
+
+    # Air conditioners coefficient of performance
+    ac_cooling_cop = read_csv_nafix(cop_ac_fn, index_col=0, parse_dates=True)
+
+    # Capacity coefficient of absorption chillers
+    abch_cooling_cop = read_csv_nafix(capft_abch_fn, index_col=0, parse_dates=True)
+
+    c_nodes = create_nodes_for_cooling_sector()
+
+    # to keep the implementation generalizable name is used as a parameter
+    # in future can distinguish service/residential, central/decentral, urban/rural
+    cooling_systems = ["cooling overall"]
+
+    for name in cooling_systems:
+        n.add("Carrier", name + " cooling")
+
+        n.add(
+            "Bus",
+            c_nodes[name] + " {} cooling".format(name),
+            location=c_nodes[name],
+            carrier=name + " cooling",
+        )
+
+        cooling_load = (
+            cooling_demand[["space"]]
+            .T.groupby(level=1)
+            .sum()
+            .T[c_nodes[name]]
+            # .multiply(factor)
+        )
+
+        n.add(
+            "Load",
+            c_nodes[name],
+            suffix=f" {name} cooling",
+            bus=c_nodes[name] + f" {name} cooling",
+            carrier=name + " cooling",
+            p_set=cooling_load,
+        )
+
+        cop = {
+            "air conditioner": ac_cooling_cop,
+            "heat pump cooling": hp_cooling_cop,
+            "absorption chiller": abch_cooling_cop,
+        }
+
+        # For air conditioners, COP profiles are defined using 1/EIR
+        # so they need to be scaled with the rated efficiency
+        efficiency = (
+            cop["air conditioner"][c_nodes[name]]
+            * cooling_costs.at["air conditioner", "efficiency"]
+            if options["time_dep_hp_cop"]
+            else cooling_costs.at["air conditioner", "efficiency"]
+        )
+
+        n.add(
+            "Link",
+            c_nodes[name],
+            suffix=f" {name} air conditioner",
+            bus0=c_nodes[name],
+            bus1=c_nodes[name] + f" {name} cooling",
+            carrier=f"{name} air conditioner",
+            efficiency=efficiency,
+            capital_cost=cooling_costs.at["air conditioner", "efficiency"]
+            * cooling_costs.at["air conditioner", "fixed"],
+            p_nom_extendable=True,
+            lifetime=cooling_costs.at["air conditioner", "lifetime"],
+        )
+
+        # TODO Needs to be aligned better with the heating part
+        # Add heat pumps working in a cooling mode
+        efficiency = (
+            cop["heat pump cooling"][c_nodes[name]]
+            * cooling_costs.at["air source heat pump", "efficiency"]
+            if options["time_dep_hp_cop"]
+            else cooling_costs.at["air source heat pump", "efficiency"]
+        )
+
+        n.add(
+            "Link",
+            c_nodes[name],
+            suffix=f" {name} heat pump cooling",
+            bus0=c_nodes[name],
+            bus1=c_nodes[name] + f" {name} cooling",
+            carrier=f"{name} heat pump cooling",
+            efficiency=efficiency,
+            capital_cost=cooling_costs.at[
+                "centralized geothermal heat pumps", "efficiency"
+            ]
+            * cooling_costs.at["centralized geothermal heat pumps", "fixed"],
+            p_nom_extendable=True,
+            lifetime=cooling_costs.at["centralized geothermal heat pumps", "lifetime"],
+        )
+
+        # Add absorption chillers
+        efficiency = (
+            cop["absorption chiller"][c_nodes[name]]
+            if options["time_dep_hp_cop"]
+            else cooling_costs.at["absorption chiller", "efficiency"]
+        )
+
+        # TODO An integration with a heat source is needed
+        # n.madd(
+        #    "Link",
+        #    c_nodes[name],
+        #    suffix=f" {name} absorption chiller",
+        #    bus0=waste_heat_source,
+        #    bus=c_nodes[name],
+        #    bus2=c_nodes[name] + f" {name} cooling",
+        #    carrier=f"{name} absorption chiller",
+        #    efficiency=cooling_costs.at["absorption chiller", "efficiency-heat"],
+        #    efficiency2=efficiency,
+        #    capital_cost=cooling_costs.at["absorption chiller", "efficiency"]
+        #    * cooling_costs.at["absorption chiller", "fixed"],
+        #    p_nom_extendable=True,
+        #    lifetime=cooling_costs.at["absorption chiller", "lifetime"],
+        # )
 
 
 def average_every_nhours(n: pypsa.Network, offset: str) -> pypsa.Network:
@@ -3255,7 +3408,7 @@ def add_residential(
     heat_ind = (
         n.loads_t.p_set.filter(like="residential")
         .filter(like="heat")
-        .dropna(axis=1)
+        .fillna(0.0, axis=1)
         .columns
     )
     heat_shape_raw = normalize_by_country(n.loads_t.p_set[heat_ind])
@@ -3384,6 +3537,28 @@ def add_residential(
 
     # Revise residential electricity demand
     buses = n.buses[n.buses.carrier == "AC"].index.intersection(n.loads_t.p_set.columns)
+
+    # Removing static loads from the time varying demand to preserve the distribution profile after normalization
+    static_load = (
+        n.loads.query('carrier.str.contains("electricity")').groupby("bus").p_set.sum()
+    )
+    n.loads_t.p_set.loc[:, buses] -= static_load
+    n.loads_t.p_set.loc[:, buses] = n.loads_t.p_set.loc[:, buses].clip(lower=0)
+
+    # Assuming that all cooling load is supplied by air conditioners
+    links_aircon = n.links.query("carrier.str.contains('air condit')")
+    # TODO Efficiency can be calculated directly instead reading from the network
+    cop_aircon = n.get_switchable_as_dense("Link", "efficiency")[links_aircon.index]
+    cool_load = (
+        n.loads_t.p_set[links_aircon.bus1].rename(
+            dict(zip(links_aircon.bus1, links_aircon.bus0)), axis="columns"
+        )
+        / cop_aircon.rename(
+            dict(zip(links_aircon.index, links_aircon.bus0)), axis="columns"
+        )
+    ).rename(dict(zip(links_aircon.bus1, links_aircon.bus0)), axis="columns")
+    # buses without air conditioners (e.g. cooling disabled) are left unchanged
+    n.loads_t.p_set.loc[:, buses] -= cool_load.reindex(columns=buses, fill_value=0)
 
     profile_pu = normalize_by_country(n.loads_t.p_set[buses]).fillna(0)
     n.loads_t.p_set.loc[:, buses] = p_set_from_scaling(
@@ -3913,6 +4088,17 @@ if __name__ == "__main__":
 
     # Prepare the costs dataframe
     costs = read_csv_nafix(snakemake.input.costs, index_col=0)
+    # TODO Replace a temporary solution with a more stable one
+    cooling_costs = prepare_costs(
+        snakemake.input.cooling_costs,
+        snakemake.config["costs"],
+        snakemake.params.costs["output_currency"],
+        snakemake.params.costs["fill_values"],
+        Nyears,
+        snakemake.params.costs["default_exchange_rate"],
+        snakemake.params.costs["future_exchange_rate_strategy"],
+        snakemake.params.costs["custom_future_exchange_rate"],
+    )
 
     # Define spatial for biomass and co2. They require the same spatial definition
     spatial = define_spatial(pop_layout.index, options)
@@ -3929,6 +4115,8 @@ if __name__ == "__main__":
     ##########################################################################
     ############## Functions adding different carrires and sectors ###########
     ##########################################################################
+
+    # TODO Add existing capacities of air conditioning
 
     add_co2(n, costs, options["co2_network"])  # TODO add costs
 
@@ -3952,6 +4140,16 @@ if __name__ == "__main__":
             gshp_cop_fn=snakemake.input.gshp_cop,
             ashp_cop_fn=snakemake.input.ashp_cop,
             district_heat_share_fn=snakemake.input.district_heat_share,
+        )
+
+    if enable["cooling"]:
+        add_cooling(
+            n,
+            costs,
+            cooling_demand_fn=snakemake.input.cooling_demand,
+            cop_hp_fn=snakemake.input.cop_hp_cooling_total,
+            cop_ac_fn=snakemake.input.cop_ac_cooling_total,
+            capft_abch_fn=snakemake.input.capft_abch_cooling_total,
         )
 
     if enable["biomass"]:
