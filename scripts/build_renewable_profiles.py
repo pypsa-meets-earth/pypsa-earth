@@ -456,6 +456,9 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, ref_year, q_ror, q_res
         )
         return runoff
     else:
+        logger.info(
+            f"Normalizing hydro inflows to match national statistics for year {ref_year}."
+        )
         p_nom = xr.DataArray(
             plants["p_nom"],
             dims=("plant",),
@@ -475,12 +478,20 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, ref_year, q_ror, q_res
         mask_reservoirs = runoff["plant"].isin(reservoir_buses)
 
         # expected energy
-        common_countries = normalize_using_yearly.columns.intersection(country_of_plant)
+        generation = normalize_using_yearly.loc[ref_year].reindex(
+            plants.countries.unique()
+        )
+        missing_countries = generation.index[generation.isna()]
+        if not missing_countries.empty:
+            logger.warning(
+                f"Missing hydro statistics for countries: {', '.join(missing_countries)}. "
+                "Keeping their inflows without normalization."
+            )
 
         exp_en_by_cnt = xr.DataArray(
-            normalize_using_yearly.loc[ref_year, common_countries].values,
+            generation.values,
             dims=("country",),
-            coords={"country": common_countries.values},
+            coords={"country": generation.index.values},
         )
 
         # check nans
@@ -548,18 +559,22 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, ref_year, q_ror, q_res
             res_tot_c > 0, target_res_c.sel(country=res_tot_c.country) / res_tot_c, 0.0
         )
 
-        if (scale_c < 0).any():
-            negative_countries = scale_c.country.values[scale_c < 0].tolist()
+        if (target_res_c < 0).any():
+            negative_countries = target_res_c.country.values[target_res_c < 0].tolist()
             logger.warning(
-                f"Negative scaling factor for reservoir plants in countries: "
+                f"RoR potential exceeds the national hydro generation target in countries: "
                 f"{', '.join(negative_countries)}. "
-                f"Setting scaling factor to zero."
+                "Cannot match national statistics; setting reservoir inflows to zero."
             )
             scale_c = scale_c.clip(min=0.0)
 
         runoff_final = runoff_ror + runoff_res * scale_c.sel(country=country_of_plant)
 
-        return runoff_final.drop_vars("country")
+        return runoff_final.where(
+            ~country_of_plant.isin(missing_countries), runoff
+        ).drop_vars(
+            "country"
+        )  # missing countries are not normalized, so we keep the original inflows for them
 
 
 def check_flag(d: dict, field: str) -> bool:
@@ -681,7 +696,7 @@ if __name__ == "__main__":
             # check if normalization field belongs to the settings and it is not false
             if normalization:
                 method = normalization["method"]
-                norm_year = normalization["year"]
+                norm_year = normalization.get("year", int(inflow.time[0].dt.year))
                 q_ror = normalization["quantile_ror"]
                 q_reservoir = normalization["quantile_reservoir"]
                 multiplier = normalization["multiplier"]
