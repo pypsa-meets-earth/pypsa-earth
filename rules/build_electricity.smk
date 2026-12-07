@@ -421,7 +421,7 @@ rule add_electricity:
         },
         base_network=rules.base_network.output.network,
         tech_costs=rules.process_cost_data.output.costs.format(
-            planning_horizons=config["costs"]["year"], scope="elec"
+            planning_horizons=config["scenario"]["planning_horizons"][0], scope="elec"
         ),
         powerplants=rules.build_powerplants.output.powerplants,
         #gadm_shapes="resources/" + RDIR + "shapes/MAR2.geojson",
@@ -454,16 +454,12 @@ rule simplify_network:
         countries=config["countries"],
         build_shape_options=config["build_shape_options"],
         electricity=config["electricity"],
-        output_currency=config["costs"]["output_currency"],
         config_lines=config["lines"],
         config_links=config["links"],
         focus_weights=config.get("focus_weights", None),
     input:
         **retrieve_subregion("simplify_network"),
         network=rules.add_electricity.output.network,
-        tech_costs=rules.process_cost_data.output.costs.format(
-            planning_horizons=config["costs"]["year"], scope="elec"
-        ),
         regions_onshore=rules.build_bus_regions.output.regions_onshore,
         regions_offshore=rules.build_bus_regions.output.regions_offshore,
     output:
@@ -475,9 +471,6 @@ rule simplify_network:
         + RDIR
         + "bus_regions/regions_offshore_elec_s{simpl}.geojson",
         busmap="resources/" + RDIR + "bus_regions/busmap_elec_s{simpl}.csv",
-        connection_costs="resources/"
-        + RDIR
-        + "bus_regions/connection_costs_s{simpl}.csv",
     log:
         "logs/" + RDIR + "simplify_network/elec_s{simpl}.log",
     benchmark:
@@ -518,7 +511,7 @@ rule cluster_network:
             else []
         ),
         tech_costs=rules.process_cost_data.output.costs.format(
-            planning_horizons=config["costs"]["year"], scope="elec"
+            planning_horizons=config["scenario"]["planning_horizons"][0], scope="elec"
         ),
     output:
         network=branch(
@@ -555,7 +548,8 @@ if config["augmented_line_connection"].get("add_to_snakefile") == True:
             electricity=config["electricity"],
         input:
             tech_costs=rules.process_cost_data.output.costs.format(
-                planning_horizons=config["costs"]["year"], scope="elec"
+                planning_horizons=config["scenario"]["planning_horizons"][0],
+                scope="elec",
             ),
             network=rules.cluster_network.output.network,
             regions_onshore=rules.cluster_network.output.regions_onshore,
@@ -588,7 +582,7 @@ rule add_extra_components:
     input:
         network=clustered_network,
         tech_costs=rules.process_cost_data.output.costs.format(
-            planning_horizons=config["costs"]["year"], scope="elec"
+            planning_horizons=config["scenario"]["planning_horizons"][0], scope="elec"
         ),
     output:
         network="networks/" + RDIR + "elec_s{simpl}_{clusters}_ec.nc",
@@ -601,6 +595,38 @@ rule add_extra_components:
         mem_mb=3000,
     script:
         "../scripts/add_extra_components.py"
+
+
+rule assign_costs:
+    params:
+        electricity=config["electricity"],
+        length_factor=config["lines"]["length_factor"],
+        hydro_capital_cost=config["renewable"]["hydro"].get("hydro_capital_cost", False),
+        output_currency=config["costs"]["output_currency"],
+        storage_techs=config["storage_techs"],
+    input:
+        network=rules.add_extra_components.output.network,
+        tech_costs="resources/" + RDIR + "costs_{planning_horizons}_elec.csv",  # {scope} from process_cost_data
+    output:
+        network="networks/"
+        + RDIR
+        + "elec_s{simpl}_{clusters}_ec_{planning_horizons}.nc",
+        connection_costs="resources/"
+        + RDIR
+        + "bus_regions/connection_costs_s{simpl}_{clusters}_{planning_horizons}.csv",
+    log:
+        "logs/" + RDIR + "assign_costs/elec_s{simpl}_{clusters}_{planning_horizons}.log",
+    benchmark:
+        (
+            "benchmarks/"
+            + RDIR
+            + "assign_costs/elec_s{simpl}_{clusters}_{planning_horizons}"
+        )
+    threads: 1
+    resources:
+        mem_mb=2000,
+    script:
+        "../scripts/assign_costs.py"
 
 
 if config["co2"]["automatic_emission"]["enable"]:
@@ -635,19 +661,21 @@ rule prepare_network:
         co2=config["co2"],
     input:
         **emissions_input,
-        network=rules.add_extra_components.output.network,
-        tech_costs=rules.process_cost_data.output.costs.format(
-            planning_horizons=config["costs"]["year"], scope="elec"
-        ),
+        network=rules.assign_costs.output.network,
+        tech_costs="resources/" + RDIR + "costs_{planning_horizons}_elec.csv",
     output:
-        network="networks/" + RDIR + "elec_s{simpl}_{clusters}_ec_l{ll}_{opts}.nc",
+        network="networks/"
+        + RDIR
+        + "elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.nc",
     log:
-        "logs/" + RDIR + "prepare_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}.log",
+        "logs/"
+        + RDIR
+        + "prepare_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.log",
     benchmark:
         (
             "benchmarks/"
             + RDIR
-            + "prepare_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}"
+            + "prepare_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}"
         )
     threads: 1
     resources:
@@ -666,16 +694,16 @@ if config["monte_carlo"]["options"].get("add_to_snakefile", False) == True:
         output:
             network="networks/"
             + RDIR
-            + "elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{unc}.nc",
+            + "elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}_{unc}.nc",
         log:
             "logs/"
             + RDIR
-            + "prepare_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{unc}.log",
+            + "prepare_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}_{unc}.log",
         benchmark:
             (
                 "benchmarks/"
                 + RDIR
-                + "prepare_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{unc}"
+                + "prepare_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}_{unc}"
             )
         threads: 1
         resources:

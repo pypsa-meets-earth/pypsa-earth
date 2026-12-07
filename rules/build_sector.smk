@@ -52,6 +52,9 @@ rule prepare_airports:
     params:
         airport_sizing_factor=config["sector"]["airport_sizing_factor"],
         airport_custom_data=config["custom_data"]["airports"],
+    input:
+        airports_raw=rules.retrieve_airports.output.airports_raw,
+        runways_raw=rules.retrieve_airports.output.runways_raw,
     output:
         airports="resources/" + SECDIR + "airports.csv",
     script:
@@ -68,6 +71,9 @@ rule prepare_urban_percent:
 
 
 rule prepare_transport_data_input:
+    input:
+        n_vehicles_raw=rules.retrieve_transport_data_input.output.n_vehicles_raw,
+        transport_emissions_raw=rules.retrieve_transport_data_input.output.transport_emissions_raw,
     output:
         transport_data_input="resources/" + SECDIR + "transport_data.csv",
     script:
@@ -108,6 +114,8 @@ if not config["custom_data"]["gas_network"]:
             custom_gas_network=config["custom_data"]["gas_network"],
         input:
             regions_onshore=rules.cluster_network.output.regions_onshore,
+            ggit_raw=rules.retrieve_gas_network.output.ggit_raw,
+            iggielgn_dir=rules.retrieve_gas_network.output.iggielgn_dir,
         output:
             clustered_gas_network="resources/"
             + SECDIR
@@ -465,6 +473,10 @@ rule build_ammonia_production:
 rule build_industrial_database:
     input:
         ammonia_plants=rules.build_ammonia_production.output.ammonia_plants,
+        steel_raw=rules.retrieve_industrial_database.output.steel_raw,
+        refineries_raw=rules.retrieve_industrial_database.output.refineries_raw,
+        cement_raw="data/industry/SFI-Global-Cement-Database-July-2021.xlsx",
+        paper_raw="data/industry/SFI_ALD_Pulp_Paper_Sample_LatAm_Jan_2023.xlsx",
     output:
         industrial_database="resources/industrial_database.csv",
     script:

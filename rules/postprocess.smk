@@ -4,20 +4,16 @@
 
 
 def input_make_summary(w):
-    # It's mildly hacky to include the separate costs input as first entry
     if w.ll.endswith("all"):
         ll = config["scenario"]["ll"]
         if len(w.ll) == 4:
             ll = [l for l in ll if l[0] == w.ll[0]]
     else:
         ll = w.ll
-    return [
-        rules.process_cost_data.output.costs.format(
-            planning_horizons=config["costs"]["year"], scope="elec"
-        )
-    ] + expand(
+    return expand(
         rules.solve_network.output.network,
         ll=ll,
+        planning_horizons=config["scenario"]["planning_horizons"],
         **{
             k: config["scenario"][k] if getattr(w, k) == "all" else getattr(w, k)
             for k in ["simpl", "clusters", "opts"]
@@ -31,8 +27,9 @@ rule make_summary:
         scenario=config["scenario"],
     input:
         input_make_summary,
-        tech_costs=rules.process_cost_data.output.costs.format(
-            planning_horizons=config["costs"]["year"], scope="elec"
+        tech_costs=expand(
+            "resources/" + RDIR + "costs_{planning_horizons}_elec.csv",
+            planning_horizons=config["scenario"]["planning_horizons"],
         ),
     output:
         summary=directory(
@@ -90,20 +87,18 @@ rule plot_network:
     input:
         network=rules.solve_network.output.network,
         extended_country_shape=rules.build_shapes.output.extended_country_shape,
-        tech_costs=rules.process_cost_data.output.costs.format(
-            planning_horizons=config["costs"]["year"], scope="elec"
-        ),
+        tech_costs="resources/" + RDIR + "costs_{planning_horizons}_elec.csv",
     output:
         only_map="results/"
         + RDIR
-        + "plots/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{attr}.{ext}",
+        + "plots/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}_{attr}.{ext}",
         ext="results/"
         + RDIR
-        + "plots/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{attr}_ext.{ext}",
+        + "plots/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}_{attr}_ext.{ext}",
     log:
         "logs/"
         + RDIR
-        + "plot_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{attr}_{ext}.log",
+        + "plot_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}_{attr}_{ext}.log",
     script:
         "../scripts/plot_network.py"
 

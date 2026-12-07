@@ -186,6 +186,9 @@ rule retrieve_us_cities_dataset:
 
 
 rule retrieve_ammonia_dataset:
+    params:
+        url_primary=get_datasource_url("ammonia_production_usgs"),
+        url_archive=get_datasource_url("ammonia_production_usgs_archive"),
     output:
         usgs_ammonia_dataset="data/industry/USGS_ammonia_dataset.xlsx",
     script:
@@ -194,8 +197,57 @@ rule retrieve_ammonia_dataset:
 
 rule retrieve_urban_percent:
     params:
-        url_urban_percent="https://zenodo.org/records/23242372/files/US_PopTotal.csv.7z?download=1",
+        url_urban_percent=get_datasource_url("pop_total_un"),
     output:
         urban_percent_raw="data/urban_percent_raw.csv",
     script:
         "../scripts/retrieve_urban_percent.py"
+
+
+rule retrieve_airports:
+    params:
+        url_airports=get_datasource_url("airports"),
+        url_runways=get_datasource_url("air_runways"),
+    output:
+        airports_raw="data/airports_raw.csv",
+        runways_raw="data/runways_raw.csv",
+    script:
+        "../scripts/retrieve_airports.py"
+
+
+rule retrieve_transport_data_input:
+    params:
+        url_n_vehicles_who=get_datasource_url("n_vehicles_who"),
+        url_vehicles_per_capita_wiki=get_datasource_url("vehicles_per_capita_wiki"),
+        url_transport_emission_worldbank=get_datasource_url(
+            "transport_emission_worldbank"
+        ),
+    output:
+        n_vehicles_raw="data/n_vehicles_raw.csv",
+        transport_emissions_raw="data/transport_emissions_raw.csv",
+    script:
+        "../scripts/retrieve_transport_data_input.py"
+
+
+rule retrieve_industrial_database:
+    params:
+        url_steel=get_datasource_url("steel_gem"),
+        url_refineries=get_datasource_url("refineries"),
+    output:
+        steel_raw="data/industry/steel_raw.csv",
+        refineries_raw="data/industry/refineries_raw.csv",
+    script:
+        "../scripts/retrieve_industrial_database.py"
+
+
+if not config["custom_data"]["gas_network"]:
+
+    rule retrieve_gas_network:
+        params:
+            url_ggit=get_datasource_url("pipelines_gem"),
+            url_iggielgn=get_datasource_url("gas_network_iggielgn"),
+        output:
+            ggit_raw="data/gas_network/ggit_pipelines_raw.csv",
+            iggielgn_dir=directory("data/gas_network/scigrid-gas"),
+        script:
+            "../scripts/retrieve_gas_network.py"
