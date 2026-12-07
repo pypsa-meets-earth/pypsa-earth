@@ -39,9 +39,7 @@ from typing import Any
 from ruamel.yaml import YAML
 
 
-def update(
-    d: dict[str, Any], u: collections.abc.Mapping[str, Any]
-) -> dict[str, Any]:
+def update(d: dict[str, Any], u: collections.abc.Mapping[str, Any]) -> dict[str, Any]:
     """
     Recursively merge mapping ``u`` into dictionary ``d``.
 
