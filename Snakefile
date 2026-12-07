@@ -972,7 +972,12 @@ rule assign_costs:
         "scripts/assign_costs.py"
 
 
-if config["co2"]["automatic_emission"]["enable"]:
+USE_EDGAR_INDUSTRY = (
+    config["sector"]["industry_process_emissions"]["method"] == "edgar"
+    and not config["custom_data"]["industry_demand"]
+)
+
+if config["co2"]["automatic_emission"]["enable"] or USE_EDGAR_INDUSTRY:
 
     rule retrieve_emissions:
         input:
@@ -989,6 +994,9 @@ if config["co2"]["automatic_emission"]["enable"]:
         run:
             move(input[0], output.edgar_zip)
             unpack_archive(output.edgar_zip, extract_dir=output.edgar_folder)
+
+
+if config["co2"]["automatic_emission"]["enable"]:
 
     rule build_co2_emissions:
         input:
@@ -2228,6 +2236,21 @@ rule build_base_industry_totals:  #default data
         "scripts/build_base_industry_totals.py"
 
 
+if USE_EDGAR_INDUSTRY:
+
+    rule build_industry_process_emissions:
+        input:
+            edgar=rules.retrieve_emissions.output.edgar_xlsx,
+        output:
+            emissions="resources/" + SECDIR + "demand/industry_process_emissions.csv",
+        params:
+            reference_year=config["sector"]["industry_process_emissions"][
+                "reference_year"
+            ],
+        script:
+            "scripts/build_industry_process_emissions.py"
+
+
 rule build_industry_demand:  #default data
     params:
         countries=config["countries"],
@@ -2235,12 +2258,45 @@ rule build_industry_demand:  #default data
         demand_scenario=config["demand_data"]["scenario"],
         base_year=config["demand_data"]["base_year"],
         industry_util_factor=config["sector"]["industry_util_factor"],
+        process_emissions_method=config["sector"]["industry_process_emissions"][
+            "method"
+        ],
+        process_emissions_year=config["sector"]["industry_process_emissions"][
+            "reference_year"
+        ],
         aluminium_year=config["demand_data"]["aluminium_year"],
         ammonia_enable=config["sector"]["ammonia"]["enable"],
         ammonia_gas_mwh_per_t=config["sector"]["ammonia"]["gas_MWh_per_tNH3"],
         ammonia_elec_mwh_per_t=config["sector"]["ammonia"]["elec_MWh_per_tNH3"],
         ammonia_year=config["sector"]["ammonia"]["production_year"],
     input:
+        **branch(
+            config["sector"]["ammonia"]["enable"]
+            and config["sector"]["industry_process_emissions"]["method"] != "legacy"
+            and not config["custom_data"]["industry_demand"],
+            {
+                "ammonia_reconciliation": config["sector"]["ammonia"][
+                    "reconciliation_file"
+                ],
+            },
+        ),
+        **branch(
+            USE_EDGAR_INDUSTRY,
+            {
+                "process_emissions": "resources/"
+                + SECDIR
+                + "demand/industry_process_emissions.csv",
+            },
+        ),
+        **branch(
+            config["sector"]["industry_process_emissions"]["method"] == "national"
+            and not config["custom_data"]["industry_demand"],
+            {
+                "national_inventory": config["sector"]["industry_process_emissions"][
+                    "national_inventory"
+                ],
+            },
+        ),
         industrial_distribution_key="resources/"
         + SECDIR
         + "demand/industrial_distribution_key_elec_s{simpl}_{clusters}_{planning_horizons}.csv",

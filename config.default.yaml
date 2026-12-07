@@ -829,6 +829,7 @@ sector:
 
   ammonia:
     enable: true
+    reconciliation_file: data/demand/ammonia_reconciliation.csv
     spatial_ammonia: true
     production_year: 2019 # 2019 - 2023 are available
     gas_MWh_per_tNH3: 7.81   # MWh natural gas per tNH3 (SMR eff.=0.76, HB H2-input=1.1484 MWh_H2/MWh_NH3, NH3 LHV=5.167 MWh/t)
@@ -1023,6 +1024,10 @@ sector:
 
   # ------------------- Industry options -------------------
   industry_util_factor: 0.7
+  industry_process_emissions:
+    method: legacy  # legacy, edgar or national
+    reference_year: 2018
+    national_inventory: data/demand/national_process_emissions.csv
 
   efficiency_heat_oil_to_elec: 0.9
   efficiency_heat_biomass_to_elec: 0.9

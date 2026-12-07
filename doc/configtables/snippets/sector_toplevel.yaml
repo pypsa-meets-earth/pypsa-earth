@@ -94,6 +94,7 @@ sector:
 
   ammonia:
     enable: true
+    reconciliation_file: data/demand/ammonia_reconciliation.csv
     spatial_ammonia: true
     production_year: 2019 # 2019 - 2023 are available
     gas_MWh_per_tNH3: 7.81   # MWh natural gas per tNH3 (SMR eff.=0.76, HB H2-input=1.1484 MWh_H2/MWh_NH3, NH3 LHV=5.167 MWh/t)
