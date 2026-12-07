@@ -26,6 +26,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Apply snapshot weightings consistently in summary energy, curtailment and price statistics, and make weighted-price aggregation robust to optional links, stores and independently named loads [PR #2108](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2108)
+
 * Add full module-level docstrings (description, settings, inputs, outputs), NumPy-style function docstrings, type hints, and bare-`except` fixes to `scripts/non_workflow/zip_folder.py` and `scripts/non_workflow/zenodo_handler.py`, addressing part of [Issue #1837](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1837) [PR #2152](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2152)
 
 * Add full module docstring (Relevant Settings, Inputs, Outputs, Description), NumPy-style docstrings, Python 3.10+ type hints to `scripts/plot_summary.py`; use `costs.output_currency` in cost plot labels, fix potential `KeyError` on unknown technology colors, and close figures on early return [PR #2168](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2168)
