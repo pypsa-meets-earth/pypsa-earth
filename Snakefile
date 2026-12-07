@@ -19,6 +19,7 @@ from _helpers import (
     copy_default_files,
     create_country_list,
     cutout_overwrite_guard,
+    get_datasource_url,
     get_last_commit_message,
     memory,
     migrate_config,
@@ -86,8 +87,7 @@ wildcard_constraints:
     sopts=r"[-+a-zA-Z0-9\.\s]*",
     discountrate=r"[-+a-zA-Z0-9\.\s]*",
     planning_horizons="20[2-9][0-9]|2100",
-    demand=r"[-+a-zA-Z0-9\.\s]*",
-    h2export="[0-9]+m?|all",
+    scope="elec|sec",  # process_cost_data: costs_{year}_{scope}.csv (elec=electricity, sec=sector)
 #
 # Fix for pre-commit snakefmt linting to induce error
 # fmt: off
