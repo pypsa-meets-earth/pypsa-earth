@@ -1,0 +1,56 @@
+# Editable reference assumptions. Rates and availability are fractions.
+output_root: results/nigeria_authoritative_v1
+inputs:
+  expansion_network: networks/nigeria_final_v1_B2/elec_s_10_ec_lcopt_1h.nc
+  historical_network: networks/nigeria_2024_validation/elec_s_10_ec_lv1.0_1h.nc
+  costs: data/nigeria_study/final_v1/costs_revised.csv
+  projections: data/nigeria_four_horizon/technology_cost_components.csv
+  fleet: data/nigeria_four_horizon/reference_fleet.csv
+  historical_observations: data/nigeria_four_horizon/historical_tcn_2024.csv
+reference:
+  inflation: 0.02
+  nominal_wacc:
+    solar: 0.1379
+    onwind: 0.1379
+    battery: 0.1379
+    gas: 0.1468    # Common CCGT, OCGT and inherited steam rate
+    hydro: 0.1468
+    transmission: 0.1379
+  new_gas_availability: 0.85
+  new_gas_efficiency: {CCGT: 0.53, OCGT: 0.37}
+  steam_cost_proxy_efficiency: 0.28
+  fuel:
+    quote_usd_mmbtu: 3.39
+    quote_year: 2026
+    real_2024_usd_mwh_at_reference_quote: 10.865306685180055
+    reference_quote_usd_mmbtu: 3.39
+  battery_hours: 6
+  capex_anchor_year: 2030
+  historical_shedding_usd_per_mwh: 346.368
+  solver_options: {threads: 4, method: 2, crossover: 0, BarConvTol: 1.0e-6, Seed: 123, AggFill: 0, PreDual: 0, GURO_PAR_BARDENSETHRESH: 200}
+  numerical_retry: {BarConvTol: 1.0e-9, FeasibilityTol: 1.0e-8, OptimalityTol: 1.0e-8}
+years:
+  2024: {historical: true, demand_source: TCN hourly delivered-load proxy}
+  2030: {demand_twh: 78, nirp_peak_gw: 12, demand_source: NIRP Table 6}
+  2035: {demand_twh: 160, demand_source: NIRP Table 2 on-grid excluding self-generation}
+  2040: {demand_twh: 209, nirp_peak_gw: 31, demand_source: NIRP Table 6}
+  2045: {demand_twh: 301, nirp_peak_gw: 45, demand_source: NIRP Table 6}
+# Override individual technologies or physical/economic parameters by scenario.
+scenarios:
+  commercial: {}
+  reform: {nominal_wacc: {solar: 0.11, onwind: 0.11, battery: 0.11}}
+  blended: {nominal_wacc: {solar: 0.07, onwind: 0.07, battery: 0.07}}
+  adverse: {nominal_wacc: {solar: 0.20, onwind: 0.20, battery: 0.20}}
+  gas100: {new_gas_availability: 1.0}
+  battery1468: {nominal_wacc: {battery: 0.1468}}
+  capex: {capital_cost_multipliers: {CCGT: 0.6904761904761905}}
+  constant_capex: {constant_capex: true}
+# Use absolute_tco2 for a fixed budget, or fraction and reference for a matched budget.
+emissions_budgets:
+  cap30: {fraction: 0.70, reference: commercial}
+matrix:
+  - {years: [2024], scenarios: [commercial]}
+  - {years: [2030, 2035, 2040, 2045], scenarios: [commercial, reform, blended]}
+  - {years: [2030, 2045], scenarios: [adverse]}
+  - {years: [2030, 2045], scenarios: [commercial, blended], budget: cap30}
+  - {years: [2045], scenarios: [gas100, battery1468, capex, constant_capex]}

@@ -1,0 +1,151 @@
+# Independent Nigeria capacity expansion and historical dispatch.
+import json
+import shlex
+import sys
+from pathlib import Path
+
+sys.path.insert(0, 'scripts')
+from nigeria_model_config import output_root, resolve_cases
+
+configfile: 'configs/nigeria_model/study.yaml'
+
+ROOT = output_root(config).as_posix()
+CASES = resolve_cases(config)
+CASE = ROOT + '/cases/{case}'
+PYTHON = shlex.quote(sys.executable)
+MODEL = 'scripts/nigeria_four_horizon.py'
+AUDIT = 'scripts/audit_nigeria_four_horizon.py'
+BASELINES = 'configs/nigeria_model/preliminary_cases.json'
+PREPARE_CODE = [MODEL, 'scripts/nigeria_model_config.py', 'scripts/process_cost_data.py',
+                'scripts/nigeria_consistency.py', 'scripts/verify_nigeria_2030_inputs.py']
+SOLVE_CODE = [MODEL, AUDIT, 'scripts/solve_network.py', 'scripts/audit_nigeria_2030_revision.py',
+              'analysis/nigeria_results.py']
+
+wildcard_constraints:
+    case='|'.join(CASES)
+
+
+rule all:
+    input:
+        ROOT + '/report/complete.json'
+
+
+def reference_metrics(wildcards):
+    ref = CASES[wildcards.case]['cap_reference']
+    return f'{ROOT}/cases/{ref}/metrics.json' if ref else []
+
+
+def baseline_inputs(wildcards):
+    mapping = json.loads(Path(BASELINES).read_text())
+    path = Path(mapping[wildcards.case])
+    manifest = json.loads(path.read_text())
+    files = manifest['files']
+    return [str(path),str(path.with_name('metrics.json')),manifest['result_path'],
+            *(files[key]['path'] for key in ['prepared','config','raw_costs','processed_costs'])]
+
+
+rule prepare_case:
+    input:
+        sources=lambda wc: list(CASES[wc.case]['inputs'].values()),
+        ref=reference_metrics,
+        code=PREPARE_CODE
+    output:
+        network=CASE + '/prepared.nc',
+        yaml=CASE + '/resolved.yaml',
+        raw=CASE + '/costs_raw.csv',
+        costs=CASE + '/costs_processed.csv',
+        manifest=CASE + '/prepared_manifest.json'
+    params:
+        folder=lambda wc: CASE.format(case=wc.case),
+        case=lambda wc: json.dumps(CASES[wc.case],sort_keys=True),
+        cap=lambda wc: f'--reference-metrics {shlex.quote(reference_metrics(wc))}' if reference_metrics(wc) else ''
+    log:
+        CASE + '/prepare.log'
+    shell:
+        '{PYTHON} {MODEL} prepare --directory {params.folder:q} --case-json {params.case:q} {params.cap} > {log:q} 2>&1'
+
+
+rule solve_case:
+    input:
+        network=rules.prepare_case.output.network,
+        yaml=rules.prepare_case.output.yaml,
+        raw=rules.prepare_case.output.raw,
+        costs=rules.prepare_case.output.costs,
+        manifest=rules.prepare_case.output.manifest,
+        code=SOLVE_CODE
+    output:
+        network=CASE + '/solved.nc',
+        metrics=CASE + '/metrics.json',
+        manifest=CASE + '/manifest.json',
+        physical=CASE + '/physical_checks.json',
+        attempts=CASE + '/attempts.json',
+        monthly=CASE + '/monthly_twh.csv',
+        peak=CASE + '/peak_hour_balance.json',
+        load=CASE + '/hourly_total_load.csv',
+        nodal=CASE + '/nodal_annual_load.csv',
+        gas=CASE + '/gas_sites.csv',
+        lines=CASE + '/corridors.csv',
+        renewable=CASE + '/renewable_potential.csv'
+    params:
+        folder=lambda wc: CASE.format(case=wc.case)
+    threads:
+        lambda wc: CASES[wc.case]['settings']['solver_options']['threads']
+    resources:
+        mem_mb=3500
+    log:
+        CASE + '/solve.log'
+    shell:
+        '{PYTHON} {MODEL} solve --directory {params.folder:q} > {log:q} 2>&1'
+
+
+rule reproduce_case:
+    input:
+        manifest=rules.solve_case.output.manifest,
+        metrics=rules.solve_case.output.metrics,
+        solved=rules.solve_case.output.network,
+        prepared=rules.prepare_case.output.network,
+        settings=BASELINES,
+        baseline=baseline_inputs,
+        code=['scripts/compare_nigeria_reproduction.py',AUDIT,'scripts/verify_nigeria_2030_inputs.py']
+    output:
+        CASE + '/reproduction.json'
+    params:
+        folder=lambda wc: CASE.format(case=wc.case)
+    log:
+        CASE + '/reproduction.log'
+    shell:
+        '{PYTHON} scripts/compare_nigeria_reproduction.py {params.folder:q} --mapping {input.settings:q} > {log:q} 2>&1'
+
+
+rule reproduce_all:
+    input:
+        ROOT + '/verification.json'
+
+
+rule reproduction_summary:
+    input:
+        proofs=expand(CASE + '/reproduction.json',case=list(CASES)),
+        code='scripts/verify_nigeria_batch.py'
+    output:
+        ROOT + '/verification.json'
+    log:
+        ROOT + '/verification.log'
+    shell:
+        '{PYTHON} {input.code:q} --output {output:q} {input.proofs:q} > {log:q} 2>&1'
+
+
+rule report:
+    input:
+        metrics=expand(CASE + '/metrics.json',case=list(CASES)),
+        manifests=expand(CASE + '/manifest.json',case=list(CASES)),
+        historical=expand(CASE + '/solved.nc',case=[key for key,val in CASES.items() if val['historical']]),
+        code='analysis/nigeria_four_horizon/analyze.py'
+    output:
+        ROOT + '/report/complete.json'
+    params:
+        folder=ROOT,
+        cases=json.dumps(CASES,sort_keys=True)
+    log:
+        ROOT + '/report/analysis.log'
+    shell:
+        '{PYTHON} {input.code:q} --authoritative {params.folder:q} --cases {params.cases:q} > {log:q} 2>&1'

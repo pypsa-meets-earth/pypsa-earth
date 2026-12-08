@@ -1,0 +1,17 @@
+technology,year,atb_capex,source_technology,source_config,units,ratio
+battery inverter,2030,459.19522368840705,Utility-Scale Battery Storage,"Linear fit across 2, 4, 6, 8 and 10 hours",USD/kW,1.0
+battery inverter,2035,444.71450764532926,Utility-Scale Battery Storage,"Linear fit across 2, 4, 6, 8 and 10 hours",USD/kW,0.9684650116201908
+battery inverter,2040,436.08561174377417,Utility-Scale Battery Storage,"Linear fit across 2, 4, 6, 8 and 10 hours",USD/kW,0.9496736665529557
+battery inverter,2045,427.4567158422192,Utility-Scale Battery Storage,"Linear fit across 2, 4, 6, 8 and 10 hours",USD/kW,0.9308823214857207
+battery storage,2030,192.3536878084641,Utility-Scale Battery Storage,"Linear fit across 2, 4, 6, 8 and 10 hours",USD/kWh,1.0
+battery storage,2035,159.77207671153923,Utility-Scale Battery Storage,"Linear fit across 2, 4, 6, 8 and 10 hours",USD/kWh,0.8306161349536072
+battery storage,2040,140.35706093304054,Utility-Scale Battery Storage,"Linear fit across 2, 4, 6, 8 and 10 hours",USD/kWh,0.7296821939426547
+battery storage,2045,120.94204515454184,Utility-Scale Battery Storage,"Linear fit across 2, 4, 6, 8 and 10 hours",USD/kWh,0.6287482529317021
+onwind,2030,1630.8905552137192,LandbasedWind,Class7,USD/kW,1.0
+onwind,2035,1390.048771638467,LandbasedWind,Class7,USD/kW,0.8523249872253438
+onwind,2040,1307.328975073479,LandbasedWind,Class7,USD/kW,0.801604357137356
+onwind,2045,1224.6091785084902,LandbasedWind,Class7,USD/kW,0.7508837270493678
+solar,2030,1164.224142599406,UtilityPV,Class5,USD/kW,1.0
+solar,2035,1001.8431669561218,UtilityPV,Class5,USD/kW,0.8605243013765973
+solar,2040,839.4621913128373,UtilityPV,Class5,USD/kW,0.7210486027531943
+solar,2045,781.1723216510732,UtilityPV,Class5,USD/kW,0.6709810362692884

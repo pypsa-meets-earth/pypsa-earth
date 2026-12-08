@@ -82,3 +82,18 @@ site/
 .DS_Store
 *.bak
 backup_nigeria_*/
+
+# Shareable four-horizon source inputs. Local TCN observations and all
+# historical or generated result files stay out of new commits.
+!data/nigeria_four_horizon/
+data/nigeria_four_horizon/*
+!data/nigeria_four_horizon/atb_capex_candidates.csv
+!data/nigeria_four_horizon/technology_cost_components.csv
+!data/nigeria_four_horizon/reference_fleet.csv
+analysis/nigeria_2030_revision_20261207/
+analysis/nigeria_four_horizon/*
+!analysis/nigeria_four_horizon/analyze.py
+!analysis/nigeria_four_horizon/extract_atb.py
+configs/nigeria_2030_revision_20261207/
+configs/nigeria_four_horizon/
+*.executed.ipynb
