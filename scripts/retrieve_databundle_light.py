@@ -370,9 +370,9 @@ def download_and_unzip_protectedplanet(
                         os.remove(inner_zipname)
 
                         logger.info(f"{resource} - Successfully unzipped file '{fzip}'")
-                    except:
+                    except Exception as exc:
                         logger.warning(
-                            f"Exception while unzipping file '{fzip}' for {resource_iter}: skipped file"
+                            f"Exception while unzipping file '{fzip}' for {resource_iter}: skipped file ({exc})"
                         )
 
                 # close and remove outer zip file
@@ -385,9 +385,9 @@ def download_and_unzip_protectedplanet(
 
                 downloaded = True
                 break
-            except:
+            except Exception as exc:
                 logger.warning(
-                    f"Failed download resource '{resource_iter}' from cloud '{url_iter}'."
+                    f"Failed download resource '{resource_iter}' from cloud '{url_iter}': {exc}"
                 )
                 current_first_day = get_first_day_of_previous_month(current_first_day)
 
@@ -467,8 +467,10 @@ def download_and_unpack(
                 os.remove(file_path)
             logger.info(f"Downloaded resource '{resource}' from cloud '{url}'.")
             return True
-        except:
-            logger.warning(f"Failed download resource '{resource}' from cloud '{url}'.")
+        except Exception as exc:
+            logger.warning(
+                f"Failed download resource '{resource}' from cloud '{url}': {exc}"
+            )
             return False
 
 
