@@ -40,8 +40,8 @@ computes each building's area (in ``area_crs``) and centroid coordinates (in
 rooftop solar and building demand estimation.
 """
 
-from collections.abc import Iterator
 import os
+from collections.abc import Iterator
 
 import country_converter as coco
 import geopandas as gpd
