@@ -92,6 +92,7 @@ from _helpers import (
     read_csv_nafix,
 )
 from linopy import LinearExpression
+from process_cost_data import get_yearly_currency_exchange_rate
 from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 
 logger = create_logger(__name__)
@@ -140,6 +141,23 @@ def prepare_network(n, solve_opts, config):
         n.line_volume_limit_dual = n.global_constraints.at["lv_limit", "mu"]
 
     if solve_opts.get("load_shedding"):
+        costs_config = config["costs"]
+        output_currency = costs_config["output_currency"]
+        exchange_rate = 1.0
+        if output_currency != "EUR":
+            exchange_rate = get_yearly_currency_exchange_rate(
+                "EUR",
+                output_currency,
+                default_exchange_rate=costs_config.get("default_exchange_rate"),
+                future_exchange_rate_strategy=costs_config.get(
+                    "future_exchange_rate_strategy", "reference"
+                ),
+                custom_future_exchange_rate=costs_config.get(
+                    "custom_future_exchange_rate"
+                ),
+            )
+        # Convert EUR/kWh to model currency/MWh.
+        shedding_cost = solve_opts["load_shedding"] * 1000 * exchange_rate
         required_p_nom = get_load_shedding_capacity(n, safety_margin=1.2)
         n.add("Carrier", "load shedding", color="#dd2e23", nice_name="Load shedding")
         n.add(
@@ -149,7 +167,7 @@ def prepare_network(n, solve_opts, config):
             bus=n.buses.index,
             carrier="load shedding",
             sign=1,
-            marginal_cost=solve_opts.get("load_shedding") * 1000,  # convert to Eur/MWh
+            marginal_cost=shedding_cost,
             p_nom=required_p_nom.reindex(n.buses.index, fill_value=0.5e6),
         )
 
@@ -172,7 +190,7 @@ def prepare_network(n, solve_opts, config):
         n.set_snapshots(n.snapshots[:nhours])
         n.snapshot_weightings[:] = 8760.0 / nhours
 
-    if snakemake.config["foresight"] == "myopic":
+    if config["foresight"] == "myopic":
         add_land_use_constraint(n)
 
     return n
@@ -360,7 +378,6 @@ def add_EQ_constraints(n, o, scaling=1e-1):
         spillage_variable = n.model["StorageUnit-spill"]
         lhs_spill = (
             (spillage_variable * (-n.snapshot_weightings.stores * scaling))
-            .groupby_sum(sgrouper)
             .groupby(sgrouper.to_xarray())
             .sum()
             .sum("snapshot")
@@ -571,7 +588,7 @@ def add_battery_constraints(n):
 def add_RES_constraints(n, res_share, config):
     """
     The constraint ensures that a predefined share of power is generated
-    by renewable sources
+    by renewable sources.
 
     Parameters
     ----------
@@ -589,64 +606,126 @@ def add_RES_constraints(n, res_share, config):
 
     renew_techs = config["electricity"]["renewable_carriers"]
 
-    charger = ["H2 electrolysis", "battery charger"]
-    discharger = ["H2 fuel cell", "battery discharger"]
+    storage_carriers = n.stores.carrier[
+        n.stores.carrier.isin(config["storage_techs"])
+    ].unique()
 
-    ren_gen = n.generators.loc[n.generators["carrier"].isin(renew_techs)]
-    ren_stores = n.storage_units.loc[n.storage_units["carrier"].isin(renew_techs)]
-    ren_charger = n.links.loc[n.links["carrier"].isin(charger)]
-    ren_discharger = n.links.loc[n.links["carrier"].isin(discharger)]
+    charger_carriers = [
+        f"{carrier} {suffix}"
+        for carrier in storage_carriers
+        for suffix in ("charger", "electrolysis")
+    ]
+    discharger_carriers = [
+        f"{carrier} {suffix}"
+        for carrier in storage_carriers
+        for suffix in ("discharger", "fuel cell")
+    ]
 
-    gens_i = ren_gen.index
-    stores_i = ren_stores.index
-    charger_i = ren_charger.index
-    discharger_i = ren_discharger.index
+    lgrouper = n.loads.bus.map(n.buses.country).rename("country")
 
-    stores_t_weights = n.snapshot_weightings.stores
-
-    lgrouper = n.loads.bus.map(n.buses.country)
-    ggrouper = ren_gen.bus.map(n.buses.country)
-    sgrouper = ren_stores.bus.map(n.buses.country)
-    cgrouper = ren_charger.bus0.map(n.buses.country)
-
-    load = (
-        n.snapshot_weightings.generators
-        @ n.loads_t.p_set.groupby(lgrouper, axis=1).sum()
-    )
+    load_profiles = n.get_switchable_as_dense("Load", "p_set")
+    load = n.snapshot_weightings.generators @ load_profiles.T.groupby(lgrouper).sum().T
     rhs = res_share * load
 
-    # Generators
-    lhs_gen = (
-        (n.model["Generator-p"].loc[:, gens_i] * n.snapshot_weightings.generators)
+    dispatch = n.model["Generator-p"]
+    generator_dim = dispatch.dims[-1]
+    model_generators = dispatch.indexes[generator_dim]
+
+    gens_i = n.generators.index[n.generators.carrier.isin(renew_techs)].intersection(
+        model_generators
+    )
+
+    ggrouper = n.generators.loc[gens_i, "bus"].map(n.buses.country).rename("country")
+
+    lhs = (
+        (dispatch.loc[:, gens_i] * n.snapshot_weightings.generators)
         .groupby(ggrouper.to_xarray())
         .sum()
+        .sum("snapshot")
     )
 
-    # StorageUnits
-    store_disp_expr = (
-        n.model["StorageUnit-p_dispatch"].loc[:, stores_i] * stores_t_weights
-    )
-    store_expr = n.model["StorageUnit-p_store"].loc[:, stores_i] * stores_t_weights
-    charge_expr = n.model["Link-p"].loc[:, charger_i] * stores_t_weights.apply(
-        lambda r: r * n.links.loc[charger_i].efficiency
-    )
-    discharge_expr = n.model["Link-p"].loc[:, discharger_i] * stores_t_weights.apply(
-        lambda r: r * n.links.loc[discharger_i].efficiency
-    )
+    if "StorageUnit-p_dispatch" in n.model.variables:
+        storage_dispatch = n.model["StorageUnit-p_dispatch"]
+        storage_dim = storage_dispatch.dims[-1]
+        model_storage_units = storage_dispatch.indexes[storage_dim]
 
-    lhs_dispatch = store_disp_expr.groupby(sgrouper).sum()
-    lhs_store = store_expr.groupby(sgrouper).sum()
+        stores_i = n.storage_units.index[
+            n.storage_units.carrier.isin(renew_techs)
+        ].intersection(model_storage_units)
 
-    # Stores (or their resp. Link components)
-    # Note that the variables "p0" and "p1" currently do not exist.
-    # Thus, p0 and p1 must be derived from "p" (which exists), taking into account the link efficiency.
-    lhs_charge = charge_expr.groupby(cgrouper).sum()
+        if not stores_i.empty:
+            storage_store = n.model["StorageUnit-p_store"]
+            sgrouper = (
+                n.storage_units.loc[stores_i, "bus"]
+                .map(n.buses.country)
+                .rename("country")
+            )
+            weights = n.snapshot_weightings.stores
 
-    lhs_discharge = discharge_expr.groupby(cgrouper).sum()
+            lhs_dispatch = (
+                (storage_dispatch.loc[:, stores_i] * weights)
+                .groupby(sgrouper.to_xarray())
+                .sum()
+                .sum("snapshot")
+            )
+            lhs_store = (
+                (storage_store.loc[:, stores_i] * weights)
+                .groupby(sgrouper.to_xarray())
+                .sum()
+                .sum("snapshot")
+            )
 
-    lhs = lhs_gen + lhs_dispatch - lhs_store - lhs_charge + lhs_discharge
+            lhs = lhs + lhs_dispatch - lhs_store
 
-    n.model.add_constraints(lhs == rhs, name="res_share")
+    if "Link-p" in n.model.variables:
+        link_dispatch = n.model["Link-p"]
+        link_dim = link_dispatch.dims[-1]
+        model_links = link_dispatch.indexes[link_dim]
+        weights = n.snapshot_weightings.stores
+
+        charger_i = n.links.index[n.links.carrier.isin(charger_carriers)].intersection(
+            model_links
+        )
+
+        if not charger_i.empty:
+            cgrouper = (
+                n.links.loc[charger_i, "bus0"].map(n.buses.country).rename("country")
+            )
+
+            # Link-p is the electrical input at bus0 for charging links.
+            lhs_charge = (
+                (link_dispatch.loc[:, charger_i] * weights)
+                .groupby(cgrouper.to_xarray())
+                .sum()
+                .sum("snapshot")
+            )
+
+            lhs = lhs - lhs_charge
+
+        discharger_i = n.links.index[
+            n.links.carrier.isin(discharger_carriers)
+        ].intersection(model_links)
+
+        if not discharger_i.empty:
+            dgrouper = (
+                n.links.loc[discharger_i, "bus1"].map(n.buses.country).rename("country")
+            )
+            efficiency = n.links.loc[discharger_i, "efficiency"]
+
+            # Electrical output at bus1 is Link-p multiplied by efficiency.
+            lhs_discharge = (
+                (
+                    link_dispatch.loc[:, discharger_i]
+                    * weights.apply(lambda r: r * efficiency)
+                )
+                .groupby(dgrouper.to_xarray())
+                .sum()
+                .sum("snapshot")
+            )
+
+            lhs = lhs + lhs_discharge
+
+    n.model.add_constraints(lhs >= rhs, name="res_share")
 
 
 def add_land_use_constraint(n):
@@ -1217,7 +1296,7 @@ if __name__ == "__main__":
     else:
         n_ref = None
 
-    n = prepare_network(n, solve_opts, config=solve_opts)
+    n = prepare_network(n, solve_opts, config=snakemake.config)
 
     n = solve_network(
         n,
@@ -1226,6 +1305,6 @@ if __name__ == "__main__":
         log_fn=snakemake.log.solver,
     )
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
-    n.export_to_netcdf(snakemake.output[0])
+    n.export_to_netcdf(snakemake.output.network)
     logger.info(f"Objective function: {n.objective}")
     logger.info(f"Objective constant: {n.objective_constant}")
