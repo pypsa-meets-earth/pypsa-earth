@@ -50,6 +50,16 @@ check_config_version(config=config)
 
 config = migrate_config(config)
 
+if not config["enable"].get("retrieve_cost_data", True) and isinstance(
+    config["costs"].get("year_selection"), dict
+):
+    print(
+        "WARNING: costs.year_selection mapping is ignored when "
+        "enable.retrieve_cost_data is false; data/costs.csv is used "
+        "for all planning horizons.",
+        file=sys.stderr,
+    )
+
 config.update({"git_commit": get_last_commit_message(".")})
 
 # convert country list according to the desired region

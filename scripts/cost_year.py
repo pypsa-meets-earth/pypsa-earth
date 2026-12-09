@@ -73,8 +73,8 @@ def resolve_cost_year(
 
     if selected_year != horizon:
         warnings.warn(
-            f"Cost year {horizon} is not available in technology-data. "
-            f"Using closest available year {selected_year} instead.",
+            f"No technology-data costs for planning horizon {horizon}; "
+            f"using costs from {selected_year} instead.",
             stacklevel=2,
         )
 
