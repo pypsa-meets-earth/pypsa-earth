@@ -3041,7 +3041,8 @@ def add_services(
     buses = spatial.nodes.intersection(n.loads_t.p_set.columns)
 
     profile_residential = normalize_by_country(
-        n.loads_t.p_set[buses].reindex(columns=spatial.nodes, fill_value=0.0)
+        n.loads_t.p_set[buses].reindex(columns=spatial.nodes, fill_value=0.0),
+        weights=temporal_resolution,
     ).fillna(0)
 
     p_set_elec = p_set_from_scaling(
@@ -3188,14 +3189,22 @@ def add_agriculture(
     )
 
 
-def normalize_by_country(df, droplevel=False):
+def normalize_by_country(df, droplevel=False, weights=None):
     """
     Auxiliary function to normalize a dataframe by the country.
 
     If droplevel is False (default), the country level is added to the
-    column index If droplevel is True, the original column format is
-    preserved
+    column index. If droplevel is True, the original column format is
+    preserved.
+
+    If weights are provided, they represent snapshot durations in hours
+    and are aligned with the dataframe index. Power profiles are
+    converted into energy shares before normalization.
     """
+    # Convert power profiles to energy shares before normalization.
+    if weights is not None:
+        df = df.mul(weights, axis=0)
+
     ret = df.T.groupby(df.columns.str[:2]).apply(lambda x: x / x.sum().sum()).T
     if droplevel:
         return ret.droplevel(0, axis=1)
@@ -3265,7 +3274,9 @@ def add_residential(
         .dropna(axis=1)
         .columns
     )
-    heat_shape_raw = normalize_by_country(n.loads_t.p_set[heat_ind])
+    heat_shape_raw = normalize_by_country(
+        n.loads_t.p_set[heat_ind], weights=temporal_resolution
+    )
     heat_shape = heat_shape_raw.rename(
         columns=n.loads.bus.map(n.buses.location), level=1
     )
@@ -3292,7 +3303,9 @@ def add_residential(
     )
 
     res_index = spatial.nodes.intersection(n.loads_t.p_set.columns)
-    profile_residential_raw = normalize_by_country(n.loads_t.p_set[res_index])
+    profile_residential_raw = normalize_by_country(
+        n.loads_t.p_set[res_index], weights=temporal_resolution
+    )
     profile_residential = profile_residential_raw.rename(
         columns=n.loads.bus.map(n.buses.location), level=1
     )
@@ -3379,9 +3392,10 @@ def add_residential(
 
         heat_buses = (n.loads_t.p_set.filter(regex="heat").filter(like=country)).columns
 
+        heat_energy = n.loads_t.p_set[heat_buses].mul(temporal_resolution, axis=0)
         safe_division = safe_divide(
-            n.loads_t.p_set.filter(like=country)[heat_buses],
-            n.loads_t.p_set.filter(like=country)[heat_buses].sum().sum(),
+            heat_energy,
+            heat_energy.sum().sum(),
         )
         n.loads_t.p_set.loc[:, heat_buses] = np.where(
             safe_division.notna(),
@@ -3392,7 +3406,9 @@ def add_residential(
     # Revise residential electricity demand
     buses = n.buses[n.buses.carrier == "AC"].index.intersection(n.loads_t.p_set.columns)
 
-    profile_pu = normalize_by_country(n.loads_t.p_set[buses]).fillna(0)
+    profile_pu = normalize_by_country(
+        n.loads_t.p_set[buses], weights=temporal_resolution
+    ).fillna(0)
     n.loads_t.p_set.loc[:, buses] = p_set_from_scaling(
         "electricity residential", profile_pu, energy_totals, temporal_resolution
     )
