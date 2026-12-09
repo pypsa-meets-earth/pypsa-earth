@@ -71,7 +71,7 @@ existing_capacities:
   - uranium
 
 sector:
-  biomass_potential_scenario: BAU # BAU (Business as Usual) or TSS (Towards Sustainability)
+  biomass_potential_scenario: BAU # BAU (Business as Usual) or TSS (Towards Sustainability); see https://doi.org/10.1016/j.apenergy.2025.126464 (Section 3.7)
 # snapshots are originally set in PyPSA-Earth/config.yaml but used again by PyPSA-Earth-Sec
 snapshots:
   # arguments to pd.date_range
