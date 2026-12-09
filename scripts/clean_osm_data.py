@@ -619,7 +619,7 @@ def fill_circuits(df):
     def _parse_float(x, ret_def=0.0):
         try:
             return float(x)
-        except:
+        except (ValueError, TypeError):
             return ret_def
 
     # cables requirement for circuits calculation
@@ -929,10 +929,13 @@ def load_network_data(network_asset, data_options):
         cleaning_data_options = data_options[f"use_custom_{network_asset}"]
         custom_path = data_options[f"path_custom_{network_asset}"]
 
-    except:
-        logger.error(
-            f"Missing use_custom_{network_asset} or path_custom_{network_asset} options in the config file"
+    except KeyError as exc:
+        msg = (
+            f"Missing use_custom_{network_asset} or path_custom_{network_asset} "
+            "options in the config file"
         )
+        logger.error(msg)
+        raise KeyError(msg) from exc
 
     # creates a dataframe for the network_asset defined
     if cleaning_data_options == "custom_only":
