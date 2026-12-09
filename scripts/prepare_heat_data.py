@@ -152,6 +152,23 @@ def prepare_heat_data(n: pypsa.Network) -> tuple:
         na_values=[""],
     )
 
+    # Use reconstructed useful heat for calibrated countries.
+    for sector in ("residential", "services"):
+        marker = f"heat end use {sector}"
+
+        if marker not in energy_totals.columns:
+            continue
+
+        calibrated = energy_totals[marker].eq(1)
+
+        for use in ("space", "water"):
+            energy_totals.loc[calibrated, f"total {sector} {use}"] = energy_totals.loc[
+                calibrated, f"useful {sector} {use}"
+            ]
+            energy_totals.loc[calibrated, f"electricity {sector} {use}"] = (
+                energy_totals.loc[calibrated, f"final {sector} {use} electricity"]
+            )
+
     nodal_energy_totals = energy_totals.loc[pop_layout.ct].fillna(0.0)
     nodal_energy_totals.index = pop_layout.index
     # # district heat share not weighted by population
