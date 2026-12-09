@@ -28,6 +28,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Pass the gas settings into `prepare_GGIT_data` and `cluster_gas_network` in `prepare_gas_network`, so they can be called without the global `snakemake`, and use the `length_factor` passed to `cluster_gas_network` [PR #2206](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2206)
+
 * Fix country and carrier capacity limit constraints to use generators represented in the optimization model, exclude inactive generators from existing-capacity accounting, and fix the `include_existing` code path [PR #2110](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2110)
 
 * Preserve integrated quantities during temporal resampling with non-uniform snapshot weights by using snapshot-weighted averages in power and sector network preparation [PR #2109](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2109)
