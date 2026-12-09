@@ -92,6 +92,7 @@ from _helpers import (
     read_csv_nafix,
 )
 from linopy import LinearExpression
+from process_cost_data import get_yearly_currency_exchange_rate
 from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 
 logger = create_logger(__name__)
@@ -140,6 +141,23 @@ def prepare_network(n, solve_opts, config):
         n.line_volume_limit_dual = n.global_constraints.at["lv_limit", "mu"]
 
     if solve_opts.get("load_shedding"):
+        costs_config = config["costs"]
+        output_currency = costs_config["output_currency"]
+        exchange_rate = 1.0
+        if output_currency != "EUR":
+            exchange_rate = get_yearly_currency_exchange_rate(
+                "EUR",
+                output_currency,
+                default_exchange_rate=costs_config.get("default_exchange_rate"),
+                future_exchange_rate_strategy=costs_config.get(
+                    "future_exchange_rate_strategy", "reference"
+                ),
+                custom_future_exchange_rate=costs_config.get(
+                    "custom_future_exchange_rate"
+                ),
+            )
+        # Convert EUR/kWh to model currency/MWh.
+        shedding_cost = solve_opts["load_shedding"] * 1000 * exchange_rate
         required_p_nom = get_load_shedding_capacity(n, safety_margin=1.2)
         n.add("Carrier", "load shedding", color="#dd2e23", nice_name="Load shedding")
         n.add(
@@ -149,7 +167,7 @@ def prepare_network(n, solve_opts, config):
             bus=n.buses.index,
             carrier="load shedding",
             sign=1,
-            marginal_cost=solve_opts.get("load_shedding") * 1000,  # convert to Eur/MWh
+            marginal_cost=shedding_cost,
             p_nom=required_p_nom.reindex(n.buses.index, fill_value=0.5e6),
         )
 
@@ -172,7 +190,7 @@ def prepare_network(n, solve_opts, config):
         n.set_snapshots(n.snapshots[:nhours])
         n.snapshot_weightings[:] = 8760.0 / nhours
 
-    if snakemake.config["foresight"] == "myopic":
+    if config["foresight"] == "myopic":
         add_land_use_constraint(n)
 
     return n
@@ -219,11 +237,14 @@ def add_CCL_constraints(n, config):
     )
 
     capacity_variable = n.model["Generator-p_nom"]
+    generator_dim = capacity_variable.dims[-1]
+    extendable_i = capacity_variable.indexes[generator_dim]
 
-    # get carriers to which CCL constraints apply
+    # Get carriers to which CCL constraints apply from generators represented
+    # by the nominal-capacity variable.
+    gens = n.generators.loc[extendable_i]
     ccl_carriers = agg_p_nom_minmax.index.get_level_values(1).unique()
-    ext_carriers = n.generators.query("p_nom_extendable").carrier.unique()
-    ccl_carriers = ccl_carriers[ccl_carriers.isin(ext_carriers)]
+    ccl_carriers = ccl_carriers[ccl_carriers.isin(gens.carrier.unique())]
 
     # If no CCL carriers found, return early
     if not ccl_carriers.any():
@@ -232,8 +253,9 @@ def add_CCL_constraints(n, config):
         )
         return
 
-    # Get extendable generators for relevant carriers
-    gens = n.generators[n.generators.carrier.isin(ccl_carriers)]
+    gens = gens[gens.carrier.isin(ccl_carriers)]
+    capacity_variable = capacity_variable.loc[gens.index]
+
     if not PYPSA_V1:
         gens = gens.rename_axis(index="Generator-ext")
 
@@ -245,22 +267,38 @@ def add_CCL_constraints(n, config):
     # Prepare LHS
     lhs = capacity_variable.groupby(grouper).sum()
 
-    # Obtain existing capacities
-    existing_capacities = gens.p_nom.groupby(
-        [grouper["country"], grouper["carrier"]]
-    ).sum()
-
     # Obtain minimum and maximum constraint limits
     min_values = agg_p_nom_minmax["min"]
     max_values = agg_p_nom_minmax["max"]
 
-    # Adjust limits if existing capacities are considered
+    # Adjust limits for active fixed capacity if requested.
     if agg_p_nom_limits.get("include_existing", False):
+        dispatch_variable = n.model["Generator-p"]
+        dispatch_dim = dispatch_variable.dims[-1]
+        active_i = dispatch_variable.indexes[dispatch_dim]
+
+        fixed_i = active_i.difference(extendable_i)
+        fixed = n.generators.loc[fixed_i]
+        fixed = fixed[fixed.carrier.isin(ccl_carriers)]
+
+        fixed_grouper = pd.concat(
+            [
+                fixed.bus.map(n.buses.country).rename("country"),
+                fixed.carrier,
+            ],
+            axis=1,
+        )
+        existing_capacities = fixed.p_nom.groupby(
+            [fixed_grouper["country"], fixed_grouper["carrier"]]
+        ).sum()
+
+        existing_capacities = existing_capacities.reindex(
+            agg_p_nom_minmax.index, fill_value=0
+        )
         min_values = (min_values - existing_capacities).clip(lower=0)
         max_values = (max_values - existing_capacities).clip(lower=0)
-        logger.info(
-            f"Considered existing capacities in CCL constraints for carrier {c}."
-        )
+
+        logger.info("Considered existing fixed capacities in CCL constraints.")
 
     # Convert limits to xarray for masking
     min_values = xr.DataArray(min_values.dropna()).rename(dim_0="group")
@@ -1258,7 +1296,7 @@ if __name__ == "__main__":
     else:
         n_ref = None
 
-    n = prepare_network(n, solve_opts, config=solve_opts)
+    n = prepare_network(n, solve_opts, config=snakemake.config)
 
     n = solve_network(
         n,
