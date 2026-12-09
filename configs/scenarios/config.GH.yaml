@@ -721,7 +721,7 @@ sector:
 
   biomass_transport: true # biomass transport between nodes
   biomass_transport_default_cost: 0.1 #EUR/km/MWh
-  biomass_potential_scenario: BAU # BAU (Business as Usual) or TSS (Towards Sustainability)
+  biomass_potential_scenario: BAU # BAU (Business as Usual) or TSS (Towards Sustainability); see https://doi.org/10.1016/j.apenergy.2025.126464 (Section 3.7)
 
   # ------------------- ELECTRICITY DISTRIBUTION GRID -------------------
 
