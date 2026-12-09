@@ -118,8 +118,7 @@ Relevant Settings
 
         biomass_transport:
         biomass_transport_default_cost:
-        solid_biomass_potential:
-        biogas_potential:
+        biomass_potential_scenario:
 
         # ------------------- ELECTRICITY DISTRIBUTION GRID -------------------
 
@@ -259,6 +258,10 @@ from _helpers import (
     safe_divide,
     sanitize_carriers,
     sanitize_locations,
+)
+from biomass_potentials import (
+    allocate_country_potential,
+    select_country_potentials,
 )
 from prepare_network import _weighted_resample, add_co2limit
 
@@ -1114,7 +1117,12 @@ def define_spatial(nodes: list, options: dict) -> SimpleNamespace:
     return spatial
 
 
-def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
+def add_biomass(
+    n: pypsa.Network,
+    costs: pd.DataFrame,
+    node_countries: pd.Series,
+    investment_year: int,
+) -> None:
     """
     Add biomass and biogas potentials to the network.
 
@@ -1131,35 +1139,54 @@ def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
     """
     logger.info("adding biomass")
 
-    # TODO get biomass potentials dataset and enable spatially resolved potentials
-
-    # Get biomass and biogas potentials from config and convert from TWh to MWh
     n_years = n.snapshot_weightings.generators.sum() / 8760.0
 
-    potentials = {
-        name: float(snakemake.params.sector_options[name])
-        for name in ("solid_biomass_potential", "biogas_potential")
-    }
+    scenario = options["biomass_potential_scenario"]
 
-    for name, potential in potentials.items():
-        if np.isnan(potential) or potential < 0:
-            raise ValueError(f"{name} must be non-negative or infinite.")
+    potentials = read_csv_nafix(
+        snakemake.input.biomass_potentials,
+        keep_default_na=False,
+        na_values=[""],
+    )
 
-    biomass_pot = potentials["solid_biomass_potential"] * 1e6 * n_years  # MWh
-    biogas_pot = potentials["biogas_potential"] * 1e6 * n_years  # MWh
-    logger.info("Biomass and Biogas potential fetched from config")
+    national = select_country_potentials(
+        potentials,
+        countries,
+        investment_year,
+        scenario,
+    )
 
-    # Convert from total to nodal potentials,
-    biomass_pot_spatial = biomass_pot / len(spatial.biomass.nodes)
-    biogas_pot_spatial = biogas_pot / len(spatial.gas.biogas)
-    logger.info("Biomass potentials spatially resolved equally across all nodes")
+    biomass_pot_spatial = (
+        allocate_country_potential(
+            national["solid_biomass"],
+            node_countries,
+            spatial.biomass.df["nodes"],
+        )
+        * 1e6
+        * n_years
+    )
+
+    biogas_pot_spatial = (
+        allocate_country_potential(
+            national["biogas"],
+            node_countries,
+            spatial.gas.df["biogas"],
+        )
+        * 1e6
+        * n_years
+    )
+
+    logger.info(
+        "LUT-Bioenergy %s potentials for %s [TWh/a]:\n%s",
+        scenario,
+        investment_year,
+        national.to_string(),
+    )
 
     n.add("Carrier", "biogas")
     n.add("Carrier", "solid biomass")
 
-    n.add(
-        "Bus", spatial.gas.biogas, location=spatial.biomass.locations, carrier="biogas"
-    )
+    n.add("Bus", spatial.gas.biogas, location=spatial.gas.locations, carrier="biogas")
 
     biomass_nodes = pd.Index(spatial.biomass.nodes)
     biomass_locations = pd.Series(spatial.biomass.locations, index=biomass_nodes)
@@ -1197,26 +1224,23 @@ def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
 
     # Supply potentials are specified in TWh per optimization year.
     # Generator.e_sum_max limits weighted energy production in MWh.
-    if biomass_pot > 0:
-        n.add(
-            "Generator",
-            spatial.biomass.nodes,
-            bus=spatial.biomass.nodes,
-            carrier="solid biomass",
-            p_nom_extendable=True,
-            marginal_cost=costs.at["solid biomass", "fuel"],
-            e_sum_max=biomass_pot_spatial,
-        )
+    for carrier, potential in [
+        ("solid biomass", biomass_pot_spatial),
+        ("biogas", biogas_pot_spatial),
+    ]:
+        potential = potential[potential.gt(0)]
 
-    if biogas_pot > 0:
+        if potential.empty:
+            continue
+
         n.add(
             "Generator",
-            spatial.gas.biogas,
-            bus=spatial.gas.biogas,
-            carrier="biogas",
+            potential.index,
+            bus=potential.index,
+            carrier=carrier,
             p_nom_extendable=True,
-            marginal_cost=costs.at["biogas", "fuel"],
-            e_sum_max=biogas_pot_spatial,
+            marginal_cost=costs.at[carrier, "fuel"],
+            e_sum_max=potential,
         )
 
     biomass_gen = "biomass EOP"
@@ -3962,7 +3986,7 @@ if __name__ == "__main__":
         )
 
     if enable["biomass"]:
-        add_biomass(n, costs)
+        add_biomass(n, costs, pop_layout["ct"], investment_year)
 
     if enable["industry"]:
         add_industry(
