@@ -57,7 +57,7 @@ policy_config:
     temporal_matching: "hour"
 
 sector:
-  solid_biomass_potential: 10 # TWh/a, Potential of whole modelled area
+  biomass_potential_scenario: BAU # BAU (Business as Usual) or TSS (Towards Sustainability); see https://doi.org/10.1016/j.apenergy.2025.126464 (Section 3.7)
   solar_rooftop:
     use_building_size: true
   hydrogen:

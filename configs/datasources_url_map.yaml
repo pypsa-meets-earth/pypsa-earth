@@ -754,3 +754,31 @@ source:
   code_line: "[retrieve_ammonia_dataset:download_ammonia_production_data](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/retrieve_ammonia_dataset.py#L15)"
   license: Public Domain (U.S. Government Work)
   license_link: https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+
+- name: lut_bioenergy_bau
+  long_name: LUT-Bioenergy (BAU)
+  output: data/biomass/lut_bioenergy_BAU.xlsx
+  description: "National sustainable bioenergy potentials for 2015-2050. Mensah, Oyewo and Breyer (2025), Applied Energy 400, 126464. DOI: 10.1016/j.apenergy.2025.126464."
+  tutorial: false
+  countries: Earth
+  url: https://zenodo.org/records/15273606/files/TheGlobalSustainableBioenergyPotential_BusinessAsUsualScenario.xlsx?download=1
+  origin_url: https://doi.org/10.5281/zenodo.15273606
+  version: v1
+  checksum: "md5:8922347b985e4aba612aba4bd1e2e65d"
+  code_line: "[retrieve_lut_bioenergy](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/retrieve_lut_bioenergy.py)"
+  license: CC BY 4.0
+  license_link: https://creativecommons.org/licenses/by/4.0/
+
+- name: lut_bioenergy_tss
+  long_name: LUT-Bioenergy (TSS)
+  output: data/biomass/lut_bioenergy_TSS.xlsx
+  description: "National sustainable bioenergy potentials for 2015-2050. Mensah, Oyewo and Breyer (2025), Applied Energy 400, 126464. DOI: 10.1016/j.apenergy.2025.126464."
+  tutorial: false
+  countries: Earth
+  url: https://zenodo.org/records/15273606/files/TheGlobalSustainableBioenergyPotential_TowardsSustainabilityScenario.xlsx?download=1
+  origin_url: https://doi.org/10.5281/zenodo.15273606
+  version: v1
+  checksum: "md5:47c729f3c29061f8be3dfc94cb0befa3"
+  code_line: "[retrieve_lut_bioenergy](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/retrieve_lut_bioenergy.py)"
+  license: CC BY 4.0
+  license_link: https://creativecommons.org/licenses/by/4.0/

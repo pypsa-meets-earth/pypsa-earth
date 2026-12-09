@@ -251,3 +251,27 @@ if not config["custom_data"]["gas_network"]:
             iggielgn_dir=directory("data/gas_network/scigrid-gas"),
         script:
             "../scripts/retrieve_gas_network.py"
+
+
+rule retrieve_lut_bioenergy:
+    params:
+        url=lambda wildcards: get_datasource_url(
+            f"lut_bioenergy_{wildcards.biomass_scenario.lower()}"
+        ),
+    output:
+        workbook="data/biomass/lut_bioenergy_{biomass_scenario}.xlsx",
+    wildcard_constraints:
+        biomass_scenario="BAU|TSS",
+    script:
+        "../scripts/retrieve_lut_bioenergy.py"
+
+
+rule build_biomass_potentials:
+    input:
+        workbook=rules.retrieve_lut_bioenergy.output.workbook,
+    output:
+        potentials="data/biomass/lut_bioenergy_{biomass_scenario}.csv",
+    wildcard_constraints:
+        biomass_scenario="BAU|TSS",
+    script:
+        "../scripts/build_biomass_potentials.py"
