@@ -516,17 +516,17 @@ source:
   license_link: https://www.worldpop.org/faq/
 
 - name: edgar
-  long_name: EDGAR gridded fossil CO2 emissions dataset (v6.0), annual gridmaps for 1970-2018
-  output: data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls
-  description: EDGAR (Emissions Database for Global Atmospheric Research) v6.0 gridded inventory of fossil CO2 emissions, excluding short-cycle organic carbon (i.e. biomass burning and LULUCF sources); provided as annual global gridmaps covering 1970-2018, produced by the EU Joint Research Centre.
+  long_name: IEA-EDGAR fossil CO2 emissions dataset (2026), 1970-2025
+  output: data/co2_emissions/IEA_EDGAR_CO2_1970_2025.xlsx
+  description: Historical fossil CO2 emissions by country and sector from the joint IEA-EDGAR CO2 dataset (v5), covering 1970-2025.
   tutorial: false
   countries: Earth
-  url: https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v60_GHG/CO2_excl_short-cycle_org_C/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip
-  version: v6.0
+  url: https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/EDGAR_2026_GHG/IEA_EDGAR_CO2_1970_2025.zip
+  version: EDGAR_2026_GHG
   checksum: ""
-  code_line: "[Snakefile:retrieve_emissions](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/Snakefile#L912)"
-  license: CC BY 4.0
-  license_link: https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/copyright.txt
+  code_line: "[rules/retrieve.smk:retrieve_emissions](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/rules/retrieve.smk)"
+  license: CC BY-NC-ND 4.0
+  license_link: https://edgar.jrc.ec.europa.eu/dataset_ghg2026
 
 - name: un_energy_balances_unsd
   long_name: Per-country energy balance dataset, UN
@@ -668,10 +668,10 @@ source:
   description: "WHO Global Health Observatory (GHO) 'Registered vehicles' indicator (RS_194, Road Safety theme): number of registered motor vehicles by country. Fetched via the GHO OData API. A few countries are missing from this list (e.g. South Africa, Algeria)."
   tutorial: false
   countries: Earth
-  url: https://apps.who.int/gho/athena/data/GHO/RS_194?filter=COUNTRY:*&ead=&x-sideaxis=COUNTRY;YEAR;DATASOURCE&x-topaxis=GHO&profile=crosstable&format=csv
+  url: https://ghoapi.azureedge.net/api/RS_194
   version: ""
   checksum: ""
-  code_line: "[retrieve_transport_data_input:download_number_of_vehicles](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/retrieve_transport_data_input.py#L39)"
+  code_line: "[retrieve_transport_data_input:download_number_of_vehicles](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/retrieve_transport_data_input.py#L42)"
   license: CC BY-NC-SA 3.0 IGO + Permission is required for commercial uses and licensing of WHO materials
   license_link: https://www.who.int/about/policies/publishing/copyright
 
@@ -684,7 +684,7 @@ source:
   url: https://en.wikipedia.org/wiki/List_of_countries_and_territories_by_motor_vehicles_per_capita
   version: ""
   checksum: ""
-  code_line: "[retrieve_transport_data_input:download_number_of_vehicles](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/retrieve_transport_data_input.py#L39)"
+  code_line: "[retrieve_transport_data_input:download_number_of_vehicles](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/retrieve_transport_data_input.py#L42)"
   license: Creative Commons Attribution-ShareAlike 4.0 License and GNU FDL
   license_link: https://en.wikipedia.org/wiki/Wikipedia:Copyrights
 
@@ -697,7 +697,7 @@ source:
   url: https://web.archive.org/web/20240521093243if_/https://api.worldbank.org/v2/en/indicator/EN.CO2.TRAN.ZS?downloadformat=excel
   version: Wayback Machine snapshot 2024-05-21
   checksum: ""
-  code_line: "[retrieve_transport_data_input:download_CO2_emissions](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/retrieve_transport_data_input.py#L115)"
+  code_line: "[retrieve_transport_data_input:download_CO2_emissions](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/retrieve_transport_data_input.py#L123)"
   license: CC BY 4.0
   license_link: https://datacatalog.worldbank.org/public-licenses
 
