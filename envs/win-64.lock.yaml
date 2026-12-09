@@ -435,7 +435,7 @@ dependencies:
 - rfc3986-validator=0.1.1=pyh9f0ad1d_0
 - rfc3987-syntax=1.1.0=pyhe01879c_1
 - rich=15.0.0=pyhcf101f3_0
-- rioxarray=0.23.0=pyhc364b38_0
+- rioxarray=0.24.0=pyhc364b38_0
 - rpds-py=2026.9.1=py313hfbe8231_0
 - ruamel.yaml=0.19.1=pyhcf101f3_0
 - ruamel.yaml.clib=0.2.15=py313h5fd188c_5
