@@ -3197,6 +3197,12 @@ def normalize_by_country(df, droplevel=False):
     preserved
     """
     ret = df.T.groupby(df.columns.str[:2]).apply(lambda x: x / x.sum().sum()).T
+
+    # Preserve the original column order after grouping by country.
+    columns = pd.MultiIndex.from_arrays(
+        [df.columns.str[:2], df.columns], names=ret.columns.names
+    )
+    ret = ret.reindex(columns=columns)
     if droplevel:
         return ret.droplevel(0, axis=1)
     else:
@@ -3328,7 +3334,7 @@ def add_residential(
         suffix=" residential oil",
         bus=spatial.oil.nodes,
         carrier="residential oil",
-        p_set=p_set_oil,
+        p_set=p_set_oil.loc[:, spatial.nodes],
     )
 
     co2 = p_set_oil.sum(axis=1) * costs.at["oil", "CO2 intensity"]
@@ -3346,7 +3352,7 @@ def add_residential(
         suffix=" residential biomass",
         bus=spatial.biomass.nodes,
         carrier="residential biomass",
-        p_set=p_set_biomass,
+        p_set=p_set_biomass.loc[:, spatial.nodes],
     )
 
     n.add(
@@ -3355,7 +3361,7 @@ def add_residential(
         suffix=" residential gas",
         bus=spatial.gas.nodes,
         carrier="residential gas",
-        p_set=p_set_gas,
+        p_set=p_set_gas.loc[:, spatial.nodes],
     )
 
     co2 = p_set_gas.sum(axis=1) * costs.at["gas", "CO2 intensity"]
