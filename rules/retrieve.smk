@@ -159,7 +159,12 @@ rule retrieve_potash_data:
         unpack_archive(str(input.potash_zip), output["potash_dir"])
 
 
-if config["co2"]["automatic_emission"]["enable"]:
+USE_EDGAR_INDUSTRY = (
+    config["sector"]["industry_process_emissions"]["method"] == "edgar"
+    and not config["custom_data"]["industry_demand"]
+)
+
+if config["co2"]["automatic_emission"]["enable"] or USE_EDGAR_INDUSTRY:
 
     rule retrieve_emissions:
         input:

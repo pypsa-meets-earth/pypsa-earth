@@ -1,5 +1,9 @@
   # ------------------- Industry options -------------------
   industry_util_factor: 0.7
+  industry_process_emissions:
+    method: legacy  # legacy, edgar or national
+    reference_year: 2018
+    national_inventory: data/demand/national_process_emissions.csv
 
   efficiency_heat_oil_to_elec: 0.9
   efficiency_heat_biomass_to_elec: 0.9
