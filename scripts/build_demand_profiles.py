@@ -487,7 +487,7 @@ if __name__ == "__main__":
     countries = snakemake.params.countries
     admin_shapes = snakemake.input.gadm_shapes
     scale = snakemake.params.load_options.get("scale", 1.0)
-    out_path = snakemake.output[0]
+    out_path = snakemake.output.demand_profiles
 
     load_source = snakemake.params.load_options.get("source", "gegis")
     weather_year = snakemake.params.load_options["weather_year"]
