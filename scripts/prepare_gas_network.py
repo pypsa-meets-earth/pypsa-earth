@@ -648,8 +648,6 @@ def cluster_gas_network(
 
     merged_df = pd.merge(grouped, distance_df, on=["bus0", "bus1"], how="left")
 
-    length_factor = 1.25
-
     merged_df["length"] = merged_df["distance"] * length_factor
 
     merged_df = merged_df.drop("distance", axis=1)
