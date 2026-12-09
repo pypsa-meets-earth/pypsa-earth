@@ -48,7 +48,7 @@ Inputs
 Outputs
 -------
 
-- ``networks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}.nc``: Complete PyPSA network that will be handed to the ``solve_network`` rule.
+- ``networks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.nc``: Complete PyPSA network that will be handed to the ``solve_network`` rule.
 
 Description
 -----------
@@ -70,7 +70,7 @@ from _helpers import (
     sanitize_carriers,
     sanitize_locations,
 )
-from add_electricity import update_transmission_costs
+from assign_costs import update_transmission_costs
 
 idx = pd.IndexSlice
 
@@ -99,7 +99,7 @@ def emission_extractor(
     Returns
     -------
     pd.Series
-        CO2 emission values (in kt CO2) of studied countries for the given year.
+        CO2 emission values (in t CO2) of studied countries for the given year.
     """
     emission_year = int(emission_year)
     df = pd.read_csv(emission_csv).set_index("country_code_a2")
@@ -144,7 +144,7 @@ def emission_extractor(
             "Please check the emission data file, the requested base year, or the "
             "configured countries."
         )
-    return emission_by_country
+    return emission_by_country * 1e3
 
 
 def add_co2limit(n, annual_emissions, Nyears=1.0):
@@ -233,75 +233,61 @@ def set_transmission_limit(n, ll_type, factor, costs, lines, links):
     return n
 
 
-def average_every_nhours(n, offset):
+def _weighted_resample(df, weights, offset):
+    """Resample a time series using snapshot durations as weights."""
+    weighted_sum = df.multiply(weights, axis=0).resample(offset).sum()
+    valid_weights = df.notna().multiply(weights, axis=0).resample(offset).sum()
+    return weighted_sum.divide(valid_weights.where(valid_weights != 0))
 
+
+def average_every_nhours(n, offset):
     # Please note that a casefold is applied to the offset during the resampling.
     # This is because the usage of offset where the time interval is in capital
     # letters is deprecated in future versions of pandas.
     # For example 24H is deprecated. Instead, 24h is allowed.
 
     logger.info(f"Resampling the network to {offset}")
+    offset = offset.casefold()
+
     m = n.copy(snapshots=[])
 
-    snapshot_weightings = n.snapshot_weightings.resample(offset.casefold()).sum()
+    snapshot_weightings = n.snapshot_weightings.resample(offset).sum()
     m.set_snapshots(snapshot_weightings.index)
     m.snapshot_weightings = snapshot_weightings
 
     for c in n.iterate_components():
         pnl = getattr(m, c.list_name + "_t")
+        weights = (
+            n.snapshot_weightings.stores
+            if c.name in {"Store", "StorageUnit"}
+            else n.snapshot_weightings.generators
+        )
+
         for k, df in c.pnl.items():
             if not df.empty:
-                pnl[k] = df.resample(offset.casefold()).mean()
+                pnl[k] = _weighted_resample(df, weights, offset)
 
     return m
 
 
 def apply_time_segmentation(n, segments, solver_name):
+    """
+    Aggregate the network time series into segments of variable duration.
+
+    Uses the built-in PyPSA segmentation, which clusters all time-varying
+    data of the network. The snapshot weightings of each segment are the
+    sum of the original weightings it covers, so the total modelled time
+    stays the same (e.g. when the snapshots are scaled to a full year).
+    """
     logger.info(f"Aggregating time series to {segments} segments.")
-    try:
-        import tsam.timeseriesaggregation as tsam
-    except:
-        raise ModuleNotFoundError(
-            "Optional dependency 'tsam' not found." "Install via 'pip install tsam'"
-        )
 
-    p_max_pu_norm = n.generators_t.p_max_pu.abs().max().clip(lower=1e-6)
-    p_max_pu = n.generators_t.p_max_pu / p_max_pu_norm
-
-    load_norm = n.loads_t.p_set.abs().max().clip(lower=1e-6)
-    load = n.loads_t.p_set / load_norm
-
-    inflow_norm = n.storage_units_t.inflow.abs().max().clip(lower=1e-6)
-    inflow = n.storage_units_t.inflow / inflow_norm
-
-    raw = pd.concat([p_max_pu, load, inflow], axis=1, sort=False)
-
-    agg = tsam.TimeSeriesAggregation(
-        raw,
-        hoursPerPeriod=len(raw),
-        noTypicalPeriods=1,
-        noSegments=int(segments),
-        segmentation=True,
-        solver=solver_name,
+    result = n.cluster.temporal.get_segment_result(int(segments), solver=solver_name)
+    m = result.n
+    m.snapshot_weightings = (
+        n.snapshot_weightings.groupby(result.snapshot_map).sum().reindex(m.snapshots)
     )
 
-    segmented = agg.createTypicalPeriods()
-
-    weightings = segmented.index.get_level_values("Segment Duration")
-    offsets = np.insert(np.cumsum(weightings[:-1]), 0, 0)
-    snapshots = [n.snapshots[0] + pd.Timedelta(f"{offset}h") for offset in offsets]
-
-    n.set_snapshots(pd.DatetimeIndex(snapshots, name="name"))
-    n.snapshot_weightings = pd.Series(
-        weightings, index=snapshots, name="weightings", dtype="float64"
-    )
-
-    segmented.index = snapshots
-    n.generators_t.p_max_pu = segmented[n.generators_t.p_max_pu.columns] * p_max_pu_norm
-    n.loads_t.p_set = segmented[n.loads_t.p_set.columns] * load_norm
-    n.storage_units_t.inflow = segmented[n.storage_units_t.inflow.columns] * inflow_norm
-
-    return n
+    return m
 
 
 def enforce_autarky(n, only_crossborder=False):
@@ -336,6 +322,7 @@ if __name__ == "__main__":
             clusters="6",
             ll="copt",
             opts="Co2L-4H",
+            planning_horizons=2030,
             # configfile="test/config.sector.yaml",
         )
 
@@ -343,7 +330,7 @@ if __name__ == "__main__":
 
     opts = snakemake.wildcards.opts.split("-")
 
-    n = pypsa.Network(snakemake.input[0])
+    n = pypsa.Network(snakemake.input.network)
     Nyears = n.snapshot_weightings.objective.sum() / 8760.0
     costs = pd.read_csv(snakemake.input.tech_costs, index_col=0)
     s_max_pu = snakemake.params.lines["s_max_pu"]
@@ -441,4 +428,4 @@ if __name__ == "__main__":
     sanitize_locations(n)
 
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
-    n.export_to_netcdf(snakemake.output[0])
+    n.export_to_netcdf(snakemake.output.network)
