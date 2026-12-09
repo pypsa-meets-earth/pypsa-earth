@@ -919,12 +919,15 @@ def attach_hydro(
             if not missing_plants_idxs.empty:
                 total_p_nom = inflow_plants.p_nom.sum()
                 loss_p_nom = inflow_plants.loc[missing_plants_idxs, "p_nom"].sum()
+                missing_plants_ids = inflow_plants.loc[
+                    missing_plants_idxs, "ppl_id"
+                ].astype(str)
                 ppl = ppl.drop(index=missing_plants_idxs)
 
                 logger.warning(
                     f"'{snakemake.input.profile_hydro}' is missing inflow time-series "
-                    "for the following hydro plants: "
-                    f"{', '.join(missing_plants_idxs)}. "
+                    "for the following hydro plant IDs in powerplants.csv: "
+                    f"{', '.join(missing_plants_ids)}. "
                     "Corresponding hydro plants are dropped, resulting in a "
                     f"total capacity loss of {loss_p_nom:.2f} MW out of "
                     f"{total_p_nom:.2f} MW."
@@ -949,6 +952,8 @@ def attach_hydro(
 
     if not inflow_t.empty:
         inflow_agg = aggregate_inflow_by_group(ppl, ppl_grouped, inflow_t)
+    else:
+        inflow_agg = pd.DataFrame(index=n.snapshots)
 
     # Heuristics for missing hydro technologies
     if not tbd.empty:
