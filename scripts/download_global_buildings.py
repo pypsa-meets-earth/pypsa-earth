@@ -1,13 +1,47 @@
-# -*- coding: utf-8 -*-
 # SPDX-FileCopyrightText:  PyPSA-Earth Authors
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# -*- coding: utf-8 -*-
+
 """
-This script handles the downloading and processing of global building data.
+Downloads and processes Microsoft Global Buildings data per country.
+
+Relevant Settings
+-----------------
+
+```yaml
+crs:
+  geo_crs:
+  area_crs:
+  distance_crs:
+```
+
+.. seealso::
+    Documentation of the configuration file ``config.yaml`` at :ref:`crs_cf`
+
+Inputs
+------
+
+- ``data/global_buildings/global_buildings_url.csv`` (optional): Cached index of
+  Microsoft Global ML Building Footprints download URLs by country. If absent
+  or ``update=True``, it is downloaded from Microsoft's dataset links CSV.
+
+Outputs
+-------
+
+- ``resources/{run}/global_buildings/{country}.parquet``: Parquet file containing
+  simplified building records with columns ``area``, ``x``, and ``y``.
+
+Description
+-----------
+
+Fetches building footprint GeoJSON-lines tiles for the requested ISO2 country,
+computes each building's area (in ``area_crs``) and centroid coordinates (in
+``geo_crs``), and writes the resulting compact table to Parquet for downstream
+rooftop solar and building demand estimation.
 """
 
 import os
+from collections.abc import Iterator
 
 import country_converter as coco
 import geopandas as gpd
@@ -25,7 +59,7 @@ cc = coco.CountryConverter()
 logger = create_logger(__name__)
 
 
-def download_global_buildings_url(update=False):
+def download_global_buildings_url(update: bool = False) -> pd.DataFrame:
     """
     Downloads or retrieves the global building URLs from a CSV file, specifically
     from the Microsoft Global Buildings dataset (https://github.com/microsoft/GlobalMLBuildingFootprints).
@@ -47,7 +81,7 @@ def download_global_buildings_url(update=False):
         "global_buildings_url.csv",
     )
 
-    if not os.path.exists(global_buildings_path) or update is True:
+    if not os.path.exists(global_buildings_path) or update:
 
         country_name = {
             "CongoDRC": "Democratic Republic of the Congo",
@@ -80,7 +114,9 @@ def download_global_buildings_url(update=False):
     return df_url
 
 
-def get_building_area_center(df, crs):
+def get_building_area_center(
+    df: pd.DataFrame, crs: dict[str, str]
+) -> Iterator[pd.DataFrame]:
     """
     Calculates the area and centroid of buildings from a DataFrame of building geometries.
 
@@ -119,7 +155,12 @@ def get_building_area_center(df, crs):
         )
 
 
-def download_global_buildings(country_code, country_buildings_fn, crs, update=False):
+def download_global_buildings(
+    country_code: str,
+    country_buildings_fn: str | os.PathLike,
+    crs: dict[str, str],
+    update: bool = False,
+) -> None:
     """
     Downloads global building data for a specific country using links from the
     Microsoft Global Buildings dataset (https://github.com/microsoft/GlobalMLBuildingFootprints).
