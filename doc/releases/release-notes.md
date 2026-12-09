@@ -26,7 +26,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Separate residential and services district heating demand into sector-specific Loads and explicitly represent distribution losses, preserving the original hourly heat demand and shared district heating bus [PR #2138](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2138)
+* Separate residential and services district heating demand into sector-specific Loads and explicitly represent distribution losses, preserving sectoral demand profiles and ensuring consistent distribution losses after residential demand scaling [PR #2138](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2138)
 
 * Fix country and carrier capacity limit constraints to use generators represented in the optimization model, exclude inactive generators from existing-capacity accounting, and fix the `include_existing` code path [PR #2110](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2110)
 
