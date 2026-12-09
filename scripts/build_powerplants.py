@@ -580,7 +580,6 @@ if __name__ == "__main__":
             col_out="region_id",
         ).rename(columns={"x": "lon", "y": "lat", "country": "Country"})
 
-    # Fill missing hydro technologies
     ppl = fill_missing_hydro_tech(ppl, snakemake.params.fill_missing_hydro_tech)
 
     ppl.to_csv(snakemake.output.powerplants)
