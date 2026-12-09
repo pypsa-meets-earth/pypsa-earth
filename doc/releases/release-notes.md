@@ -10,6 +10,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Represent industrial and municipal waste separately from biomass, including industrial subsector demand, direct final consumption, country-specific annual supply limits, CO2 emissions, and optional minimum electricity generation targets. [PR #2173](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2173)
+
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
 
 * Integrate `planning_horizon` wildcard into electricity-only networks. The cost year now follows `scenario.planning_horizons` and `costs.year` is removed (a deprecation warning is raised if it is still set) [PR #1859](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1859)
@@ -25,6 +27,10 @@ This part of documentation collects descriptive release notes to capture the mai
 * Streamline data management #1711 by externalising on-fly data downloads and creating a data inventory [PR #1711](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1711)
 
 **Minor Changes and bug-fixing**
+
+* Preserve industry subsector detail in nodal demand [PR #2040](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2040)
+
+* Add UNSD SDMX API support for sectoral energy demand [PR #2160](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2160)
 
 * Fix country and carrier capacity limit constraints to use generators represented in the optimization model, exclude inactive generators from existing-capacity accounting, and fix the `include_existing` code path [PR #2110](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2110)
 

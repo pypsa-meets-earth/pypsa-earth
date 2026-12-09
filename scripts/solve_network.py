@@ -1129,6 +1129,93 @@ def add_lossy_bidirectional_link_constraints(n: pypsa.Network) -> None:
     n.model.add_constraints(lhs == 0, name="Link-bidirectional_sync")
 
 
+def add_waste_generation_constraint(n, snapshots):
+    """Apply country-specific waste supply limits and generation targets."""
+    from _helpers import waste_country_value
+
+    config = n.config
+    waste = config["sector"].get("waste", {})
+    countries = config["countries"]
+
+    year = getattr(snakemake.wildcards, "planning_horizons", None)
+    if year is None:
+        horizons = config["scenario"].get("planning_horizons", [])
+        if len(horizons) == 1:
+            year = horizons[0]
+    year = int(year) if year is not None else None
+
+    weights = n.snapshot_weightings.generators.loc[snapshots]
+    n_years = weights.sum() / 8760
+    weights = weights.rename_axis("snapshot").to_xarray()
+
+    # Supply generators on waste buses are not electricity generators.
+    generators = n.generators.loc[
+        n.generators.carrier.eq("waste")
+        & n.generators.bus.map(n.buses.carrier)
+        .str.lower()
+        .isin(["ac", "dc", "low voltage"])
+    ]
+    links = n.links.loc[n.links.carrier.eq("waste")]
+
+    for country in countries:
+        target = waste_country_value(
+            waste.get("min_electricity_generation_twh"),
+            country,
+            countries,
+            year,
+            required=False,
+        )
+
+        gens = generators.index[generators.bus.map(n.buses.country).eq(country)]
+        power_links = links.index[links.bus0.map(n.buses.country).eq(country)]
+
+        if not gens.empty and not power_links.empty:
+            raise ValueError(f"Mixed waste power representations in {country}.")
+
+        if not gens.empty:
+            dispatch = n.model["Generator-p"]
+            efficiency = n.generators.loc[gens, "efficiency"]
+            if not efficiency.gt(0).all():
+                raise ValueError("Waste generator efficiencies must be positive.")
+
+            efficiency = efficiency.rename_axis(dispatch.dims[-1]).to_xarray()
+            output = dispatch.loc[snapshots, gens] * weights
+            generation = output.sum()
+            fuel = (output / efficiency).sum()
+
+            potential = waste_country_value(
+                waste.get("potential"),
+                country,
+                countries,
+                year,
+            )
+            n.model.add_constraints(
+                fuel <= potential * 1e6 * n_years,
+                name=f"waste_supply_limit_{country}",
+            )
+
+        elif not power_links.empty:
+            dispatch = n.model["Link-p"]
+            efficiency = n.links.loc[power_links, "efficiency"]
+            efficiency = efficiency.rename_axis(dispatch.dims[-1]).to_xarray()
+            generation = (
+                dispatch.loc[snapshots, power_links] * efficiency * weights
+            ).sum()
+
+        else:
+            if target is not None and target > 0:
+                raise ValueError(
+                    f"Waste generation target without plants in {country}."
+                )
+            continue
+
+        if target is not None:
+            n.model.add_constraints(
+                generation >= target * 1e6 * n_years,
+                name=f"waste_minimum_generation_{country}",
+            )
+
+
 def extra_functionality(n, snapshots):
     """
     Collects supplementary constraints which will be passed to
@@ -1157,6 +1244,7 @@ def extra_functionality(n, snapshots):
             add_EQ_constraints(n, o)
 
     add_battery_constraints(n)
+    add_waste_generation_constraint(n, snapshots)
     add_lossy_bidirectional_link_constraints(n)
 
     additionality = snakemake.params.policy_config["hydrogen"]["additionality"]

@@ -95,6 +95,17 @@ if __name__ == "__main__":
         * growth_factors.loc[countries]
     )
 
+    # Preserve separate waste demand using the corresponding biomass trends.
+    for sector in ("residential", "services", "agriculture", "other"):
+        column = f"{sector} waste"
+        proxy = f"{sector} biomass"
+        if column in base_energy_totals:
+            energy_totals[column] = (
+                base_energy_totals[column]
+                * efficiency_gains.get(proxy, 1.0)
+                * growth_factors.get(proxy, 1.0)
+            )
+
     # Residential
     efficiency_heat_oil_to_elec = snakemake.params.sector_options[
         "efficiency_heat_oil_to_elec"

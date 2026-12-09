@@ -193,16 +193,25 @@ rule build_clustered_population_layouts:
 
 rule build_base_energy_totals:
     params:
+        unsd_source=UNSD_SOURCE,
+        unsd_max_year_gap=UNSD_MAX_YEAR_GAP,
         space_heat_share=config["sector"]["space_heat_share"],
         update_data=config["demand_data"]["update_data"],
         base_year=config["demand_data"]["base_year"],
         countries=config["countries"],
         shift_coal_to_elec=config["sector"]["coal"]["shift_to_elec"],
     input:
-        unsd_paths="data/demand/unsd/paths/Energy_Statistics_Database.xlsx",
+        unsd_sdmx_structure=UNSD_STRUCTURE,
+        unsd_sdmx_data=UNSD_COUNTRY_FILES,
+        unsd_helpers="scripts/unsd.py",
+        unsd_paths=(
+            []
+            if UNSD_SDMX
+            else "data/demand/unsd/paths/Energy_Statistics_Database.xlsx"
+        ),
     output:
         energy_totals_base="resources/" + SECDIR + "energy_totals_base.csv",
-        unsd_export_path=directory("data/demand/unsd/data/"),
+        unsd_export_path=[] if UNSD_SDMX else directory("data/demand/unsd/data/"),
     script:
         "../scripts/build_base_energy_totals.py"
 
@@ -514,6 +523,8 @@ rule build_industrial_distribution_key:  #default data
 
 rule build_base_industry_totals:  #default data
     params:
+        unsd_source=UNSD_SOURCE,
+        unsd_max_year_gap=UNSD_MAX_YEAR_GAP,
         base_year=config["demand_data"]["base_year"],
         countries=config["countries"],
         other_industries=config["demand_data"]["other_industries"],
@@ -521,7 +532,10 @@ rule build_base_industry_totals:  #default data
     input:
         #os.path.dirname(snakemake.input["transactions_path"]) + "/demand/unsd/data/"
         #industrial_production_per_country="data/industrial_production_per_country.csv",
-        unsd_export_path="data/demand/unsd/data/",
+        unsd_sdmx_structure=UNSD_STRUCTURE,
+        unsd_sdmx_data=UNSD_COUNTRY_FILES,
+        unsd_helpers="scripts/unsd.py",
+        unsd_export_path=[] if UNSD_SDMX else "data/demand/unsd/data/",
         energy_totals_base=rules.build_base_energy_totals.output.energy_totals_base,
         transactions_path="data/unsd_transactions.csv",
     output:
@@ -564,6 +578,9 @@ rule build_industry_demand:  #default data
         industrial_energy_demand_per_node="resources/"
         + SECDIR
         + "demand/industrial_energy_demand_per_node_elec_s{simpl}_{clusters}_{planning_horizons}.csv",
+        industrial_energy_demand_per_node_by_subsector="resources/"
+        + SECDIR
+        + "demand/industrial_energy_demand_per_node_by_subsector_elec_s{simpl}_{clusters}_{planning_horizons}.csv",
     threads: 1
     resources:
         mem_mb=1000,
@@ -672,6 +689,10 @@ rule prepare_sector_network:
         industrial_demand=branch(
             sector_enable["industry"],
             rules.build_industry_demand.output.industrial_energy_demand_per_node,
+        ),
+        industrial_demand_by_subsector=branch(
+            sector_enable["industry"],
+            rules.build_industry_demand.output.industrial_energy_demand_per_node_by_subsector,
         ),
         energy_totals=rules.prepare_energy_totals.output.energy_totals,
         airports=branch(
