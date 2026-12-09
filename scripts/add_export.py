@@ -214,7 +214,7 @@ if __name__ == "__main__":
             planning_horizons="2030",
             sopts="144h",
             discountrate="0.071",
-            # configfile="test/config.test1.yaml",
+            # configfiles="test/config.test1.yaml",
         )
 
     n = pypsa.Network(snakemake.input.network)
@@ -234,6 +234,6 @@ if __name__ == "__main__":
     # add export value and components to network
     add_export(n, hydrogen_buses_ports, export_profile, snakemake.params.crs)
 
-    n.export_to_netcdf(snakemake.output[0])
+    n.export_to_netcdf(snakemake.output.network)
 
     logger.info("Network successfully exported")

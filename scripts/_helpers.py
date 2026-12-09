@@ -989,7 +989,7 @@ def get_aggregation_strategies(aggregation_strategies: dict) -> tuple[dict, dict
 def mock_snakemake(
     rulename: str,
     root_dir: str | Path | None = None,
-    configfiles: str | None = None,
+    configfiles: str | list | None = None,
     submodule_dir: str | None = None,
     **wildcards,
 ):
@@ -1016,6 +1016,10 @@ def mock_snakemake(
         needed.
     """
     import os
+
+    # Avoid silently treating the former ``configfile`` argument as a wildcard
+    if "configfile" in wildcards:
+        raise TypeError("mock_snakemake(): 'configfile' was renamed to 'configfiles'.")
 
     import snakemake as sm
     from packaging import version
@@ -1080,11 +1084,15 @@ def mock_snakemake(
             overwrite_workdir=workdir,
         )
 
-        # Snakemake version-dependent logger handling
+        # Snakemake version-dependent logger handling. Pass Snakemake its own
+        # logger: handing over this module's logger lets Snakemake attach its
+        # formatter to it, which drops message arguments and tracebacks.
         if version.parse(sm_version) >= version.parse("9.14.6"):
+            from snakemake.logging import logger as sm_logger
+
             output_settings = OutputSettings()
             workflow_kwargs["logger_manager"] = LoggerManager(
-                logger=logger, settings=output_settings
+                logger=sm_logger, settings=output_settings
             )
 
         workflow = Workflow(**workflow_kwargs)
@@ -1120,6 +1128,9 @@ def mock_snakemake(
             job.rule.name,
             None,
         )
+        # Not set by the Snakemake constructor; used e.g. by make_statistics
+        snakemake.benchmark = job.benchmark
+
         # create log and output dir if not existent
         for path in list(snakemake.log) + list(snakemake.output):
             Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -2591,3 +2602,80 @@ def get_linetype_by_voltage_and_country(
         key=lambda candidate: abs(float(candidate) - float(v_nom)),
     )
     return mapping[voltage]
+
+
+def cutout_overwrite_guard(cutout_dir: str, tutorial: bool) -> Callable:
+    """
+    Return a Snakemake input function that protects existing cutouts.
+
+    The returned function checks whether the requested cutout file already
+    exists. If it does, execution is terminated to avoid overwriting it.
+    Tutorial cutouts are exempt and should be removed once no longer needed.
+
+    Parameters
+    ----------
+    cutout_dir : str
+        Cutout subdirectory relative to ``cutouts/`` (``CDIR`` in the Snakefile).
+    tutorial : bool
+        Whether the workflow runs in tutorial mode.
+
+    Returns
+    -------
+    Callable
+        Input function taking the rule wildcards and returning an empty list.
+    """
+
+    def _terminate_if_cutout_exists(w):
+        cutout_fl = "cutouts/" + cutout_dir + f"{w.cutout}.nc"
+
+        if os.path.exists(cutout_fl) and not tutorial:
+            raise Exception(
+                f"An option `build_cutout` or `retrieve_cutout` is enabled, while a cutout file '{cutout_fl}' "
+                "still exists and risks to be overwritten. If this is an intended behavior, "
+                "please move, rename or delete this file and re-run the rule. Otherwise, "
+                "just disable the `build_cutout` and `retrieve_cutout` rule in the config file."
+            )
+
+        return []
+
+    return _terminate_if_cutout_exists
+
+
+def memory(w) -> int:
+    """
+    Estimate the memory (MB) required to solve a network from its wildcards.
+
+    The estimate scales with the number of clusters and is reduced by temporal
+    aggregation (``<N>h``) or segmentation (``<N>seg``) in the ``opts`` wildcard.
+
+    Parameters
+    ----------
+    w : snakemake.io.Wildcards
+        Rule wildcards; requires ``opts`` and ``clusters``.
+
+    Returns
+    -------
+    int
+        Estimated memory in MB.
+    """
+    factor = 3.0
+    for o in w.opts.split("-"):
+        m = re.match(r"^(\d+)h$", o, re.IGNORECASE)
+        if m is not None:
+            factor /= int(m.group(1))
+            break
+    for o in w.opts.split("-"):
+        m = re.match(r"^(\d+)seg$", o, re.IGNORECASE)
+        if m is not None:
+            factor *= int(m.group(1)) / 8760
+            break
+    if w.clusters.endswith("m"):
+        return int(factor * (18000 + 180 * int(w.clusters[:-1])))
+    elif w.clusters.endswith("flex"):
+        return int(factor * (18000 + 180 * int(w.clusters[:-4])))
+    elif w.clusters == "all":
+        return int(factor * (18000 + 180 * 4000))
+    elif w.clusters == "min":
+        return int(factor * (18000 + 180 * 20))
+    else:
+        return int(factor * (10000 + 195 * int(w.clusters)))
