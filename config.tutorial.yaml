@@ -52,6 +52,9 @@ renewable:
       hydrobasins: data/hydrobasins_hydroshare/africa-geoglows-atlite.shp
 
 
+sector:
+  extendable_powerplant_links: [H2 Fuel Cell, H2 turbine, biomass EOP]
+
 solving:
   solver:
     name: glpk
