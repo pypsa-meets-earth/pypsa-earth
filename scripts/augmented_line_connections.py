@@ -1,36 +1,48 @@
-# -*- coding: utf-8 -*-
 # SPDX-FileCopyrightText:  PyPSA-Earth and PyPSA-Eur Authors
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# -*- coding: utf-8 -*-
 """
 Guarantees that every bus has at least X-number of connections.
 
 Relevant Settings
 -----------------
 
-.. code:: yaml
+```yaml
+augmented_line_connection:
+  add_to_snakefile:
+  connectivity_upgrade:
+  new_line_type:
+  min_expansion:
+  min_DC_length:
 
+lines:
+  ac_types:
+  dc_types:
+  use_country_specific_types:
+```
 
 .. seealso::
-
+    Documentation of the configuration file ``config.yaml`` at
+    :ref:`augmented_line_connection_cf` and :ref:`lines_cf`
 
 Inputs
 ------
 
 - ``networks/elec_s{simpl}_{clusters}_pre_augmentation.nc``: Input network before augmentation.
-- ``resources/costs_{year}.csv``: Technology cost assumptions.
-
+- ``resources/costs_{year}_elec.csv``: Technology cost assumptions.
 
 Outputs
 -------
 
 - ``networks/elec_s{simpl}_{clusters}.nc``: Network with the configured connectivity augmentation applied.
 
-
 Description
 -----------
+
+Augments the clustered electricity network using k-edge connectivity
+augmentation (adding new HVAC lines) and distance-based sampling (adding new
+HVDC links for long intracountry corridors above ``min_DC_length``).
 
 New HVAC connections use country-specific line-type mappings only when enabled
 and when mappings are available for every configured country. Otherwise,
@@ -54,11 +66,27 @@ from pypsa.geo import haversine_pts
 logger = create_logger(__name__)
 
 
-# Functions
-def haversine(p):
-    coord0 = n.buses.loc[p.bus0, ["x", "y"]].values
-    coord1 = n.buses.loc[p.bus1, ["x", "y"]].values
-    return 1.5 * haversine_pts(coord0, coord1)
+def haversine(p: pd.Series, buses: pd.DataFrame | None = None) -> float:
+    """
+    Calculate the 1.5x haversine distance between two buses of an edge.
+
+    Parameters
+    ----------
+    p : pd.Series
+        Series representing a candidate edge with ``bus0`` and ``bus1`` entries.
+    buses : pd.DataFrame | None, default None
+        Bus table containing ``x`` and ``y`` coordinates indexed by bus ID.
+        If None, falls back to the module-level network buses ``n.buses``.
+
+    Returns
+    -------
+    float
+        Estimated line length in km scaled by a 1.5 detour factor.
+    """
+    bus_df = n.buses if buses is None else buses
+    coord0 = bus_df.loc[p.bus0, ["x", "y"]].values
+    coord1 = bus_df.loc[p.bus1, ["x", "y"]].values
+    return float(1.5 * haversine_pts(coord0, coord1))
 
 
 if __name__ == "__main__":
@@ -83,7 +111,6 @@ if __name__ == "__main__":
         n.export_to_netcdf(snakemake.output.network)
         raise SystemExit(0)
 
-    Nyears = n.snapshot_weightings.sum().values[0] / 8760.0
     costs = pd.read_csv(snakemake.input.tech_costs, index_col=0)
     # TODO: Implement below comment in future. Requires transformer consideration.
     # component_type = {"False": "Line", "True":  "Link"}.get(snakemake.params.hvdc_as_lines)
@@ -91,7 +118,7 @@ if __name__ == "__main__":
     min_expansion_option = options.get("min_expansion")
     k_edge_option = options.get("connectivity_upgrade", 3)
     line_type_option = options.get("new_line_type", ["HVDC"])
-    min_DC_length = options.get("min_DC_length")
+    min_DC_length = options.get("min_DC_length", 0)
 
     # k_edge algorithm implementation
     G = nx.Graph()
@@ -103,21 +130,22 @@ if __name__ == "__main__":
     # AC & DC lines and then move on.
     # rather there is a need to filter-out DC lines
     network_lines = n.lines
-    sel = network_lines.s_nom > 100  # TODO: Check, should be all selected or filtered?
     attrs = ["bus0", "bus1", "length"]
     G.add_weighted_edges_from(network_lines.loc[:, attrs].values)
 
     # find all complement edges, info on complement edges https://www.geeksforgeeks.org/complement-of-graph/
     complement_edges = pd.DataFrame(complement(G).edges, columns=["bus0", "bus1"])
-    complement_edges["length"] = complement_edges.apply(haversine, axis=1)
-    complement_edges["interconnector"] = np.invert(
-        [
-            (
-                complement_edges.loc[x, "bus0"][0:2]
-                == complement_edges.loc[x, "bus1"][0:2]
-            )
-            for x in complement_edges.index
-        ]
+    if complement_edges.empty:
+        logger.info("Network graph is already complete; no complement edges to add.")
+        n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
+        n.export_to_netcdf(snakemake.output.network)
+        raise SystemExit(0)
+
+    complement_edges["length"] = complement_edges.apply(
+        haversine, buses=n.buses, axis=1
+    )
+    complement_edges["interconnector"] = (
+        complement_edges["bus0"].str[:2] != complement_edges["bus1"].str[:2]
     )
 
     # apply k_edge_augmentation weighted by length of complement edges
@@ -127,10 +155,13 @@ if __name__ == "__main__":
         G, k_edge, avail=complement_edges[["bus0", "bus1", "length"]].values
     )
     new_kedge_lines = pd.DataFrame(augmentation, columns=["bus0", "bus1"])
-    new_kedge_lines["length"] = new_kedge_lines.apply(haversine, axis=1)
-    new_kedge_lines.index = new_kedge_lines.apply(
-        lambda x: f"lines new {x.bus0} <-> {x.bus1}", axis=1
-    )
+    if not new_kedge_lines.empty:
+        new_kedge_lines["length"] = new_kedge_lines.apply(
+            haversine, buses=n.buses, axis=1
+        )
+        new_kedge_lines.index = new_kedge_lines.apply(
+            lambda x: f"lines new {x.bus0} <-> {x.bus1}", axis=1
+        )
 
     # random sampling for long lines above <min DC length [km]>, including min and max distance, excluding interconnectors
     intracountry_edges = complement_edges[~complement_edges["interconnector"]]
@@ -148,7 +179,6 @@ if __name__ == "__main__":
 
     #  add new lines to the network
     lines_config = snakemake.params.lines
-    countries = snakemake.config["countries"]
 
     ac_linetypes = lines_config["ac_types"]
     dc_linetypes = lines_config["dc_types"]
@@ -158,32 +188,34 @@ if __name__ == "__main__":
         False,
     )
 
-    new_kedge_lines["country"] = new_kedge_lines["bus0"].map(n.buses["country"])
-    new_kedge_lines["v_nom"] = new_kedge_lines["bus0"].map(n.buses["v_nom"])
-    new_kedge_lines["type"] = new_kedge_lines.apply(
-        lambda line: get_linetype_by_voltage_and_country(
-            line.v_nom,
-            line.country,
-            ac_linetypes,
-            use_country_specific_types,
-        ),
-        axis=1,
-    )
+    if not new_kedge_lines.empty:
+        new_kedge_lines["country"] = new_kedge_lines["bus0"].map(n.buses["country"])
+        new_kedge_lines["v_nom"] = new_kedge_lines["bus0"].map(n.buses["v_nom"])
+        new_kedge_lines["type"] = new_kedge_lines.apply(
+            lambda line: get_linetype_by_voltage_and_country(
+                line.v_nom,
+                line.country,
+                ac_linetypes,
+                use_country_specific_types,
+            ),
+            axis=1,
+        )
 
-    new_long_lines["country"] = new_long_lines["bus0"].map(n.buses["country"])
-    new_long_lines["v_nom"] = new_long_lines["bus0"].map(n.buses["v_nom"])
-    new_long_lines["type"] = new_long_lines.apply(
-        lambda line: get_linetype_by_voltage_and_country(
-            line.v_nom,
-            line.country,
-            dc_linetypes,
-            use_country_specific_types,
-        ),
-        axis=1,
-    )
+    if not new_long_lines.empty:
+        new_long_lines["country"] = new_long_lines["bus0"].map(n.buses["country"])
+        new_long_lines["v_nom"] = new_long_lines["bus0"].map(n.buses["v_nom"])
+        new_long_lines["type"] = new_long_lines.apply(
+            lambda line: get_linetype_by_voltage_and_country(
+                line.v_nom,
+                line.country,
+                dc_linetypes,
+                use_country_specific_types,
+            ),
+            axis=1,
+        )
 
-    if "HVDC" in list(line_type_option):
-        n.madd(
+    if "HVDC" in list(line_type_option) and not new_long_lines.empty:
+        n.add(
             "Link",
             new_long_lines.index,
             suffix=" DC",
@@ -201,8 +233,8 @@ if __name__ == "__main__":
             underwater_fraction=0.0,
         )
 
-    if "HVAC" in list(line_type_option):
-        n.madd(
+    if "HVAC" in list(line_type_option) and not new_kedge_lines.empty:
+        n.add(
             "Line",
             new_kedge_lines.index,
             suffix=" AC",

@@ -32,6 +32,7 @@ The table below lists all keys that have been renamed or moved. The old keys sti
 | `electricity.co2base` | `co2.base` |
 | `electricity.automatic_emission` | `co2.automatic_emission.enable` |
 | `electricity.automatic_emission_base_year` | `co2.automatic_emission.base_year` |
+| `electricity.custom_powerplants` *(scalar `false`, `merge` or `replace`)* | `electricity.custom_powerplants.method` |
 | `costs.emission_prices.co2` | `co2.emission_price` |
 | `co2_budget.enable` | `co2.budget.enable` |
 | `co2_budget.override_co2opt` | `co2.budget.override_co2opt` |
@@ -107,7 +108,7 @@ facilitate running multiple scenarios through a single command
 snakemake -j 1 solve_all_networks
 ```
 
-For each wildcard, a **list of values** is provided. The rule `solve_all_networks` will trigger the rules for creating `results/networks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}.nc` for **all combinations** of the provided wildcard values as defined by Python's [itertools.product(...)](https://docs.python.org/2/library/itertools.html#itertools.product) function that snakemake's [expand(...) function](https://snakemake.readthedocs.io/en/stable/snakefiles/rules.html#targets) uses.
+For each wildcard, a **list of values** is provided. The rule `solve_all_networks` will trigger the rules for creating `results/networks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.nc` for **all combinations** of the provided wildcard values as defined by Python's [itertools.product(...)](https://docs.python.org/2/library/itertools.html#itertools.product) function that snakemake's [expand(...) function](https://snakemake.readthedocs.io/en/stable/snakefiles/rules.html#targets) uses.
 
 An exemplary dependency graph (starting from the simplification rules) then looks like this:
 
