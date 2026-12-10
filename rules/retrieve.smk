@@ -164,7 +164,7 @@ if config["co2"]["automatic_emission"]["enable"]:
     rule retrieve_emissions:
         input:
             storage.http(
-                "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/EDGAR_2026_GHG/IEA_EDGAR_CO2_1970_2025.zip",
+                get_datasource_url("edgar"),
                 keep_local=True,
             ),
         output:
