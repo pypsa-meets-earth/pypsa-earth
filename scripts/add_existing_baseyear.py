@@ -46,7 +46,7 @@ def add_build_year_to_new_assets(n: pypsa.Network, baseyear: int):
     None
     """
     # Set build_year for assets with lifetimes and no build year to the baseyear
-    for c in n.iterate_components(["Link", "Generator", "Store"]):
+    for c in n.iterate_components(["Link", "Generator", "Store", "StorageUnit"]):
         assets = c.df.index[(c.df.lifetime != np.inf) & (c.df.build_year == 0)]
         c.df.loc[assets, "build_year"] = baseyear
 
@@ -261,11 +261,12 @@ if __name__ == "__main__":
 
     Nyears = n.snapshot_weightings.generators.sum() / 8760.0
 
-    grouping_years_heat = snakemake.params.existing_capacities["grouping_years_heat"]
-
     # TODO: not implemented in -sec yet
     # costs = read_csv_nafix(snakemake.input.costs, index_col=0)
     # if options["enable"]["heat"]:
+    #     grouping_years_heat = snakemake.params.existing_capacities[
+    #         "grouping_years_heat"
+    #     ]
     #     time_dep_hp_cop = options["time_dep_hp_cop"]
     #     ashp_cop = (
     #         xr.open_dataarray(snakemake.input.cop_air_total)

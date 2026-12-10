@@ -117,10 +117,10 @@ def add_brownfield(
         n.generators.loc[extendable_gens, "p_nom_min"] = 0.0
         n.generators.loc[extendable_gens, "p_nom"] = 0.0
 
-    for c in n_p.iterate_components(["Link", "Generator", "Store"]):
+    for c in n_p.iterate_components(["Link", "Generator", "Store", "StorageUnit"]):
         attr = "e" if c.name == "Store" else "p"
 
-        # Remove generators, links and stores that track global values since they exist in n
+        # Remove assets that track global values since they exist in n
         n_p.remove(c.name, c.df.index[c.df.lifetime == np.inf])
 
         # Remove assets whose lifetime ends at or before the planning horizon
