@@ -516,17 +516,17 @@ source:
   license_link: https://www.worldpop.org/faq/
 
 - name: edgar
-  long_name: IEA-EDGAR fossil CO2 emissions dataset (2026), 1970-2025
+  long_name: EDGAR historical fossil CO2 emissions dataset
   output: data/co2_emissions/IEA_EDGAR_CO2_1970_2025.xlsx
-  description: Historical fossil CO2 emissions by country and sector from the joint IEA-EDGAR CO2 dataset (v5), covering 1970-2025.
+  description: Historical fossil CO2 emissions by country and IPCC sector from the Emissions Database for Global Atmospheric Research (EDGAR), produced by the European Commission Joint Research Centre.
   tutorial: false
   countries: Earth
-  url: https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/EDGAR_2026_GHG/IEA_EDGAR_CO2_1970_2025.zip
-  version: EDGAR_2026_GHG
-  checksum: ""
+  url: [https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v60_GHG/CO2_excl_short-cycle_org_C/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip, https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/EDGAR_2026_GHG/IEA_EDGAR_CO2_1970_2025.zip]
+  version: [v6.0, EDGAR_2026_GHG]
+  checksum: ["", ""]
   code_line: "[rules/retrieve.smk:retrieve_emissions](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/rules/retrieve.smk)"
-  license: CC BY-NC-ND 4.0
-  license_link: https://edgar.jrc.ec.europa.eu/dataset_ghg2026
+  license: [CC BY 4.0, CC BY-NC-ND 4.0]
+  license_link: [https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/copyright.txt, https://edgar.jrc.ec.europa.eu/dataset_ghg2026]
 
 - name: un_energy_balances_unsd
   long_name: Per-country energy balance dataset, UN
