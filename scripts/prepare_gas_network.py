@@ -172,7 +172,9 @@ def correct_Diameter_col(value: Any) -> float:
         return float(value)
 
 
-def prepare_GGIT_data(GGIT_gas_pipeline: pd.DataFrame) -> gpd.GeoDataFrame:
+def prepare_GGIT_data(
+    GGIT_gas_pipeline: pd.DataFrame, status: List[str]
+) -> gpd.GeoDataFrame:
     """
     Clean and normalise the GGIT pipeline dataset.
 
@@ -180,6 +182,9 @@ def prepare_GGIT_data(GGIT_gas_pipeline: pd.DataFrame) -> gpd.GeoDataFrame:
     ----------
     GGIT_gas_pipeline : pandas.DataFrame
         Raw GGIT pipeline table read from the Excel source.
+    status : list of str
+        Pipeline statuses to keep, as in the ``network_data_GGIT_status``
+        gas setting (for example ``["Operating"]``).
 
     Returns
     -------
@@ -193,8 +198,8 @@ def prepare_GGIT_data(GGIT_gas_pipeline: pd.DataFrame) -> gpd.GeoDataFrame:
     # Drop rows containing "--" in the 'WKTFormat' column
     df = df[df["WKTFormat"] != "--"]
 
-    # Keep pipelines that are as below
-    df = df[df["Status"].isin(snakemake.params.gas_config["network_data_GGIT_status"])]
+    # Keep pipelines with the requested status
+    df = df[df["Status"].isin(status)]
 
     # Convert the WKT column to a GeoDataFrame
     df = gpd.GeoDataFrame(
@@ -509,6 +514,7 @@ def cluster_gas_network(
     pipelines: gpd.GeoDataFrame,
     bus_regions_onshore: gpd.GeoDataFrame,
     length_factor: float,
+    network_data: str,
 ) -> pd.DataFrame:
     """
     Aggregate interstate gas pipelines to bus-region clusters.
@@ -526,6 +532,9 @@ def cluster_gas_network(
     length_factor : float
         Multiplier applied to the haversine distance between region centroids
         to estimate pipeline length.
+    network_data : str
+        Source dataset of ``pipelines``, either ``"GGIT"`` or ``"IGGIELGN"``,
+        as in the ``network_data`` gas setting.
 
     Returns
     -------
@@ -548,7 +557,7 @@ def cluster_gas_network(
 
     column_set = ["ProjectID", "nodes", "gadm_id", "capacity [MW]"]
 
-    if snakemake.params.gas_config["network_data"] == "IGGIELGN":
+    if network_data == "IGGIELGN":
         pipelines_per_state = (
             pipelines_interstate.rename(
                 {"p_nom": "capacity [MW]", "name": "ProjectID"}, axis=1
@@ -556,7 +565,7 @@ def cluster_gas_network(
             .loc[:, column_set]
             .reset_index(drop=True)
         )
-    elif snakemake.params.gas_config["network_data"] == "GGIT":
+    elif network_data == "GGIT":
         pipelines_per_state = pipelines_interstate.loc[:, column_set].reset_index(
             drop=True
         )
@@ -638,8 +647,6 @@ def cluster_gas_network(
     distance_df = pd.DataFrame(distance_data, columns=["bus0", "bus1", "distance"])
 
     merged_df = pd.merge(grouped, distance_df, on=["bus0", "bus1"], how="left")
-
-    length_factor = 1.25
 
     merged_df["length"] = merged_df["distance"] * length_factor
 
@@ -807,7 +814,9 @@ if __name__ == "__main__":
     if not snakemake.params.custom_gas_network:
         if snakemake.params.gas_config["network_data"] == "GGIT":
             pipelines = read_csv_nafix(snakemake.input.ggit_raw, index_col=0)
-            pipelines = prepare_GGIT_data(pipelines)
+            pipelines = prepare_GGIT_data(
+                pipelines, snakemake.params.gas_config["network_data_GGIT_status"]
+            )
 
         elif snakemake.params.gas_config["network_data"] == "IGGIELGN":
             gas_network = os.path.join(
@@ -833,7 +842,10 @@ if __name__ == "__main__":
             # plot_gas_network(pipelines, country_borders, bus_regions_onshore)
 
             pipelines = cluster_gas_network(
-                pipelines, bus_regions_onshore, length_factor=1.25
+                pipelines,
+                bus_regions_onshore,
+                length_factor=1.25,
+                network_data=snakemake.params.gas_config["network_data"],
             )
 
             # Conversion of GADM id to from 3 to 2-digit

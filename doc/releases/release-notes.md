@@ -28,6 +28,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Pass the gas settings into `prepare_GGIT_data` and `cluster_gas_network` in `prepare_gas_network`, so they can be called without the global `snakemake`, and use the `length_factor` passed to `cluster_gas_network` [PR #2206](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2206)
+
 * Prevent double counting of non-electric rail energy in road transport demand profiles when rail transport is modelled separately [PR #2145](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2145)
 
 * Fix hydro inflow filtering before plant aggregation [PR #2129](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2129)
