@@ -251,3 +251,56 @@ if not config["custom_data"]["gas_network"]:
             iggielgn_dir=directory("data/gas_network/scigrid-gas"),
         script:
             "../scripts/retrieve_gas_network.py"
+
+
+from download_unsd_sdmx import country_to_unsd_area
+
+UNSD_SOURCE = config["demand_data"].get("unsd_source", "legacy")
+UNSD_MAX_YEAR_GAP = config["demand_data"].get("unsd_max_year_gap", 0)
+UNSD_SDMX_DIR = "data/demand/unsd/sdmx"
+
+if UNSD_SOURCE not in ("legacy", "sdmx"):
+    raise ValueError(f"Unsupported UNSD source: {UNSD_SOURCE}")
+
+UNSD_SDMX = UNSD_SOURCE == "sdmx"
+
+UNSD_STRUCTURE = UNSD_SDMX_DIR + "/structure.xml" if UNSD_SDMX else []
+
+UNSD_COUNTRY_FILES = (
+    expand(
+        UNSD_SDMX_DIR + "/{unsd_area}.csv",
+        unsd_area=sorted({country_to_unsd_area(c) for c in config["countries"]}),
+    )
+    if UNSD_SDMX
+    else []
+)
+
+UNSD_REFRESH = "--refresh" if config["demand_data"]["update_data"] else ""
+
+
+rule retrieve_unsd_sdmx_structure:
+    input:
+        downloader="scripts/download_unsd_sdmx.py",
+    output:
+        UNSD_SDMX_DIR + "/structure.xml",
+    params:
+        directory=UNSD_SDMX_DIR,
+        refresh=UNSD_REFRESH,
+    shell:
+        "python {input.downloader:q} --structure-only "
+        "--output-dir {params.directory:q} {params.refresh}"
+
+
+rule retrieve_unsd_sdmx_country:
+    input:
+        downloader="scripts/download_unsd_sdmx.py",
+    output:
+        UNSD_SDMX_DIR + "/{unsd_area}.csv",
+    wildcard_constraints:
+        unsd_area=r"[0-9]{3}",
+    params:
+        directory=UNSD_SDMX_DIR,
+        refresh=UNSD_REFRESH,
+    shell:
+        "python {input.downloader:q} --country-code {wildcards.unsd_area} "
+        "--output-dir {params.directory:q} {params.refresh}"
