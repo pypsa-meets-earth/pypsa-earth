@@ -164,7 +164,7 @@ if config["co2"]["automatic_emission"]["enable"]:
     rule retrieve_emissions:
         input:
             storage.http(
-                "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v60_GHG/CO2_excl_short-cycle_org_C/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
+                "https://github.com/pypsa-meets-earth/temporary_storage/blob/main/datasets/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
                 keep_local=True,
             ),
         output:
