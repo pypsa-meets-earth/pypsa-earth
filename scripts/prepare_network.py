@@ -363,7 +363,9 @@ if __name__ == "__main__":
         if "Co2L" in o:
             m = re.findall(r"[0-9]*\.?[0-9]+$", o)
             if snakemake.params.co2["automatic_emission"]["enable"]:
-                country_names = n.buses.country.unique()
+                country_names = n.buses.loc[
+                    n.buses.carrier.isin(["AC", "DC"]), "country"
+                ].unique()
                 emission_year = snakemake.params.co2["automatic_emission"]["base_year"]
                 co2limit = emission_extractor(
                     snakemake.input.emissions, emission_year, country_names
