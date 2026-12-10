@@ -45,7 +45,7 @@ def get_cocode_from_coords(df):
             try:
                 location = geolocator.reverse((latitude, longitude), exactly_one=True)
                 break
-            except:
+            except Exception:
                 tries += 1
                 if tries == 10:
                     logger.error(
