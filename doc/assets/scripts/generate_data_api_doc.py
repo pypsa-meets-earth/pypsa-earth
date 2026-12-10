@@ -12,9 +12,14 @@ python doc/assets/scripts/generate_data_api_doc.py
 """
 
 import logging
+import sys
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+
+from data_inventory import resolve_dataset
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +120,7 @@ def render_row(entry):
     str
         A table row for the automated data documenting table.
     """
+    entry = resolve_dataset(entry)
     long_name = render_cell(entry["long_name"])
 
     url = entry.get("url")

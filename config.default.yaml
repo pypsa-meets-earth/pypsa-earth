@@ -53,6 +53,8 @@ summary_dir: results/ # summaries, plots, and copied configs (SDIR in Snakefile)
 
 
 # =================== DATA RETRIEVAL ===================
+dataset_versions: {} # optional dataset version overrides
+
 enable:
   # ----------------- Retrieving data -----------------
   retrieve_databundle: true # recommended for first run
