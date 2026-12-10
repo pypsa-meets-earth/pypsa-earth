@@ -86,7 +86,8 @@ YAML_INVENTORY_PATH = os.path.join(BASE_DIR, "configs", "datasources_url_map.yam
 
 def get_datasource_url(dataset_name: str, yaml_path: str = YAML_INVENTORY_PATH) -> str:
     """
-    Map a dataset dataset_name into a corersponding URL.
+    Map a dataset name to its latest available URL.
+    For versioned datasets, URLs are ordered from oldest to newest.
 
     Parameters
     ----------
@@ -98,7 +99,7 @@ def get_datasource_url(dataset_name: str, yaml_path: str = YAML_INVENTORY_PATH) 
     Returns
     -------
     str
-        A url string for a requested dataset.
+        The URL of the latest available dataset version.
     """
     with open(yaml_path) as f:
         dataset_url = {s["name"]: s["url"] for s in yaml.safe_load(f)["source"]}
@@ -106,7 +107,8 @@ def get_datasource_url(dataset_name: str, yaml_path: str = YAML_INVENTORY_PATH) 
     if dataset_name not in dataset_url:
         raise KeyError(f"No entry named '{dataset_name}' found in {yaml_path}")
 
-    return dataset_url[dataset_name]
+    url = dataset_url[dataset_name]
+    return url[-1] if isinstance(url, list) else url
 
 
 def check_config_version(config: dict, fp_config: str = CONFIG_DEFAULT_PATH) -> None:

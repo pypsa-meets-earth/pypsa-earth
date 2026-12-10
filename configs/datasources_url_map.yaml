@@ -516,17 +516,17 @@ source:
   license_link: https://www.worldpop.org/faq/
 
 - name: edgar
-  long_name: EDGAR gridded fossil CO2 emissions dataset (v6.0), annual gridmaps for 1970-2018
-  output: data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls
-  description: EDGAR (Emissions Database for Global Atmospheric Research) v6.0 gridded inventory of fossil CO2 emissions, excluding short-cycle organic carbon (i.e. biomass burning and LULUCF sources); provided as annual global gridmaps covering 1970-2018, produced by the EU Joint Research Centre.
+  long_name: EDGAR historical fossil CO2 emissions dataset
+  output: data/co2_emissions/IEA_EDGAR_CO2_1970_2025.xlsx
+  description: Historical fossil CO2 emissions by country and IPCC sector from the Emissions Database for Global Atmospheric Research (EDGAR), produced by the European Commission Joint Research Centre.
   tutorial: false
   countries: Earth
-  url: https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v60_GHG/CO2_excl_short-cycle_org_C/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip
-  version: v6.0
-  checksum: ""
-  code_line: "[Snakefile:retrieve_emissions](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/Snakefile#L912)"
-  license: CC BY 4.0
-  license_link: https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/copyright.txt
+  url: [https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v60_GHG/CO2_excl_short-cycle_org_C/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip, https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/EDGAR_2026_GHG/IEA_EDGAR_CO2_1970_2025.zip]
+  version: [v6.0, EDGAR_2026_GHG]
+  checksum: [md5:6b640ac2b22b6db80f256049427d3563, md5:760516f5c20538cd29d64067822e7f71]
+  code_line: "[rules/retrieve.smk:retrieve_emissions](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/rules/retrieve.smk)"
+  license: [CC BY 4.0, CC BY-NC-ND 4.0]
+  license_link: [https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/copyright.txt, https://edgar.jrc.ec.europa.eu/dataset_ghg2026]
 
 - name: un_energy_balances_unsd
   long_name: Per-country energy balance dataset, UN
