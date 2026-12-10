@@ -36,6 +36,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Fix country and carrier capacity limit constraints to use generators represented in the optimization model, exclude inactive generators from existing-capacity accounting, and fix the `include_existing` code path [PR #2110](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2110)
 
+* Fix offshore connection length calculations during network simplification by preserving zero-weight AC connections and correctly accounting for HVDC links and lines [PR #2091](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2091)
+
 * Preserve integrated quantities during temporal resampling with non-uniform snapshot weights by using snapshot-weighted averages in power and sector network preparation [PR #2109](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2109)
 
 * Apply snapshot weightings consistently in summary energy, curtailment and price statistics, and make weighted-price aggregation robust to optional links, stores and independently named loads [PR #2108](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2108)

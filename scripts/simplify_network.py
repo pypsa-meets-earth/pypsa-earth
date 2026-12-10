@@ -101,6 +101,7 @@ from pypsa.clustering.spatial import (
     busmap_by_stubs,
     get_clustering_from_busmap,
 )
+from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 
 sys.settrace
@@ -232,19 +233,22 @@ def _prepare_connection_lengths_per_link(
     dict
         Per-link submarine and underground lengths [km], keyed by the generator
         attributes ``connection_submarine_length`` and
-        ``connection_underground_length``. Empty if there are no links or no
+        ``connection_underground_length``. Empty if there are no DC branches or no
         offshore wind carriers.
     """
-    if n.links.empty or not any(t.startswith("offwind") for t in renewable_config):
+    if not any(t.startswith("offwind") for t in renewable_config):
         return {}
 
-    # initialize dc_lengths and underwater_fractions by the hvdc_as_lines option
     if hvdc_as_lines:
-        dc_lengths = n.lines.length
-        unterwater_fractions = n.lines.underwater_fraction
+        dc_branches = n.lines.loc[n.lines.carrier == "DC"]
     else:
-        dc_lengths = n.links.length
-        unterwater_fractions = n.links.underwater_fraction
+        dc_branches = n.links.loc[n.links.carrier == "DC"]
+
+    if dc_branches.empty:
+        return {}
+
+    dc_lengths = dc_branches.length
+    unterwater_fractions = dc_branches.underwater_fraction
 
     # keys are the generator attributes the displacement lengths are added to
     return {
@@ -257,13 +261,73 @@ def _prepare_connection_lengths_per_link(
     }
 
 
+def _build_connection_length_graph(n, connection_lengths, hvdc_as_lines):
+    """Build a sparse graph preserving zero-weight AC connections."""
+    link_edges = n.links[["bus0", "bus1"]].copy()
+    line_edges = n.lines[["bus0", "bus1"]].copy()
+
+    link_edges["weight"] = 0.0
+    line_edges["weight"] = 0.0
+
+    if hvdc_as_lines:
+        dc_mask = n.lines.carrier == "DC"
+        line_edges.loc[dc_mask, "weight"] = connection_lengths.reindex(
+            n.lines.index[dc_mask]
+        )
+    else:
+        dc_mask = n.links.carrier == "DC"
+        link_edges.loc[dc_mask, "weight"] = connection_lengths.reindex(
+            n.links.index[dc_mask]
+        )
+
+    edges = pd.concat([link_edges, line_edges], ignore_index=True)
+
+    if not np.isfinite(edges["weight"].to_numpy(dtype=float)).all():
+        invalid = edges.loc[~np.isfinite(edges["weight"].to_numpy(dtype=float))]
+        raise ValueError(
+            "Connection graph contains non-finite edge weights:\n"
+            + invalid.head(20).to_string()
+            + f"\nTotal invalid edges: {len(invalid)}"
+        )
+
+    if (edges["weight"] < 0).any():
+        raise ValueError("Connection graph contains negative edge weights.")
+
+    bus_indices = pd.Series(np.arange(len(n.buses)), index=n.buses.index)
+    edges["i"] = edges["bus0"].map(bus_indices)
+    edges["j"] = edges["bus1"].map(bus_indices)
+
+    if edges[["i", "j"]].isna().any().any():
+        raise ValueError("Connection graph references unknown buses.")
+
+    i = edges["i"].to_numpy(dtype=int)
+    j = edges["j"].to_numpy(dtype=int)
+
+    edges["i"] = np.minimum(i, j)
+    edges["j"] = np.maximum(i, j)
+
+    edges = edges.groupby(["i", "j"], as_index=False)["weight"].min()
+
+    graph = coo_matrix(
+        (
+            edges["weight"].to_numpy(dtype=float),
+            (
+                edges["i"].to_numpy(dtype=int),
+                edges["j"].to_numpy(dtype=int),
+            ),
+        ),
+        shape=(len(n.buses), len(n.buses)),
+    )
+
+    return graph.tocsr()
+
+
 def _compute_connection_lengths_to_bus(
     n: pypsa.Network,
     busmap: pd.Series,
     renewable_config: dict,
     hvdc_as_lines: bool,
     lines_length_factor: float,
-    connection_lengths_per_link: dict = None,
     buses: pd.Index = None,
 ) -> pd.DataFrame:
     """
@@ -281,9 +345,6 @@ def _compute_connection_lengths_to_bus(
         Flag indicating whether HVDC lines are treated as lines.
     lines_length_factor : float
         Factor to scale line lengths by.
-    connection_lengths_per_link : dict
-        Per-link submarine and underground lengths, see
-        :func:`_prepare_connection_lengths_per_link`.
     buses : pd.Index
         Indices of buses to compute connection lengths to.
 
@@ -294,33 +355,43 @@ def _compute_connection_lengths_to_bus(
         Index is the indices of the buses, columns are
         ``connection_submarine_length`` and ``connection_underground_length``.
     """
-    if connection_lengths_per_link is None:
-        connection_lengths_per_link = _prepare_connection_lengths_per_link(
-            n, renewable_config, hvdc_as_lines, lines_length_factor
-        )
+    # Recompute branch lengths after topology changes.
+    connection_lengths_per_link = _prepare_connection_lengths_per_link(
+        n, renewable_config, hvdc_as_lines, lines_length_factor
+    )
 
     if buses is None:
         buses = busmap.index[busmap.index != busmap.values]
 
+    # Support both lists and pandas indexes.
+    buses = pd.Index(buses)
     connection_lengths_to_bus = pd.DataFrame(index=buses)
 
     for attr in connection_lengths_per_link:
-        adj = n.adjacency_matrix(
-            weights=pd.concat(
-                dict(
-                    Link=connection_lengths_per_link[attr]
-                    .reindex(n.links.index)
-                    .astype(float),
-                    Line=pd.Series(0.0, n.lines.index),
-                )
-            )
+        adj = _build_connection_length_graph(
+            n, connection_lengths_per_link[attr], hvdc_as_lines
         )
-        lengths_between_buses = dijkstra(
-            adj, directed=False, indices=n.buses.index.get_indexer(buses)
-        )
+
+        source_indices = n.buses.index.get_indexer(buses)
+        target_indices = n.buses.index.get_indexer(busmap.reindex(buses))
+
+        if (source_indices < 0).any() or (target_indices < 0).any():
+            raise ValueError("Connection length busmap references unknown buses.")
+
+        lengths_between_buses = dijkstra(adj, directed=False, indices=source_indices)
+
         connection_lengths_to_bus[attr] = lengths_between_buses[
-            np.arange(len(buses)), n.buses.index.get_indexer(busmap.loc[buses])
+            np.arange(len(buses)), target_indices
         ]
+
+        unreachable = ~np.isfinite(connection_lengths_to_bus[attr])
+
+        if unreachable.any():
+            raise ValueError(
+                f"Unreachable bus mappings for {attr}: "
+                f"{busmap.loc[buses[unreachable.to_numpy()]].to_dict()}"
+            )
+
     return connection_lengths_to_bus
 
 
@@ -584,8 +655,7 @@ def simplify_links(
                 renewable_config,
                 hvdc_as_lines,
                 config_lines["length_factor"],
-                connection_lengths_per_link,
-                buses,
+                buses=buses,
             )
 
             # TODO revise a variable name for `dc_edges` variable
