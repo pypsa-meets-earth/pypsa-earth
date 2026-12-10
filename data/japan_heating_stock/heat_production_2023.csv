@@ -1,0 +1,13 @@
+reference_year,geography,sector,end_use,fuel,model_carrier,final_energy_gwh,final_energy_low_gwh,final_energy_high_gwh,source_id,notes,conversion_efficiency,useful_heat_gwh,useful_heat_low_gwh,useful_heat_high_gwh
+2023,JP,residential,space,electricity,electricity,41135.0,36925.0,41135.0,hptcj_db2024_s07; assumptions.csv,useful heat not estimated: heat pump / resistive split unknown,,,,
+2023,JP,residential,space,solar,solar thermal,0.0,0.0,0.0,hptcj_db2024_s07; assumptions.csv,,1.0,0.0,0.0,0.0
+2023,JP,residential,space,coal etc.,coal and other,194.0,174.0,194.0,hptcj_db2024_s07; assumptions.csv,,0.7,136.0,87.0,155.0
+2023,JP,residential,space,city gas,gas,15806.0,14189.0,15806.0,hptcj_db2024_s07; assumptions.csv,,0.9,14225.0,11351.0,15016.0
+2023,JP,residential,space,LPG,oil,4729.0,4245.0,4729.0,hptcj_db2024_s07; assumptions.csv,,0.9,4256.0,3396.0,4492.0
+2023,JP,residential,space,kerosene,oil,57135.0,51288.0,57135.0,hptcj_db2024_s07; assumptions.csv,,0.9,51422.0,41031.0,57135.0
+2023,JP,residential,water,electricity,electricity,14964.0,13433.0,14964.0,hptcj_db2024_s07; assumptions.csv,useful heat not estimated: heat pump / resistive split unknown,,,,
+2023,JP,residential,water,solar,solar thermal,1231.0,1105.0,1231.0,hptcj_db2024_s07; assumptions.csv,,1.0,1231.0,1105.0,1231.0
+2023,JP,residential,water,coal etc.,coal and other,259.0,233.0,259.0,hptcj_db2024_s07; assumptions.csv,,0.7,181.0,116.0,207.0
+2023,JP,residential,water,city gas,gas,62447.0,56057.0,62447.0,hptcj_db2024_s07; assumptions.csv,,0.9,56202.0,44845.0,59325.0
+2023,JP,residential,water,LPG,oil,29345.0,26342.0,29345.0,hptcj_db2024_s07; assumptions.csv,,0.9,26410.0,21074.0,27878.0
+2023,JP,residential,water,kerosene,oil,18332.0,16456.0,18332.0,hptcj_db2024_s07; assumptions.csv,,0.9,16499.0,13165.0,18332.0

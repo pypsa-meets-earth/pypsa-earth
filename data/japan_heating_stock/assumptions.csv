@@ -1,0 +1,59 @@
+technology,parameter,value,unit,low,high,source_id,notes
+room air conditioner,mean_lifetime,14,years,12.0,16.0,jraia_rac2027_qa,"JRAIA Q&A (2026-10-01, A14) uses 14 years as the average years of use, citing ANRE; consistent with 14.2 in Cabinet Office survey (secondary source cao_shouhi_lifetime)"
+heat pump water heater (EcoCute),mean_lifetime,13,years,10.0,15.0,assumption,Manufacturers state a 10-year design standard use period; actual service life typically longer
+electric water heater,mean_lifetime,15,years,10.0,20.0,assumption,No source found
+gas water heater,mean_lifetime,12,years,10.0,15.0,meti_choki,10-year design standard use period for gas water heating appliances; actual life typically longer
+gas bath boiler,mean_lifetime,12,years,10.0,15.0,meti_choki,As gas water heater
+gas hot-water heating unit,mean_lifetime,12,years,10.0,15.0,meti_choki,As gas water heater
+kerosene water heater,mean_lifetime,12,years,10.0,15.0,meti_choki,Kerosene water heaters remain specified maintenance products; 10-year design standard use period
+kerosene stove,mean_lifetime,10,years,8.0,13.0,assumption,No source found
+kerosene fan heater,mean_lifetime,10,years,8.0,13.0,assumption,No source found
+packaged air conditioner,mean_lifetime,15,years,13.0,18.0,assumption,Tax depreciation life of 13 years for HVAC equipment used as lower bound; verify
+commercial heat pump water heater,mean_lifetime,15,years,12.0,18.0,assumption,No source found
+gas engine heat pump air conditioner,mean_lifetime,13,years,10.0,15.0,assumption,No source found
+*,weibull_shape,2,-,1.5,3.0,assumption,Shape of survival curve for all technologies
+room air conditioner,thermal_output_per_unit,3.6,kW,3.2,4.0,meti_seidou_ts2013; assumption,"Rated heating output. METI split-type outdoor unit shipments 2013: <=4.0 kW 78%, 4.0-7.1 kW 13%, >7.1 kW 10% (stable 2009-2013); room ACs = <=4.0 kW class plus most of 4.0-7.1 kW class -> mean cooling 2.7-3.2 kW, assuming class means 2.5-2.8 and 5.6 kW (assumption). Heating/cooling ratio ~1.2 typical of catalogue ratings (assumption)"
+heat pump water heater (EcoCute),thermal_output_per_unit,4.5,kW,4.1,6.0,mfr_ecocute_specs,370 L class 4.1-4.5 kW; 460-550 L class 5.1-7.2 kW (JIS C 9220 conditions)
+electric water heater,thermal_output_per_unit,4.4,kW,2.0,5.4,assumption,Typical night-storage heater element; no source found
+gas water heater,thermal_output_per_unit,34.9,kW,27.9,41.9,paloma_gousu,"20-gou (16-24 gou range); 1 gou = 1 L/min heated by 25 K = 1.744 kW. Instantaneous peak rating, not comparable with model boiler capacity"
+gas bath boiler,thermal_output_per_unit,34.9,kW,10.0,41.9,paloma_gousu,Combined water heater/bath boilers mostly 16-24 gou; reheating-only bath boilers ~10 kW. Instantaneous peak rating
+gas hot-water heating unit,thermal_output_per_unit,14.0,kW,7.0,20.0,assumption,Space heating circuit only; no source found
+kerosene water heater,thermal_output_per_unit,40.0,kW,34.9,46.5,assumption,"30,000-40,000 kcal/h class (34.9-46.5 kW). Instantaneous peak rating"
+kerosene stove,thermal_output_per_unit,3.0,kW,2.5,3.7,meti_seihin_stove,"Guide: 398 W per tatami (warm region, wooden house) -> ~8 tatami room"
+kerosene fan heater,thermal_output_per_unit,3.2,kW,2.5,5.8,meti_seihin_stove,As kerosene stove
+packaged air conditioner,thermal_output_per_unit,16.0,kW,11.0,22.0,crex_pac_mix,"Mix FY2024: shop ~640k of ~850k units (typ. 4-10 hp, 11-28 kW), building multi ~160k, equipment ~50k; hp-to-kW from manufacturer tables. Heating ~1.1x cooling. Consistent with METI 2013: >7.1 kW outdoor units 0.79 M vs ~0.83 M packaged AC shipments, so most packaged ACs are >7.1 kW"
+commercial heat pump water heater,thermal_output_per_unit,30.0,kW,15.0,60.0,assumption,No source found
+gas engine heat pump air conditioner,thermal_output_per_unit,50.0,kW,28.0,85.0,assumption,No source found
+gas (residential space),city_gas_share,0.77,-,0.7,0.85,hptcj_db2024_s07,FY2023 per-household space heating: city gas 244 vs LPG 73 Mcal. Remainder (LPG) mapped to oil. Energy share applied to units
+gas (residential water),city_gas_share,0.68,-,0.6,0.75,hptcj_db2024_s07,FY2023 per-household water heating: city gas 964 vs LPG 453 Mcal
+heat pump water heater (EcoCute),shipments_2001_2004,linear 0 (FY2000) to FY2005,,,,assumption,Missing in HPTCJ; product launched 2001
+*,missing_years,linear interpolation,,,,assumption,"FY1991-94, 1996-99, 2001-04 missing in HPTCJ. JRAIA series not public (site suspended); METI data on e-Stat starts 2006; Statistics Bureau Historical Statistics table 08-09-e (production, calendar year, 1985-2004) no longer online. Linear interpolation kept; effect small as pre-2005 units are mostly retired by FY2023"
+*,services_industry_split,all to services,,,,assumption,HPTCJ sections 12-13 combine services and industry
+*,households,55.7,million,50.0,55.7,census_2020; moe_kateico2_fy2023_estat,"General households, 2020 census (55.7 M); low: MOE survey population (~50 M, excludes shop-combined dwellings)"
+electric stove,thermal_output_per_unit,1.0,kW,0.4,1.2,assumption,"Typical 400-1,200 W; no source found"
+electric carpet or kotatsu,thermal_output_per_unit,0.5,kW,0.3,0.8,assumption,Typical 300-800 W; no source found
+electric storage heater,thermal_output_per_unit,4.0,kW,2.0,6.0,assumption,Typical 2-6 kW; no source found
+gas stove,thermal_output_per_unit,3.0,kW,2.0,4.0,meti_seihin_stove,"Guide: 398 W per tatami (warm region, wooden house); gas fan heaters typically 2-4 kW"
+room air conditioner,rated_efficiency,4.5,-,3.5,6.0,assumption,Rated heating COP at JIS rating conditions; typical catalogue values for 2.2-4.0 kW class
+packaged air conditioner,rated_efficiency,3.5,-,3.0,4.5,assumption,Rated heating COP; typical catalogue values
+heat pump water heater (EcoCute),rated_efficiency,4.5,-,4.0,5.0,mfr_ecocute_specs; assumption,Rated COP at intermediate-season conditions (JIS C 9220); power input not read from spec sheets
+commercial heat pump water heater,rated_efficiency,4.0,-,3.0,4.5,assumption,Rated COP; no source found
+electric water heater,rated_efficiency,1.0,-,1.0,1.0,assumption,Resistive
+electric stove,rated_efficiency,1.0,-,1.0,1.0,assumption,Resistive
+electric carpet or kotatsu,rated_efficiency,1.0,-,1.0,1.0,assumption,Resistive
+electric storage heater,rated_efficiency,1.0,-,1.0,1.0,assumption,Resistive
+gas hot-water heating unit,rated_efficiency,0.85,-,0.8,0.95,assumption,Higher with condensing (Eco-Jozu) units
+gas water heater,rated_efficiency,0.85,-,0.8,0.95,assumption,Higher with condensing (Eco-Jozu) units
+gas bath boiler,rated_efficiency,0.85,-,0.8,0.95,assumption,As gas water heater
+gas stove,rated_efficiency,0.95,-,0.85,1.0,assumption,Mostly unvented fan heaters (all combustion heat released indoors)
+kerosene stove,rated_efficiency,0.95,-,0.85,1.0,assumption,Mostly unvented (all combustion heat released indoors)
+kerosene fan heater,rated_efficiency,0.95,-,0.85,1.0,assumption,Unvented
+kerosene water heater,rated_efficiency,0.85,-,0.8,0.95,assumption,Higher with condensing (Eco-Feel) units
+gas engine heat pump air conditioner,rated_efficiency,1.3,-,1.0,1.6,assumption,Heating output per unit of gas input; no source found
+wood stove,rated_efficiency,0.7,-,0.5,0.8,assumption,No source found
+wood stove,thermal_output_per_unit,8.0,kW,5.0,12.0,assumption,Typical residential wood stove; no source found
+solar,conversion_efficiency,1.0,-,1.0,1.0,assumption,"Solar water heating, final energy = heat delivered"
+coal etc.,conversion_efficiency,0.7,-,0.5,0.8,assumption,"Coal, briquettes, wood, charcoal, purchased heat"
+city gas,conversion_efficiency,0.9,-,0.8,0.95,assumption,Mix of unvented space heaters (~1.0) and water heaters (0.8-0.95)
+LPG,conversion_efficiency,0.9,-,0.8,0.95,assumption,As city gas
+kerosene,conversion_efficiency,0.9,-,0.8,1.0,assumption,Mostly unvented space heaters (~1.0); water heaters 0.8-0.95
