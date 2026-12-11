@@ -47,7 +47,7 @@ inter-state pipeline capacities.
 import logging
 import os
 from pathlib import Path
-from typing import Any, List, Union
+from typing import Any, List, Literal, Union
 
 import geopandas as gpd
 import pandas as pd
@@ -514,7 +514,7 @@ def cluster_gas_network(
     pipelines: gpd.GeoDataFrame,
     bus_regions_onshore: gpd.GeoDataFrame,
     length_factor: float,
-    network_data: str,
+    network_data: Literal["GGIT", "IGGIELGN"],
 ) -> pd.DataFrame:
     """
     Aggregate interstate gas pipelines to bus-region clusters.
@@ -532,9 +532,9 @@ def cluster_gas_network(
     length_factor : float
         Multiplier applied to the haversine distance between region centroids
         to estimate pipeline length.
-    network_data : str
-        Source dataset of ``pipelines``, either ``"GGIT"`` or ``"IGGIELGN"``,
-        as in the ``network_data`` gas setting.
+    network_data : {"GGIT", "IGGIELGN"}
+        Source dataset of ``pipelines``, as in the ``network_data`` gas
+        setting. The caller validates the value.
 
     Returns
     -------
@@ -565,12 +565,10 @@ def cluster_gas_network(
             .loc[:, column_set]
             .reset_index(drop=True)
         )
-    elif network_data == "GGIT":
+    else:
         pipelines_per_state = pipelines_interstate.loc[:, column_set].reset_index(
             drop=True
         )
-    else:
-        raise ValueError("gas network_data must be 'GGIT' or 'IGGIELGN'")
 
     # Explode the column containing lists of tuples
     df_exploded = pipelines_per_state.explode("nodes").reset_index(drop=True)
