@@ -429,6 +429,7 @@ def download_and_unpack(
     hot_run: bool = True,
     unzip: bool = True,
     disable_progress: bool = False,
+    checksum: str | None = None,
 ) -> bool:
     """
     download_and_unpack( url, file_path, resource, destination, headers=None,
@@ -449,14 +450,33 @@ def download_and_unpack(
     True when download is successful, False otherwise
     """
     if hot_run:
-        if os.path.exists(file_path):
+        if not checksum and os.path.exists(file_path):
             os.remove(file_path)
 
         try:
             logger.info(f"Downloading resource '{resource}' from cloud '{url}'.")
-            progress_retrieve(
-                url, file_path, headers=headers, disable_progress=disable_progress
-            )
+            if checksum:
+                from tempfile import TemporaryDirectory
+
+                from data_inventory import verify_checksum
+
+                parent = os.path.dirname(os.path.abspath(file_path))
+                os.makedirs(parent, exist_ok=True)
+
+                with TemporaryDirectory(dir=parent) as tmpdir:
+                    temporary_path = os.path.join(tmpdir, os.path.basename(file_path))
+                    progress_retrieve(
+                        url,
+                        temporary_path,
+                        headers=headers,
+                        disable_progress=disable_progress,
+                    )
+                    verify_checksum(temporary_path, checksum)
+                    os.replace(temporary_path, file_path)
+            else:
+                progress_retrieve(
+                    url, file_path, headers=headers, disable_progress=disable_progress
+                )
 
             # if the file is a zipfile and unzip is enabled
             # then unzip it and remove the original file
@@ -467,8 +487,10 @@ def download_and_unpack(
                 os.remove(file_path)
             logger.info(f"Downloaded resource '{resource}' from cloud '{url}'.")
             return True
-        except:
-            logger.warning(f"Failed download resource '{resource}' from cloud '{url}'.")
+        except Exception as exc:
+            logger.warning(
+                f"Failed download resource '{resource}' from cloud '{url}': {exc}"
+            )
             return False
 
 
@@ -513,6 +535,7 @@ def download_and_unzip_direct(
         hot_run=hot_run,
         unzip=unzip,
         disable_progress=disable_progress,
+        checksum=config.get("source_checksum"),
     )
 
     return downloaded

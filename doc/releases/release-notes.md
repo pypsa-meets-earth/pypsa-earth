@@ -10,6 +10,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Introduce structured dataset versioning in the data inventory, configurable version selection through `dataset_versions`, and checksum-verified downloads. DemandCast is the first dataset supporting explicit version selection and separate storage paths for each release. [PR #2213](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2213)
+
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
