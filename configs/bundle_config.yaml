@@ -46,7 +46,7 @@ databundles:
     - data/gadm/gadm36_NGA/gadm36_NGA.gpkg  # needed in sector-coupled model
     - data/gadm/gadm36_BEN/gadm36_BEN.gpkg  # needed in sector-coupled model
 
-  # tutorial bundle specific for Nigeria and Benin only (TODO: merge with above)
+  # tutorial bundle specific for Nigeria and Benin only
   bundle_tutorial_NGBJ_global_buildings:
     countries: [NG, BJ]
     tutorial: true
@@ -268,19 +268,7 @@ databundles:
   # Emission dataset for CO2 emissions excluding short-cycle organic carbon from EDGAR v6.0. Source: Crippa, M., Guizzardi, D., Muntean, M., Schaaf, E., Lo Vullo, E., Solazzo, E., Monforti-Ferrario, F., Olivier, J.G.J., Vignati, E. (2023). EDGAR v6.0 Global Air Pollutant Emissions. European Commission, Joint Research Centre (JRC). https://data.jrc.ec.europa.eu/dataset/jrc-edgar-v60
   bundle_edgar:
     countries: [Earth]
-    tutorial: false
-    category: co2emissions
-    destination: "data/co2_emissions"
-    urls:
-      direct: "https://github.com/pypsa-meets-earth/temporary_storage/raw/refs/heads/main/datasets/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip"
-    unzip: true
-    output: [data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls]
-
-  # To be removed after tutorial "any" is implemented
-  # Emission dataset for CO2 emissions excluding short-cycle organic carbon from EDGAR v6.0. Source: Crippa, M., Guizzardi, D., Muntean, M., Schaaf, E., Lo Vullo, E., Solazzo, E., Monforti-Ferrario, F., Olivier, J.G.J., Vignati, E. (2023). EDGAR v6.0 Global Air Pollutant Emissions. European Commission, Joint Research Centre (JRC). https://data.jrc.ec.europa.eu/dataset/jrc-edgar-v60
-  bundle_edgar_tutorial:
-    countries: [Earth]
-    tutorial: true
+    tutorial: "any"
     category: co2emissions
     destination: "data/co2_emissions"
     urls:
