@@ -1,10 +1,53 @@
 # SPDX-FileCopyrightText: PyPSA-Earth Authors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Geographic candidate corridors independent of the electricity topology.
+"""Construct geographic transport corridors independently of the electricity grid.
 
-Inspired by the Gabriel/Delaunay corridor selection in PyPSA-Eur PR #2351.
-Unit-sphere geometry avoids a Europe-specific projection and longitude seams.
-Lengths are great-circle distances, not routed road distances.
+The existing electricity topology is not necessarily representative of the
+infrastructure available for transporting other energy carriers, such as solid
+biomass, hydrogen or carbon dioxide. This module provides a reusable method
+for identifying candidate corridors based exclusively on geographic locations.
+
+Methodology
+-----------
+1. Transform longitude and latitude coordinates into three-dimensional
+   Cartesian coordinates on a unit sphere.
+2. Construct candidate edges from the convex hull of the spherical points,
+   corresponding to a spherical Delaunay triangulation. For degenerate
+   configurations, use a lower-dimensional triangulation or connect adjacent
+   points along the principal axis.
+3. Identify Gabriel edges using the empty-diameter-ball criterion: an edge
+   belongs to the Gabriel graph if no other location lies strictly inside
+   the ball having that edge as its diameter. A KD-tree accelerates this test.
+4. Calculate great-circle distances from the chord lengths, assuming an Earth
+   radius of 6371 km.
+5. Retain eligible Gabriel edges and, where necessary, add the shortest
+   remaining eligible Delaunay edges until the requested minimum node degree
+   is reached or no further eligible edges are available.
+
+Differences from PyPSA-Eur
+-------------------------
+The approach is inspired by the geographic corridor selection introduced in
+PyPSA-Eur PR #2351:
+https://github.com/PyPSA/pypsa-eur/pull/2351
+
+Instead of relying on a planar projection designed for Europe, the spherical
+representation supports global applications without longitude discontinuities
+at the antimeridian or coordinate singularities at the poles.
+
+Small and geometrically degenerate configurations are handled explicitly.
+Co-located buses are connected to a representative through zero-length edges.
+Antipodal edges are excluded from the Gabriel graph when additional locations
+exist, because their shortest great-circle route is not unique.
+
+Limitations
+-----------
+The resulting corridors are geographic candidates, not existing or verified
+transport routes. Great-circle distances do not account for terrain, detours,
+infrastructure availability, borders or maritime crossings.
+
+Carrier-specific eligibility restrictions can be supplied externally.
+The minimum-degree requirement is a local connectivity criterion and does not
+guarantee that the resulting graph is globally connected.
 """
 
 import logging
@@ -38,11 +81,27 @@ def _candidate_edges(points):
 
 
 def build_geographic_candidates(buses: pd.DataFrame) -> pd.DataFrame:
-    """Build undirected candidates from bus x/y coordinates in EPSG:4326.
+    """Construct undirected spherical Delaunay and Gabriel candidate edges.
 
-    Return bus0, bus1, great-circle length in km and a spherical Gabriel flag.
-    Co-located buses are linked to a representative rather than triangulated twice.
-    No land/sea or infrastructure eligibility is assumed here.
+    Parameters
+    ----------
+    buses : pandas.DataFrame
+        Geographic locations indexed by unique bus names, with longitude
+        and latitude in the x and y columns respectively (EPSG:4326).
+
+    Returns
+    -------
+    pandas.DataFrame
+        Candidate corridors with columns bus0, bus1, length and gabriel_edge.
+        Length is the great-circle distance in kilometres.
+        The gabriel_edge flag identifies candidates satisfying the
+        empty-diameter-ball criterion.
+
+    Notes
+    -----
+    Coincident locations are linked to a common representative through
+    zero-length edges. No carrier-specific or infrastructure eligibility
+    restrictions are applied at this stage.
     """
     buses = buses.sort_index()
     if not buses.index.is_unique:
@@ -93,10 +152,36 @@ def select_geographic_corridors(
     min_degree: int = 1,
     allowed: pd.Series | None = None,
 ) -> pd.DataFrame:
-    """Select allowed Gabriel edges, then shortest edges up to a minimum degree.
+    """Select a sparse geographic transport graph from candidate corridors.
 
-    A zero minimum degree retains all allowed candidates. Eligibility is supplied
-    by the caller; excluded corridors are never restored during augmentation.
+    Parameters
+    ----------
+    candidates : pandas.DataFrame
+        Candidate corridors containing endpoint names, great-circle lengths
+        and Gabriel edge flags.
+    buses : pandas.Index
+        All locations to be considered when evaluating node degrees.
+    min_degree : int, default 1
+        Desired minimum number of incident corridors per location.
+        A value of zero retains all eligible candidate edges.
+    allowed : pandas.Series, optional
+        Boolean eligibility mask indexed by candidate corridor.
+        If omitted, all candidates are eligible.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Selected undirected corridors.
+
+    Notes
+    -----
+    Eligible Gabriel edges are retained first. Remaining eligible edges
+    are considered in ascending order of length and added whenever at
+    least one endpoint has not reached the requested minimum degree.
+
+    Excluded corridors are never restored during augmentation. A warning
+    is issued if the minimum degree cannot be achieved. This procedure
+    does not guarantee global graph connectivity.
     """
     if not isinstance(min_degree, (int, np.integer)) or min_degree < 0:
         raise ValueError("min_degree must be a non-negative integer.")
