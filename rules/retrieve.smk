@@ -145,6 +145,20 @@ if config["enable"].get("retrieve_cost_data", True):
         run:
             move(input[0], output[0])
 
+    rule retrieve_inflation_rates:
+        params:
+            version=config["costs"]["technology_data_version"],
+        input:
+            storage.http(
+                f"https://raw.githubusercontent.com/PyPSA/technology-data/{config['costs']['technology_data_version']}/inputs/"
+                + "prc_hicp_aind__custom_20097956_spreadsheet.xlsx",
+                keep_local=True,
+            ),
+        output:
+            rates=f"data/technology-data/{config['costs']['technology_data_version']}/inflation_rates.xlsx",
+        run:
+            move(input[0], output.rates)
+
 
 rule retrieve_potash_data:
     input:

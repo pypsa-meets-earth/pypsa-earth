@@ -212,7 +212,7 @@ Inputs
 
 - ``resources/{SECDIR}/ports.csv``: Port locations if shipping sector is enabled.
 
-- ``data/temp_hard_coded/biomass_transport_costs.csv``: Biomass transport costs if biomass sector is enabled.
+- Preprocessed country-specific biomass transport costs: Biomass transport costs if biomass sector is enabled.
 
 - ``resources/{RDIR}/bus_regions/regions_onshore_elec_s{simpl}_{clusters}.geojson``: GeoJSON file containing onshore regions.
 
@@ -246,6 +246,7 @@ import os
 import re
 from types import SimpleNamespace
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 import pypsa
@@ -259,6 +260,7 @@ from _helpers import (
     sanitize_carriers,
     sanitize_locations,
 )
+from biomass_transport import build_biomass_transport_corridors
 from prepare_network import _weighted_resample, add_co2limit
 
 logger = logging.getLogger(__name__)
@@ -1113,6 +1115,72 @@ def define_spatial(nodes: list, options: dict) -> SimpleNamespace:
     return spatial
 
 
+def add_biomass_transport(n: pypsa.Network) -> None:
+    """Add bidirectional geographic transport proxies between spatial biomass buses.
+
+    As in PyPSA-Eur, each direction has a fixed 50 GW nominal capacity and
+    distance-based marginal costs instead of an artificial investment cost.
+    """
+    transport_costs = read_csv_nafix(
+        snakemake.input.biomass_transport_costs,
+        index_col=0,
+        keep_default_na=False,
+    ).squeeze("columns")
+
+    biomass_bus_map = spatial.biomass.df["nodes"]
+    regions = gpd.read_file(snakemake.input.shapes_path).set_index("name").geometry
+    settings = snakemake.params.sector_options.get("transport_corridors", {}).get(
+        "biomass", {}
+    )
+    max_offshore_distance = settings.get("max_offshore_distance", np.inf)
+
+    offshore_shapes = (
+        gpd.read_file(snakemake.input.offshore_shapes).geometry
+        if np.isfinite(max_offshore_distance)
+        else None
+    )
+
+    biomass_transport = build_biomass_transport_corridors(
+        n.buses.loc[biomass_bus_map.index, ["x", "y"]],
+        regions,
+        length_factor=snakemake.config["lines"]["length_factor"],
+        min_degree=settings.get("min_degree", 1),
+        max_offshore_distance=max_offshore_distance,
+        offshore_shapes=offshore_shapes,
+    )
+    if biomass_transport.empty:
+        return
+
+    biomass_transport.index = (
+        "biomass transport " + biomass_transport.bus0 + " -> " + biomass_transport.bus1
+    )
+    biomass_transport["bus0"] = biomass_transport["bus0"].map(biomass_bus_map)
+    biomass_transport["bus1"] = biomass_transport["bus1"].map(biomass_bus_map)
+
+    # Transport costs are already harmonised to the model currency.
+    bus0_costs = biomass_transport.bus0.str[:2].map(transport_costs)
+    bus1_costs = biomass_transport.bus1.str[:2].map(transport_costs)
+
+    if bus0_costs.isna().any() or bus1_costs.isna().any():
+        raise ValueError("Missing preprocessed biomass transport costs.")
+
+    biomass_transport["costs"] = pd.concat([bus0_costs, bus1_costs], axis=1).mean(
+        axis=1
+    )
+
+    n.add(
+        "Link",
+        biomass_transport.index,
+        bus0=biomass_transport["bus0"],
+        bus1=biomass_transport["bus1"],
+        p_nom_extendable=False,
+        p_nom=5e4,
+        length=biomass_transport["length"],
+        marginal_cost=biomass_transport["costs"] * biomass_transport["length"],
+        carrier="solid biomass transport",
+    )
+
+
 def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
     """
     Add biomass and biogas potentials to the network.
@@ -1250,78 +1318,7 @@ def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
     )
 
     if options["biomass_transport"]:
-        # TODO add biomass transport costs
-        transport_costs = read_csv_nafix(
-            snakemake.input.biomass_transport_costs,
-            index_col=0,
-            keep_default_na=False,
-        ).squeeze()
-
-        # Build biomass transport only between locations represented in the
-        # spatial biomass topology.
-        biomass_transport = create_network_topology(
-            n,
-            "biomass transport ",
-            bidirectional=False,
-        )
-
-        biomass_bus_map = spatial.biomass.df["nodes"]
-
-        valid_biomass_routes = biomass_transport["bus0"].isin(
-            biomass_bus_map.index
-        ) & biomass_transport["bus1"].isin(biomass_bus_map.index)
-
-        if (~valid_biomass_routes).any():
-            logger.warning(
-                "Dropping %d biomass transport routes outside the spatial "
-                "biomass topology:\n%s",
-                (~valid_biomass_routes).sum(),
-                biomass_transport.loc[
-                    ~valid_biomass_routes,
-                    ["bus0", "bus1"],
-                ].to_string(),
-            )
-
-        biomass_transport = biomass_transport.loc[valid_biomass_routes]
-
-        biomass_transport["bus0"] = biomass_transport["bus0"].map(biomass_bus_map)
-        biomass_transport["bus1"] = biomass_transport["bus1"].map(biomass_bus_map)
-
-        # costs
-        countries_not_in_index = set(countries) - set(biomass_transport.index)
-        if countries_not_in_index:
-            logger.info(
-                "No transport values found for {0}, using default value of {1}".format(
-                    ", ".join(countries_not_in_index),
-                    snakemake.params.sector_options["biomass_transport_default_cost"],
-                )
-            )
-
-        bus0_costs = biomass_transport.bus0.apply(
-            lambda x: transport_costs.get(
-                x[:2], snakemake.params.sector_options["biomass_transport_default_cost"]
-            )
-        )
-        bus1_costs = biomass_transport.bus1.apply(
-            lambda x: transport_costs.get(
-                x[:2], snakemake.params.sector_options["biomass_transport_default_cost"]
-            )
-        )
-        biomass_transport["costs"] = pd.concat([bus0_costs, bus1_costs], axis=1).mean(
-            axis=1
-        )
-
-        n.add(
-            "Link",
-            biomass_transport.index,
-            bus0=biomass_transport["bus0"],
-            bus1=biomass_transport["bus1"],
-            p_nom_extendable=True,
-            length=biomass_transport["length"],
-            marginal_cost=biomass_transport["costs"] * biomass_transport["length"],
-            capital_cost=1,
-            carrier="solid biomass transport",
-        )
+        add_biomass_transport(n)
 
     # AC buses with district heating
     urban_central = n.buses.index[n.buses.carrier == "urban central heat"]

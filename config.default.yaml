@@ -958,6 +958,10 @@ sector:
 
   # ------------------- Biomass sector -------------------
   biomass_transport: true # biomass transport between nodes
+  transport_corridors:
+    biomass:
+      min_degree: 1 # 0 selects all eligible Delaunay edges
+      max_offshore_distance: .inf # km
   biomass_transport_default_cost: 0.1 #EUR/km/MWh
   solid_biomass_potential: 40 # TWh/a, Potential of whole modelled area
   biogas_potential: 0.5 # TWh/a, Potential of whole modelled area
