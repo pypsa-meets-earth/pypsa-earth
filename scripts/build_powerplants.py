@@ -13,6 +13,7 @@ Relevant Settings
 
     electricity:
       powerplants_filter:
+      fill_missing_hydro_tech:
       custom_powerplants:
         filepaths:
         method:
@@ -306,6 +307,7 @@ def add_custom_powerplants(
     ppl: pd.DataFrame,
     custom_powerplants_files: list[str],
     method: bool | str,
+    countries_names: list[str],
 ) -> pd.DataFrame:
     """
     Merge or replace powerplantmatching data with custom powerplant files.
@@ -319,6 +321,9 @@ def add_custom_powerplants(
     method : bool or str
         Method applied to all custom files together. Accepted values are
         ``False``, ``"merge"``, and ``"replace"``.
+    countries_names : list[str]
+        Short names of the modelled countries. Custom powerplants located
+        in other countries are removed.
 
     Returns
     -------
@@ -353,6 +358,17 @@ def add_custom_powerplants(
         ignore_index=True,
         sort=False,
     )
+
+    # keep only custom powerplants located in the modelled countries
+    custom_ppls = custom_ppls.powerplant.convert_to_short_name()
+    n_custom_before = len(custom_ppls)
+    custom_ppls = custom_ppls.query("Country in @countries_names")
+    n_custom_dropped = n_custom_before - len(custom_ppls)
+    if n_custom_dropped > 0:
+        logger.info(
+            f"Removed {n_custom_dropped} custom powerplants located outside "
+            "the modelled countries"
+        )
 
     if method == "replace":
         return custom_ppls
@@ -395,6 +411,67 @@ def replace_natural_gas_technology(df: pd.DataFrame):
         )
     df["Fueltype"] = np.where(fueltype, df["Technology"], df["Fueltype"])
     return df
+
+
+def fill_missing_hydro_tech(ppl: pd.DataFrame, fill_missing_hydro_tech: str):
+    """
+    Fill missing hydro technologies in the powerplants.csv based the option specified by the user:
+    - ``ror``: Assign "Run-Of-River" to all hydro powerplants with missing technology.
+    - ``reservoir``: Assign "Reservoir" to all hydro powerplants with missing technology.
+    - ``reservoir-X``: Assign "Reservoir" to hydro powerplants with capacity greater than or equal to X MW, and "Run-Of-River" to those with capacity less than X MW.
+    - ``false``: Do not fill missing hydro technologies.
+
+    Parameters
+    ----------
+    ppl : pd.DataFrame
+        Powerplantmatching dataframe.
+    fill_missing_hydro_tech : str
+        Methodology to fill missing hydro technologies. Accepted values are "ror", "reservoir", "reservoir-X", or false.
+
+    Returns
+    -------
+    pd.DataFrame
+        Powerplant dataframe with filled hydro technologies.
+    """
+    if not fill_missing_hydro_tech:
+        return ppl
+    configmap = {
+        "ror": "Run-Of-River",
+        "reservoir": "Reservoir",
+    }
+    HYDRO_TECHS = ["Run-Of-River", "Reservoir", "Pumped Storage"]
+    codes = fill_missing_hydro_tech.split("-")
+    method = codes[0]
+    hydro_b = ppl["Fueltype"] == "Hydro"
+    hydro_missing_tech_b = hydro_b & ~ppl["Technology"].isin(HYDRO_TECHS)
+    if ~hydro_missing_tech_b.any():  # No missing hydro technologies
+        return ppl
+
+    if method == "ror":
+        ppl.loc[hydro_missing_tech_b, "Technology"] = configmap["ror"]
+        logger.info(
+            f"Filled {hydro_missing_tech_b.sum()} missing hydro technologies with 'Run-Of-River'."
+        )
+    elif method == "reservoir" and len(codes) == 1:
+        ppl.loc[hydro_missing_tech_b, "Technology"] = configmap["reservoir"]
+        logger.info(
+            f"Filled {hydro_missing_tech_b.sum()} missing hydro technologies with 'Reservoir'."
+        )
+    elif method == "reservoir" and len(codes) == 2:
+        min_capacity = float(codes[1])
+        ror_idx = hydro_missing_tech_b & (ppl["Capacity"] < min_capacity)
+        reservoir_idx = hydro_missing_tech_b & (ppl["Capacity"] >= min_capacity)
+        ppl.loc[ror_idx, "Technology"] = configmap["ror"]
+        ppl.loc[reservoir_idx, "Technology"] = configmap["reservoir"]
+        logger.info(
+            f"Filled {ror_idx.sum()} missing hydro technologies with 'Run-Of-River' and {reservoir_idx.sum()} with 'Reservoir'."
+        )
+    else:
+        raise ValueError(
+            f"Unknown fill_missing_hydro_tech value: {fill_missing_hydro_tech}. "
+            "Accepted values are 'ror', 'reservoir', 'reservoir-X', or false."
+        )
+    return ppl
 
 
 if __name__ == "__main__":
@@ -462,6 +539,7 @@ if __name__ == "__main__":
         ppl=ppl,
         custom_powerplants_files=list(snakemake.input.custom_powerplants),
         method=custom_method,
+        countries_names=countries_names,
     ).query(ppl_query)
 
     ppl = ppl.powerplant.convert_country_to_alpha2().pipe(
@@ -501,5 +579,7 @@ if __name__ == "__main__":
             snakemake.params.alternative_clustering,
             col_out="region_id",
         ).rename(columns={"x": "lon", "y": "lat", "country": "Country"})
+
+    ppl = fill_missing_hydro_tech(ppl, snakemake.params.fill_missing_hydro_tech)
 
     ppl.to_csv(snakemake.output.powerplants)

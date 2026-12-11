@@ -34,14 +34,14 @@ Relevant Settings
 
 Inputs
 ------
-- ``networks/elec_s_10_ec_lcopt_Co2L-24H.nc``
+- ``networks/elec_s_10_ec_lcopt_Co2L-24H_2030.nc``
 
 Outputs
 -------
-- ``networks/elec_s_10_ec_lcopt_Co2L-24H_{unc}.nc``
+- ``networks/elec_s_10_ec_lcopt_Co2L-24H_2030_{unc}.nc``
 
-e.g.    networks/elec_s_10_ec_lcopt_Co2L-24H_m0.nc
-        networks/elec_s_10_ec_lcopt_Co2L-24H_m1.nc
+e.g.    networks/elec_s_10_ec_lcopt_Co2L-24H_2030_m0.nc
+        networks/elec_s_10_ec_lcopt_Co2L-24H_2030_m1.nc
         ...
 
 Description
@@ -158,7 +158,7 @@ def report_discrepancy(latin_hypercube: np.ndarray):
 
     discrepancy = qmc.discrepancy(lht)
     logger.info(
-        "Discrepancy is:", discrepancy, " more details in function documentation."
+        "Discrepancy is: %s (more details in the function documentation)", discrepancy
     )
 
 
@@ -369,7 +369,7 @@ if __name__ == "__main__":
 
     # MONTE-CARLO MODIFICATIONS
     ###
-    n = pypsa.Network(snakemake.input[0])
+    n = pypsa.Network(snakemake.input.network)
     unc_wildcards = snakemake.wildcards[-1]
     i = int(unc_wildcards[1:])
     j = 0
@@ -389,4 +389,4 @@ if __name__ == "__main__":
         pd.DataFrame(lh).rename_axis("Nruns").add_suffix("_feature")
     ).to_dict()
     n.meta.update(latin_hypercube_dict)
-    n.export_to_netcdf(snakemake.output[0])
+    n.export_to_netcdf(snakemake.output.network)

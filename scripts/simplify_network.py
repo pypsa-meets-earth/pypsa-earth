@@ -18,9 +18,6 @@ Relevant Settings
         simplify:
         aggregation_strategies:
 
-    costs:
-        output_currency:
-
     electricity:
         base_voltage:
 
@@ -36,13 +33,12 @@ Relevant Settings
 
 .. seealso::
     Documentation of the configuration file ``config.yaml`` at
-    :ref:`costs_cf`, :ref:`electricity_cf`, :ref:`renewable_cf`,
+    :ref:`electricity_cf`, :ref:`renewable_cf`,
     :ref:`lines_cf`, :ref:`links_cf`, :ref:`solving_cf`
 
 Inputs
 ------
 
-- ``resources/costs.csv``: The database of cost assumptions for all included technologies for specific years from various sources; e.g. discount rate, lifetime, investment (CAPEX), fixed operation and maintenance (FOM), variable operation and maintenance (VOM), fuel costs, efficiency, carbon-dioxide intensity.
 - ``resources/regions_onshore.geojson``: confer :ref:`busregions`
 - ``resources/regions_offshore.geojson``: confer :ref:`busregions`
 - ``networks/elec.nc``: confer :ref:`electricity`
@@ -73,7 +69,7 @@ The rule :mod:`simplify_network` does up to four things:
 
 1. Create an equivalent transmission network in which all voltage levels are mapped to the configured base-voltage layer by ``simplify_network_to_base_voltage(...)``. Country-specific line-type mappings are used only when enabled and when mappings are available for every configured country. Otherwise, the complete default mapping is used. AC and DC mappings are evaluated separately.
 
-2. DC only sub-networks that are connected at only two buses to the AC network are reduced to a single representative link in the function ``simplify_links(...)``. The components attached to buses in between are moved to the nearest endpoint. The grid connection cost of offshore wind generators are added to the capital costs of the generator.
+2. DC only sub-networks that are connected at only two buses to the AC network are reduced to a single representative link in the function ``simplify_links(...)``. The components attached to buses in between are moved to the nearest endpoint. The submarine and underground lengths of the path an offshore wind generator is moved along are added to its ``connection_submarine_length`` and ``connection_underground_length``, which ``assign_costs`` converts into connection costs.
 
 3. Stub lines and links, i.e. dead ends of the network, are sequentially removed from the network in the function ``remove_stubs(...)``. Components are moved along.
 
@@ -92,6 +88,7 @@ from _helpers import (
     add_year_suffix_to_carriers,
     configure_logging,
     create_logger,
+    get_aggregate_carriers,
     get_linetype_by_voltage_and_country,
     nearest_shape,
     restore_base_carrier_names,
@@ -104,6 +101,7 @@ from pypsa.clustering.spatial import (
     busmap_by_stubs,
     get_clustering_from_busmap,
 )
+from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 
 sys.settrace
@@ -210,113 +208,242 @@ def simplify_network_to_base_voltage(
     return n, trafo_map
 
 
-def _prepare_connection_costs_per_link(
-    n, costs, renewable_config, hvdc_as_lines, lines_length_factor
-):
-    if n.links.empty:
+def _prepare_connection_lengths_per_link(
+    n: pypsa.Network,
+    renewable_config: dict,
+    hvdc_as_lines: bool,
+    lines_length_factor: float,
+) -> dict:
+    """
+    Return per-link submarine and underground lengths for offshore connections.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The network to modify.
+    renewable_config : dict
+        Configuration dictionary for renewable technologies.
+    hvdc_as_lines : bool
+        Flag indicating whether HVDC lines are treated as lines.
+    lines_length_factor : float
+        Factor to scale line lengths by.
+
+    Returns
+    -------
+    dict
+        Per-link submarine and underground lengths [km], keyed by the generator
+        attributes ``connection_submarine_length`` and
+        ``connection_underground_length``. Empty if there are no DC branches or no
+        offshore wind carriers.
+    """
+    if not any(t.startswith("offwind") for t in renewable_config):
         return {}
 
-    connection_costs_per_link = {}
-
-    # initialize dc_lengths and underwater_fractions by the hvdc_as_lines option
     if hvdc_as_lines:
-        dc_lengths = n.lines.length
-        unterwater_fractions = n.lines.underwater_fraction
+        dc_branches = n.lines.loc[n.lines.carrier == "DC"]
     else:
-        dc_lengths = n.links.length
-        unterwater_fractions = n.links.underwater_fraction
+        dc_branches = n.links.loc[n.links.carrier == "DC"]
 
-    for tech in renewable_config:
-        if tech.startswith("offwind"):
-            connection_costs_per_link[tech] = (
-                dc_lengths
-                * lines_length_factor
-                * (
-                    unterwater_fractions
-                    * costs.at[tech + "-connection-submarine", "capital_cost"]
-                    + (1.0 - unterwater_fractions)
-                    * costs.at[tech + "-connection-underground", "capital_cost"]
-                )
-            )
+    if dc_branches.empty:
+        return {}
 
-    return connection_costs_per_link
+    dc_lengths = dc_branches.length
+    unterwater_fractions = dc_branches.underwater_fraction
+
+    # keys are the generator attributes the displacement lengths are added to
+    return {
+        "connection_submarine_length": dc_lengths
+        * lines_length_factor
+        * unterwater_fractions,
+        "connection_underground_length": dc_lengths
+        * lines_length_factor
+        * (1.0 - unterwater_fractions),
+    }
 
 
-def _compute_connection_costs_to_bus(
-    n,
-    busmap,
-    costs,
-    renewable_config,
-    hvdc_as_lines,
-    lines_length_factor,
-    connection_costs_per_link=None,
-    buses=None,
-):
-    if connection_costs_per_link is None:
-        connection_costs_per_link = _prepare_connection_costs_per_link(
-            n, costs, renewable_config, hvdc_as_lines, lines_length_factor
+def _build_connection_length_graph(n, connection_lengths, hvdc_as_lines):
+    """Build a sparse graph preserving zero-weight AC connections."""
+    link_edges = n.links[["bus0", "bus1"]].copy()
+    line_edges = n.lines[["bus0", "bus1"]].copy()
+
+    link_edges["weight"] = 0.0
+    line_edges["weight"] = 0.0
+
+    if hvdc_as_lines:
+        dc_mask = n.lines.carrier == "DC"
+        line_edges.loc[dc_mask, "weight"] = connection_lengths.reindex(
+            n.lines.index[dc_mask]
         )
+    else:
+        dc_mask = n.links.carrier == "DC"
+        link_edges.loc[dc_mask, "weight"] = connection_lengths.reindex(
+            n.links.index[dc_mask]
+        )
+
+    edges = pd.concat([link_edges, line_edges], ignore_index=True)
+
+    if not np.isfinite(edges["weight"].to_numpy(dtype=float)).all():
+        invalid = edges.loc[~np.isfinite(edges["weight"].to_numpy(dtype=float))]
+        raise ValueError(
+            "Connection graph contains non-finite edge weights:\n"
+            + invalid.head(20).to_string()
+            + f"\nTotal invalid edges: {len(invalid)}"
+        )
+
+    if (edges["weight"] < 0).any():
+        raise ValueError("Connection graph contains negative edge weights.")
+
+    bus_indices = pd.Series(np.arange(len(n.buses)), index=n.buses.index)
+    edges["i"] = edges["bus0"].map(bus_indices)
+    edges["j"] = edges["bus1"].map(bus_indices)
+
+    if edges[["i", "j"]].isna().any().any():
+        raise ValueError("Connection graph references unknown buses.")
+
+    i = edges["i"].to_numpy(dtype=int)
+    j = edges["j"].to_numpy(dtype=int)
+
+    edges["i"] = np.minimum(i, j)
+    edges["j"] = np.maximum(i, j)
+
+    edges = edges.groupby(["i", "j"], as_index=False)["weight"].min()
+
+    graph = coo_matrix(
+        (
+            edges["weight"].to_numpy(dtype=float),
+            (
+                edges["i"].to_numpy(dtype=int),
+                edges["j"].to_numpy(dtype=int),
+            ),
+        ),
+        shape=(len(n.buses), len(n.buses)),
+    )
+
+    return graph.tocsr()
+
+
+def _compute_connection_lengths_to_bus(
+    n: pypsa.Network,
+    busmap: pd.Series,
+    renewable_config: dict,
+    hvdc_as_lines: bool,
+    lines_length_factor: float,
+    buses: pd.Index = None,
+) -> pd.DataFrame:
+    """
+    Compute connection lengths to buses for offshore techs.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The network to modify.
+    busmap : pd.Series
+        Mapping from previous bus names to new bus names.
+    renewable_config : dict
+        Configuration dictionary for renewable technologies.
+    hvdc_as_lines : bool
+        Flag indicating whether HVDC lines are treated as lines.
+    lines_length_factor : float
+        Factor to scale line lengths by.
+    buses : pd.Index
+        Indices of buses to compute connection lengths to.
+
+    Returns
+    -------
+    pd.DataFrame
+        Submarine and underground connection lengths to buses [km].
+        Index is the indices of the buses, columns are
+        ``connection_submarine_length`` and ``connection_underground_length``.
+    """
+    # Recompute branch lengths after topology changes.
+    connection_lengths_per_link = _prepare_connection_lengths_per_link(
+        n, renewable_config, hvdc_as_lines, lines_length_factor
+    )
 
     if buses is None:
         buses = busmap.index[busmap.index != busmap.values]
 
-    connection_costs_to_bus = pd.DataFrame(index=buses)
+    # Support both lists and pandas indexes.
+    buses = pd.Index(buses)
+    connection_lengths_to_bus = pd.DataFrame(index=buses)
 
-    for tech in connection_costs_per_link:
-        adj = n.adjacency_matrix(
-            weights=pd.concat(
-                dict(
-                    Link=connection_costs_per_link[tech]
-                    .reindex(n.links.index)
-                    .astype(float),
-                    Line=pd.Series(0.0, n.lines.index),
-                )
-            )
+    for attr in connection_lengths_per_link:
+        adj = _build_connection_length_graph(
+            n, connection_lengths_per_link[attr], hvdc_as_lines
         )
-        costs_between_buses = dijkstra(
-            adj, directed=False, indices=n.buses.index.get_indexer(buses)
-        )
-        connection_costs_to_bus[tech] = costs_between_buses[
-            np.arange(len(buses)), n.buses.index.get_indexer(busmap.loc[buses])
+
+        source_indices = n.buses.index.get_indexer(buses)
+        target_indices = n.buses.index.get_indexer(busmap.reindex(buses))
+
+        if (source_indices < 0).any() or (target_indices < 0).any():
+            raise ValueError("Connection length busmap references unknown buses.")
+
+        lengths_between_buses = dijkstra(adj, directed=False, indices=source_indices)
+
+        connection_lengths_to_bus[attr] = lengths_between_buses[
+            np.arange(len(buses)), target_indices
         ]
-    return connection_costs_to_bus
+
+        unreachable = ~np.isfinite(connection_lengths_to_bus[attr])
+
+        if unreachable.any():
+            raise ValueError(
+                f"Unreachable bus mappings for {attr}: "
+                f"{busmap.loc[buses[unreachable.to_numpy()]].to_dict()}"
+            )
+
+    return connection_lengths_to_bus
 
 
-def _adjust_capital_costs_using_connection_costs(
-    n, connection_costs_to_bus, output, currency
-):
-    connection_costs = {}
-    for tech in connection_costs_to_bus:
-        tech_b = n.generators.carrier == tech
-        costs = (
-            n.generators.loc[tech_b, "bus"]
-            .map(connection_costs_to_bus[tech])
+def _add_displacement_connection_lengths(
+    n: pypsa.Network,
+    connection_lengths_to_bus: pd.DataFrame,
+) -> None:
+    """
+    Add displacement connection lengths to offshore wind generators in-place.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The network to modify.
+    connection_lengths_to_bus : pd.DataFrame
+        Submarine and underground connection lengths per bus, see
+        :func:`_compute_connection_lengths_to_bus`.
+
+    Returns
+    -------
+    None
+    """
+    offwind_b = n.generators.carrier.str.startswith("offwind")
+    for attr in connection_lengths_to_bus:
+        lengths = (
+            n.generators.loc[offwind_b, "bus"]
+            .map(connection_lengths_to_bus[attr])
             .loc[lambda s: s > 0]
         )
-        if not costs.empty:
-            n.generators.loc[costs.index, "capital_cost"] += costs
+        if not lengths.empty:
+            n.generators.loc[lengths.index, attr] = (
+                n.generators.loc[lengths.index, attr].fillna(0.0) + lengths
+            )
             logger.info(
-                "Displacing {} generator(s) and adding connection costs to capital_costs: {} ".format(
-                    tech,
+                "Displacing offshore generator(s) and adding to {}: {} ".format(
+                    attr,
                     ", ".join(
-                        "{:.0f} {}/MW/a for `{}`".format(d, currency, b)
-                        for b, d in costs.items()
+                        "{:.1f} km for `{}`".format(d, b) for b, d in lengths.items()
                     ),
                 )
             )
-            connection_costs[tech] = costs
-    pd.DataFrame(connection_costs).to_csv(output.connection_costs)
 
 
 def _aggregate_and_move_components(
-    n,
-    busmap,
-    connection_costs_to_bus,
-    output,
-    aggregate_one_ports={"Load", "StorageUnit"},
-    aggregation_strategies=dict(),
-    exclude_carriers=[],
-):
+    n: pypsa.Network,
+    busmap: pd.Series,
+    connection_lengths_to_bus: pd.DataFrame,
+    output: object,
+    aggregate_one_ports: set = {"Load", "StorageUnit"},
+    aggregation_strategies: dict = dict(),
+    exclude_carriers: list = [],
+) -> None:
     """
     Aggregate and move components according to busmap.
 
@@ -330,8 +457,8 @@ def _aggregate_and_move_components(
         The network to modify.
     busmap : pd.Series
         Mapping from previous bus names to new bus names.
-    connection_costs_to_bus : pd.DataFrame
-        Connection costs per bus.
+    connection_lengths_to_bus : pd.DataFrame
+        Displacement connection lengths per bus.
     output : object
         Snakemake output object.
     aggregate_one_ports : set
@@ -350,17 +477,12 @@ def _aggregate_and_move_components(
             if not df.empty:
                 n._import_series_from_df(df, c, attr)
 
-    _adjust_capital_costs_using_connection_costs(
-        n,
-        connection_costs_to_bus,
-        snakemake.output,
-        snakemake.params.output_currency,
-    )
+    _add_displacement_connection_lengths(n, connection_lengths_to_bus)
 
     generator_strategies = aggregation_strategies["generators"]
     one_port_strategies = aggregation_strategies["one_ports"]
 
-    carriers = set(n.generators.carrier) - set(exclude_carriers)
+    carriers = get_aggregate_carriers(n, exclude_carriers)
     generators, generators_pnl = aggregateoneport(
         n,
         busmap,
@@ -404,7 +526,6 @@ def contains_ac(n, ls):
 
 def simplify_links(
     n: pypsa.Network,
-    costs: pd.DataFrame,
     renewable_config: dict,
     hvdc_as_lines: bool,
     config_lines: dict,
@@ -412,7 +533,7 @@ def simplify_links(
     output: object,
     exclude_carriers: list = [],
     aggregation_strategies: dict = dict(),
-):
+) -> tuple[pypsa.Network, pd.Series]:
     """
     Simplifies multi-node DC link components into single links between end-points.
 
@@ -420,8 +541,6 @@ def simplify_links(
     ----------
     n : pypsa.Network
         The PyPSA network to be simplified.
-    costs : pd.DataFrame
-        DataFrame containing technology costs.
     renewable_config : dict
         Configuration dictionary for renewable technologies.
     hvdc_as_lines : bool
@@ -441,13 +560,13 @@ def simplify_links(
     -------
     n : pypsa.Network
         The simplified PyPSA network.
+    busmap : pd.Series
+        Mapping of the original buses to the buses of the simplified network.
     """
     # Complex multi-node links are folded into end-points
     logger.info("Simplifying connected link components")
 
     if n.links.empty:
-        with open(output.connection_costs, "w") as fp:
-            pass
         return n, n.buses.index.to_series()
 
     dc_as_links = not (n.lines.carrier == "DC").any()
@@ -511,11 +630,11 @@ def simplify_links(
 
     busmap = n.buses.index.to_series()
 
-    connection_costs_per_link = _prepare_connection_costs_per_link(
-        n, costs, renewable_config, hvdc_as_lines, config_lines["length_factor"]
+    connection_lengths_per_link = _prepare_connection_lengths_per_link(
+        n, renewable_config, hvdc_as_lines, config_lines["length_factor"]
     )
-    connection_costs_to_bus = pd.DataFrame(
-        0.0, index=n.buses.index, columns=list(connection_costs_per_link)
+    connection_lengths_to_bus = pd.DataFrame(
+        0.0, index=n.buses.index, columns=list(connection_lengths_per_link)
     )
 
     for lbl in labels.value_counts().loc[lambda s: s > 2].index:
@@ -530,15 +649,13 @@ def simplify_links(
                 n.buses.loc[b, ["x", "y"]], n.buses.loc[buses[1:-1], ["x", "y"]]
             )
             busmap.loc[buses] = b[np.r_[0, m.argmin(axis=0), 1]]
-            connection_costs_to_bus.loc[buses] += _compute_connection_costs_to_bus(
+            connection_lengths_to_bus.loc[buses] += _compute_connection_lengths_to_bus(
                 n,
                 busmap,
-                costs,
                 renewable_config,
                 hvdc_as_lines,
-                config_lines,
-                connection_costs_per_link,
-                buses,
+                config_lines["length_factor"],
+                buses=buses,
             )
 
             # TODO revise a variable name for `dc_edges` variable
@@ -550,15 +667,22 @@ def simplify_links(
             all_dc_lengths = pd.concat(
                 [n.links.loc[all_links, "length"], n.lines.loc[all_dc_lines, "length"]]
             )
+            all_dc_capacities = pd.concat(
+                [n.links.loc[all_links, "p_nom"], n.lines.loc[all_dc_lines, "s_nom"]]
+            )
             name = all_dc_lengths.idxmax() + "+{}".format(len(all_dc_branches) - 1)
+
+            # branches of a segment run in parallel, segments run in series
+            segments = [
+                [branch for component, branch in segment] for segment in dc_edges
+            ]
+            length = sum(all_dc_lengths.loc[s].mean() for s in segments)
+            p_nom = min(all_dc_capacities.loc[s].sum() for s in segments)
 
             # HVDC part is represented as "Link" component
             if dc_as_links:
                 p_max_pu = config_links.get("p_max_pu", 1.0)
                 lengths = n.links.loc[all_links, "length"]
-                i_links = [i for _, i in sum(dc_edges, []) if _ == "Link"]
-                length = sum(n.links.loc[i_links, "length"].mean() for l in dc_edges)
-                p_nom = min(n.links.loc[i_links, "p_nom"].sum() for l in dc_edges)
                 underwater_fraction = (
                     lengths * n.links.loc[all_links, "underwater_fraction"]
                 ).sum() / lengths.sum()
@@ -566,8 +690,6 @@ def simplify_links(
             else:
                 p_max_pu = config_lines.get("p_max_pu", 1.0)
                 lengths = n.lines.loc[all_dc_lines, "length"]
-                length = lengths.sum() / len(lengths) if len(lengths) > 0 else 0
-                p_nom = n.lines.loc[all_dc_lines, "s_nom"].min()
                 underwater_fraction = (
                     (lengths * n.lines.loc[all_dc_lines, "underwater_fraction"]).sum()
                     / lengths.sum()
@@ -607,7 +729,7 @@ def simplify_links(
     _aggregate_and_move_components(
         n,
         busmap,
-        connection_costs_to_bus,
+        connection_lengths_to_bus,
         output,
         aggregation_strategies=aggregation_strategies,
         exclude_carriers=exclude_carriers,
@@ -616,15 +738,41 @@ def simplify_links(
 
 
 def remove_stubs(
-    n,
-    costs,
-    cluster_config,
-    renewable_config,
-    hvdc_as_lines,
-    lines_length_factor,
-    output,
-    aggregation_strategies=dict(),
+    n: pypsa.Network,
+    cluster_config: dict,
+    renewable_config: dict,
+    hvdc_as_lines: bool,
+    lines_length_factor: float,
+    output: object,
+    aggregation_strategies: dict = dict(),
 ):
+    """
+    Remove stubs from the network.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        The network to modify.
+    cluster_config : dict
+        Configuration dictionary for cluster configuration.
+    renewable_config : dict
+        Configuration dictionary for renewable technologies.
+    hvdc_as_lines : bool
+        Flag indicating whether HVDC lines are treated as lines.
+    lines_length_factor : float
+        Factor to scale line lengths by.
+    output : object
+        Output Snakemake object to write to.
+    aggregation_strategies : dict
+        Strategies for aggregating components.
+
+    Returns
+    -------
+    n : pypsa.Network
+        The network with stubs removed.
+    busmap : pd.Series
+        Mapping from previous bus names to new bus names.
+    """
     logger.info("Removing stubs")
 
     across_borders = cluster_config.get("remove_stubs_across_borders", True)
@@ -632,10 +780,9 @@ def remove_stubs(
 
     busmap = busmap_by_stubs(n, matching_attrs)
 
-    connection_costs_to_bus = _compute_connection_costs_to_bus(
+    connection_lengths_to_bus = _compute_connection_lengths_to_bus(
         n,
         busmap,
-        costs,
         renewable_config,
         hvdc_as_lines,
         lines_length_factor,
@@ -646,7 +793,7 @@ def remove_stubs(
     _aggregate_and_move_components(
         n,
         busmap,
-        connection_costs_to_bus,
+        connection_lengths_to_bus,
         output,
         aggregation_strategies=aggregation_strategies,
         exclude_carriers=exclude_carriers,
@@ -818,7 +965,12 @@ def drop_isolated_networks(n, threshold):
     load_mean_origin = n.loads_t.p_set.mean().mean()
 
     # duplicated sub-networks mean that there is at least one interconnection between buses
-    p_by_node = n.loads_t.p_set.mean().reindex(n.buses.index, fill_value=0.0)
+    p_by_node = (
+        n.loads_t.p_set.mean()
+        .groupby(n.loads.bus)
+        .sum()
+        .reindex(n.buses.index, fill_value=0.0)
+    )
     p_by_sub = p_by_node.groupby(p_by_node.index.map(n.buses.sub_network)).sum()
 
     small_subs = p_by_sub[p_by_sub < threshold].index
@@ -872,7 +1024,8 @@ def transform_to_gdf(n, network_crs):
     buses_df["bus_id"] = buses_df.index
 
     # load data are crucial to deal with sub-networks
-    buses_df = buses_df.join(n.loads_t.p_set.sum().T.rename("load"))
+    load_by_bus = n.loads_t.p_set.sum().groupby(n.loads.bus).sum()
+    buses_df["load"] = load_by_bus.reindex(buses_df.index, fill_value=0.0)
     buses_df["load_in_subnetw"] = buses_df.groupby(["country", "sub_network"])[
         "load"
     ].transform("sum")
@@ -1026,7 +1179,12 @@ def merge_isolated_networks(n, threshold, aggregation_strategies=dict()):
 
     n.determine_network_topology()
 
-    p_by_node = n.loads_t.p_set.mean().reindex(n.buses.index, fill_value=0.0)
+    p_by_node = (
+        n.loads_t.p_set.mean()
+        .groupby(n.loads.bus)
+        .sum()
+        .reindex(n.buses.index, fill_value=0.0)
+    )
     p_by_sub = p_by_node.groupby(p_by_node.index.map(n.buses.sub_network)).sum()
 
     small_subs = p_by_sub[p_by_sub < threshold].index
@@ -1153,13 +1311,8 @@ if __name__ == "__main__":
         use_country_specific_dc_types,
     )
 
-    Nyears = n.snapshot_weightings.objective.sum() / 8760
-
-    technology_costs = pd.read_csv(snakemake.input.tech_costs, index_col=0)
-
     n, simplify_links_map = simplify_links(
         n,
-        technology_costs,
         snakemake.params.renewable,
         hvdc_as_lines,
         snakemake.params.config_lines,
@@ -1177,7 +1330,6 @@ if __name__ == "__main__":
     if cluster_config.get("remove_stubs", True):
         n, stub_map = remove_stubs(
             n,
-            technology_costs,
             cluster_config,
             renewable_config,
             hvdc_as_lines,

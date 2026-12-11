@@ -195,7 +195,7 @@ databundles:
     category: el_demand
     destination: "data/demand"
     urls:
-      direct: "https://zenodo.org/records/18374352/files/forecasts_on_historical_period.parquet"
+      direct: "https://zenodo.org/records/23924756/files/forecasts_on_historical_period.parquet"
     unzip: false
     output:
     - data/demand/forecasts_on_historical_period.parquet
@@ -206,8 +206,7 @@ databundles:
     category: el_demand
     destination: "data/demand"
     urls:
-      # TODO Cross-check with DemandCast team and move to full-scale Zenodo
-      direct: "https://sandbox.zenodo.org/records/493116/files/forecasts_on_historical_period.parquet"
+      direct: "https://zenodo.org/records/24115459/files/forecasts_on_historical_period.parquet"
     unzip: false
     output:
     - data/demand/forecasts_on_historical_period.parquet
@@ -265,6 +264,29 @@ databundles:
       direct: "https://web.archive.org/web/20260929232408id_/https://msi.nga.mil/api/publications/download?type=view&key=16920959/SFH00000/UpdatedPub150.csv"
     unzip: false
     output: [data/ports/UpdatedPub150.csv]
+
+  # Emission dataset for CO2 emissions excluding short-cycle organic carbon from EDGAR v6.0. Source: Crippa, M., Guizzardi, D., Muntean, M., Schaaf, E., Lo Vullo, E., Solazzo, E., Monforti-Ferrario, F., Olivier, J.G.J., Vignati, E. (2023). EDGAR v6.0 Global Air Pollutant Emissions. European Commission, Joint Research Centre (JRC). https://data.jrc.ec.europa.eu/dataset/jrc-edgar-v60
+  bundle_edgar:
+    countries: [Earth]
+    tutorial: false
+    category: co2emissions
+    destination: "data/co2_emissions"
+    urls:
+      direct: "https://github.com/pypsa-meets-earth/temporary_storage/raw/refs/heads/main/datasets/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip"
+    unzip: true
+    output: [data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls]
+
+  # To be removed after tutorial "any" is implemented
+  # Emission dataset for CO2 emissions excluding short-cycle organic carbon from EDGAR v6.0. Source: Crippa, M., Guizzardi, D., Muntean, M., Schaaf, E., Lo Vullo, E., Solazzo, E., Monforti-Ferrario, F., Olivier, J.G.J., Vignati, E. (2023). EDGAR v6.0 Global Air Pollutant Emissions. European Commission, Joint Research Centre (JRC). https://data.jrc.ec.europa.eu/dataset/jrc-edgar-v60
+  bundle_edgar_tutorial:
+    countries: [Earth]
+    tutorial: true
+    category: co2emissions
+    destination: "data/co2_emissions"
+    urls:
+      direct: "https://github.com/pypsa-meets-earth/temporary_storage/raw/refs/heads/main/datasets/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip"
+    unzip: true
+    output: [data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls]
 
   # # data bundle of the data folder for the african continent
   # bundle_landclassification:

@@ -30,6 +30,7 @@ Relevant Settings
             carriers:
             hydro_max_hours:
             hydro_max_hours_default:
+            hydro_capacities:
             hydro_capital_cost:
 
     lines:
@@ -43,11 +44,10 @@ Inputs
 ------
 
 - ``resources/costs.csv``: The database of cost assumptions for all included technologies for specific years from various sources; e.g. discount rate, lifetime, investment (CAPEX), fixed operation and maintenance (FOM), variable operation and maintenance (VOM), fuel costs, efficiency, carbon-dioxide intensity.
-- ``data/bundle/hydro_capacities.csv``: Hydropower plant store/discharge power capacities, energy storage capacity, and average hourly inflow by country.  Not currently used!
+- ``data/hydro_capacities.csv``, or the table given by ``hydro_capacities``: Hydropower plant store/discharge power capacities, energy storage capacity, and average hourly inflow by country. Used to estimate ``max_hours`` of hydro reservoirs without a reported duration.
 
     .. image:: /img/hydrocapacities.png
 
-- ``data/geth2015_hydro_capacities.csv``: alternative to capacities above; not currently used!
 - ``resources/demand_profiles.csv``: a csv file containing the demand profile associated with buses
 - ``resources/shapes/gadm_shapes.geojson``: confer :ref:`shapes`
 - ``resources/powerplants.csv``: confer :ref:`powerplants`
@@ -90,6 +90,10 @@ from _helpers import (
     sanitize_carriers,
     sanitize_locations,
     update_p_nom_max,
+)
+from assign_costs import (
+    calculate_renewable_capital_cost,
+    update_transmission_costs,
 )
 
 idx = pd.IndexSlice
@@ -286,54 +290,6 @@ def attach_load(n, demand_profiles):
     demand_df = read_csv_nafix(demand_profiles, index_col=0, parse_dates=True)
 
     n.add("Load", demand_df.columns, bus=demand_df.columns, p_set=demand_df)
-
-
-def attach_dc_costs(lines_or_links, costs, length_factor=1.0, simple_hvdc_costs=False):
-    if lines_or_links.empty:
-        return
-
-    if lines_or_links.loc[lines_or_links.carrier == "DC"].empty:
-        return
-
-    dc_b = lines_or_links.carrier == "DC"
-    if simple_hvdc_costs:
-        costs = (
-            lines_or_links.loc[dc_b, "length"]
-            * length_factor
-            * costs.at["HVDC overhead", "capital_cost"]
-        )
-    else:
-        costs = (
-            lines_or_links.loc[dc_b, "length"]
-            * length_factor
-            * (
-                (1.0 - lines_or_links.loc[dc_b, "underwater_fraction"])
-                * costs.at["HVDC overhead", "capital_cost"]
-                + lines_or_links.loc[dc_b, "underwater_fraction"]
-                * costs.at["HVDC submarine", "capital_cost"]
-            )
-            + costs.at["HVDC inverter pair", "capital_cost"]
-        )
-    lines_or_links.loc[dc_b, "capital_cost"] = costs
-
-
-def update_transmission_costs(n, costs, length_factor=1.0, simple_hvdc_costs=False):
-    n.lines["capital_cost"] = (
-        n.lines["length"] * length_factor * costs.at["HVAC overhead", "capital_cost"]
-    )
-
-    attach_dc_costs(
-        lines_or_links=n.links,
-        costs=costs,
-        length_factor=length_factor,
-        simple_hvdc_costs=simple_hvdc_costs,
-    )
-    attach_dc_costs(
-        lines_or_links=n.lines,
-        costs=costs,
-        length_factor=length_factor,
-        simple_hvdc_costs=simple_hvdc_costs,
-    )
 
 
 def get_grouping_year(build_year: int, grouping_years: list) -> int:
@@ -593,34 +549,13 @@ def attach_wind_and_solar(
 
             supcarrier = carrier.split("-", 2)[0]
 
-            if supcarrier == "offwind":
-                underwater_fraction = ds["underwater_fraction"].to_pandas()
-                connection_cost = (
-                    line_length_factor
-                    * ds["average_distance"].to_pandas()
-                    * (
-                        underwater_fraction
-                        * costs.at[carrier + "-connection-submarine", "capital_cost"]
-                        + (1.0 - underwater_fraction)
-                        * costs.at[carrier + "-connection-underground", "capital_cost"]
-                    )
-                )
-                capital_cost = (
-                    costs.at["offwind", "capital_cost"]
-                    + costs.at[carrier + "-station", "capital_cost"]
-                    + connection_cost
-                )
-
-                logger.info(
-                    "Added connection cost of {:0.0f}-{:0.0f} {}/MW/a to {}".format(
-                        connection_cost.min(),
-                        connection_cost.max(),
-                        snakemake.config["costs"]["output_currency"],
-                        carrier,
-                    )
-                )
-            else:
-                capital_cost = costs.at[carrier, "capital_cost"]
+            capital_cost, capital_cost_tech = calculate_renewable_capital_cost(
+                carrier,
+                ds,
+                costs,
+                line_length_factor,
+                snakemake.config["costs"]["output_currency"],
+            )
 
             # Existing capacity from powerplants.csv
             ppl_carrier = df.query("carrier == @carrier")
@@ -732,6 +667,22 @@ def attach_wind_and_solar(
                 efficiency=costs.at[supcarrier, "efficiency"],
                 lifetime=renewable_lifetime,
             )
+
+            # Store submarine and underground connection lengths [km] so per-horizon
+            # re-costing can recompute the connection cost without the profile.
+            # The cost is linear in these lengths, so aggregating them like
+            # capital_cost keeps simplification and clustering cost-consistent.
+            # For non-offwind carriers these stay NaN and are unused.
+            if supcarrier == "offwind":
+                distance = line_length_factor * ds["average_distance"].to_pandas()
+                underwater_fraction = ds["underwater_fraction"].to_pandas()
+                gens = ds.indexes["bus"] + suffix
+                n.generators.loc[gens, "connection_submarine_length"] = (
+                    distance * underwater_fraction
+                ).values
+                n.generators.loc[gens, "connection_underground_length"] = (
+                    distance * (1.0 - underwater_fraction)
+                ).values
 
 
 def attach_conventional_generators(
@@ -904,6 +855,7 @@ def attach_hydro(
     n: pypsa.Network,
     costs: pd.DataFrame,
     ppl: pd.DataFrame,
+    hydro_capacities: str,
     hydro_min_inflow_pu: float = 1.0,
 ) -> None:
     """
@@ -917,6 +869,10 @@ def attach_hydro(
         DataFrame containing technology costs.
     ppl : pd.DataFrame
         Power plant DataFrame.
+    hydro_capacities : str
+        Path to the table of hydro capacities by country, in the format of ``data/hydro_capacities.csv``.
+    hydro_min_inflow_pu : float, optional
+        Energy-to-capacity ratio above which hydro plants of unknown technology are reservoirs.
 
     Returns
     -------
@@ -944,40 +900,39 @@ def attach_hydro(
     }
     ppl["carrier"] = ppl["technology"].map(tech_to_carrier)
 
-    # Aggregate by (bus, carrier, grouping_year)
-    ppl_grouped = aggregate_ppl_by_bus_carrier_year(ppl)
+    # Only run-of-river, reservoir, and unclassified hydro plants require inflow.
+    # Pumped-storage plants are retained even when no inflow profile is available.
+    inflow_plants = ppl[
+        ppl["carrier"].isin(["ror", "hydro"]) | ppl["technology"].isna()
+    ]
+    inflow_t = pd.DataFrame()
 
-    ror = ppl_grouped[ppl_grouped["carrier"] == "ror"]
-    phs = ppl_grouped[ppl_grouped["carrier"] == "PHS"]
-    hydro = ppl_grouped[ppl_grouped["carrier"] == "hydro"]
-    tbd = ppl[ppl.technology.isna()]  # To be determined technologies
-
-    inflow_idx = ror.index.union(hydro.index).union(tbd.index)
-    if not inflow_idx.empty:
+    if not inflow_plants.empty:
         with xr.open_dataarray(snakemake.input.profile_hydro) as inflow:
-            found_plants = ppl.ppl_id[ppl.ppl_id.isin(inflow.indexes["plant"])]
-            missing_plants_idxs = ppl.index.difference(found_plants.index)
+            found_plants = inflow_plants.ppl_id[
+                inflow_plants.ppl_id.isin(inflow.indexes["plant"])
+            ]
+            missing_plants_idxs = inflow_plants.index.difference(found_plants.index)
 
-            # if missing time series are found, notify the user and exclude missing hydro plants
+            # Remove missing plants before aggregation so that they cannot be
+            # reintroduced when unclassified hydro technologies are assigned.
             if not missing_plants_idxs.empty:
-                # original total p_nom
-                total_p_nom = ror.p_nom.sum() + hydro.p_nom.sum() + tbd.p_nom.sum()
-
-                ror = ror.loc[ror.index.intersection(found_plants.index)]
-                hydro = hydro.loc[hydro.index.intersection(found_plants.index)]
-                tbd = tbd.loc[tbd.index.intersection(found_plants.index)]
-
-                # loss of p_nom
-                loss_p_nom = (
-                    ror.p_nom.sum() + hydro.p_nom.sum() + tbd.p_nom.sum() - total_p_nom
-                )
+                total_p_nom = inflow_plants.p_nom.sum()
+                loss_p_nom = inflow_plants.loc[missing_plants_idxs, "p_nom"].sum()
+                missing_plants_ids = inflow_plants.loc[
+                    missing_plants_idxs, "ppl_id"
+                ].astype(str)
+                ppl = ppl.drop(index=missing_plants_idxs)
 
                 logger.warning(
-                    f"'{snakemake.input.profile_hydro}' is missing inflow time-series for at least one bus: {', '.join(missing_plants_idxs)}."
-                    f"Corresponding hydro plants are dropped, corresponding to a total loss of {loss_p_nom:.2f}MW out of {total_p_nom:.2f}MW."
+                    f"'{snakemake.input.profile_hydro}' is missing inflow time-series "
+                    "for the following hydro plant IDs in powerplants.csv: "
+                    f"{', '.join(missing_plants_ids)}. "
+                    "Corresponding hydro plants are dropped, resulting in a "
+                    f"total capacity loss of {loss_p_nom:.2f} MW out of "
+                    f"{total_p_nom:.2f} MW."
                 )
 
-            # if there are any plants for which runoff data are available
             if not found_plants.empty:
                 inflow_t = (
                     inflow.sel(plant=found_plants.values)
@@ -987,8 +942,18 @@ def attach_hydro(
                     .to_pandas()
                 )
 
-                # Aggregate inflow by (bus, carrier, grouping_year)
-                inflow_agg = aggregate_inflow_by_group(ppl, ppl_grouped, inflow_t)
+    # Aggregate only after plants without inflow have been removed.
+    ppl_grouped = aggregate_ppl_by_bus_carrier_year(ppl)
+
+    ror = ppl_grouped[ppl_grouped["carrier"] == "ror"]
+    phs = ppl_grouped[ppl_grouped["carrier"] == "PHS"]
+    hydro = ppl_grouped[ppl_grouped["carrier"] == "hydro"]
+    tbd = ppl[ppl.technology.isna()]  # To be determined technologies
+
+    if not inflow_t.empty:
+        inflow_agg = aggregate_inflow_by_group(ppl, ppl_grouped, inflow_t)
+    else:
+        inflow_agg = pd.DataFrame(index=n.snapshots)
 
     # Heuristics for missing hydro technologies
     if not tbd.empty:
@@ -1070,9 +1035,10 @@ def attach_hydro(
         )
 
     if "PHS" in carriers and not phs.empty:
-        # fill missing max hours to config value and
+        # fill missing max hours (0 or NaN) to config value and
         # assume no natural inflow due to lack of data
-        phs = phs.replace({"max_hours": {0: c["PHS_max_hours"]}})
+        max_hours = c["PHS_max_hours"]
+        phs = phs.replace({"max_hours": {0: max_hours, np.nan: max_hours}})
         n.add(
             "StorageUnit",
             phs.index,
@@ -1097,7 +1063,7 @@ def attach_hydro(
         hydro_max_hours = c.get("hydro_max_hours")
         hydro_stats = (
             read_csv_nafix(
-                snakemake.input.hydro_capacities,
+                hydro_capacities,
                 comment="#",
                 na_values=["-"],
                 index_col=0,
@@ -1338,7 +1304,11 @@ if __name__ == "__main__":
         snakemake.params.length_factor,
     )
     attach_hydro(
-        n, costs, ppl, snakemake.params.renewable["hydro"]["hydro_min_inflow_pu"]
+        n,
+        costs,
+        ppl,
+        snakemake.input.hydro_capacities,
+        snakemake.params.renewable["hydro"]["hydro_min_inflow_pu"],
     )
 
     attach_existing_batteries(
@@ -1389,4 +1359,4 @@ if __name__ == "__main__":
     else:
         logger.info("No generators or storage units found.")
 
-    n.export_to_netcdf(snakemake.output[0])
+    n.export_to_netcdf(snakemake.output.network)
