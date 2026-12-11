@@ -256,7 +256,6 @@ from _helpers import (
     locate_bus,
     mock_snakemake,
     read_csv_nafix,
-    safe_divide,
     sanitize_carriers,
     sanitize_locations,
 )
@@ -2949,23 +2948,44 @@ def add_heat(
                 )
 
         if name == "urban central":
-            heat_load = (
-                heat_demand.T.groupby(level=1)
+            central_loads = {
+                sector: heat_demand[[f"{sector} water", f"{sector} space"]]
+                .T.groupby(level=1)
                 .sum()
                 .T[h_nodes[name]]
-                .multiply(
-                    factor * (1 + options["district_heating"]["district_heating_loss"])
-                )
-            )
+                .multiply(factor)
+                for sector in sectors
+            }
 
-        n.add(
-            "Load",
-            h_nodes[name],
-            suffix=f" {name} heat",
-            bus=h_nodes[name] + f" {name} heat",
-            carrier=name + " heat",
-            p_set=heat_load.loc[n.snapshots],
-        )
+            central_loads["distribution losses"] = (
+                central_loads["residential"] + central_loads["services"]
+            ) * options["district_heating"]["district_heating_loss"]
+
+            for sector, demand in central_loads.items():
+                carrier = (
+                    "urban central heat distribution losses"
+                    if sector == "distribution losses"
+                    else f"{sector} urban central heat"
+                )
+
+                n.add("Carrier", carrier)
+                n.add(
+                    "Load",
+                    h_nodes[name],
+                    suffix=f" {carrier}",
+                    bus=h_nodes[name] + " urban central heat",
+                    carrier=carrier,
+                    p_set=demand.loc[n.snapshots],
+                )
+        else:
+            n.add(
+                "Load",
+                h_nodes[name],
+                suffix=f" {name} heat",
+                bus=h_nodes[name] + f" {name} heat",
+                carrier=name + " heat",
+                p_set=heat_load.loc[n.snapshots],
+            )
 
         ## Add heat pumps
 
@@ -3542,7 +3562,7 @@ def add_residential(
         .dropna(axis=1)
         .columns
     )
-    heat_shape_raw = normalize_by_country(n.loads_t.p_set[heat_ind])
+    heat_shape_raw = normalize_by_country(n.loads_t.p_set[heat_ind]).fillna(0.0)
     heat_shape = heat_shape_raw.rename(
         columns=n.loads.bus.map(n.buses.location), level=1
     )
@@ -3555,7 +3575,9 @@ def add_residential(
         - energy_totals["residential heat oil"]
         - energy_totals["residential heat gas"],
         level=0,
-    ).droplevel(level=0, axis=1).div(temporal_resolution, axis=0)
+    ).droplevel(level=0, axis=1).div(temporal_resolution, axis=0).reindex(
+        columns=heat_ind
+    )
 
     heat_oil_demand = p_set_from_scaling(
         "residential heat oil", heat_shape, energy_totals, temporal_resolution
@@ -3645,25 +3667,27 @@ def add_residential(
         sector="residential",
     )
 
-    for country in countries:
-        rem_heat_demand = (
-            energy_totals.loc[country, "total residential space"]
-            + energy_totals.loc[country, "total residential water"]
-            - energy_totals.loc[country, "residential heat biomass"]
-            - energy_totals.loc[country, "residential heat oil"]
-            - energy_totals.loc[country, "residential heat gas"]
-        )
+    # Recalculate district heating losses after residential demand scaling.
+    loss_ind = n.loads.index[
+        n.loads.carrier == "urban central heat distribution losses"
+    ]
 
-        heat_buses = (n.loads_t.p_set.filter(regex="heat").filter(like=country)).columns
-
-        safe_division = safe_divide(
-            n.loads_t.p_set.filter(like=country)[heat_buses],
-            n.loads_t.p_set.filter(like=country)[heat_buses].sum().sum(),
+    if len(loss_ind):
+        central_ind = n.loads.index[
+            n.loads.carrier.isin(
+                ["residential urban central heat", "services urban central heat"]
+            )
+        ]
+        central_demand = (
+            n.loads_t.p_set[central_ind]
+            .T.groupby(n.loads.loc[central_ind, "bus"])
+            .sum()
+            .T
         )
-        n.loads_t.p_set.loc[:, heat_buses] = np.where(
-            safe_division.notna(),
-            (safe_division * rem_heat_demand * 1e6).div(temporal_resolution, axis=0),
-            0.0,
+        loss_buses = n.loads.loc[loss_ind, "bus"]
+        n.loads_t.p_set[loss_ind] = (
+            central_demand.reindex(columns=loss_buses).set_axis(loss_ind, axis=1)
+            * options["district_heating"]["district_heating_loss"]
         )
 
     # Revise residential electricity demand
