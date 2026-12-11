@@ -23,6 +23,8 @@ from _helpers import (
     get_last_commit_message,
     memory,
     migrate_config,
+    resolve_weather_configuration,
+    validate_cutout_configuration,
     update_cutout_config,
 )
 from build_demand_profiles import get_load_paths_gegis
@@ -45,6 +47,9 @@ storage:
 check_config_version(config=config)
 
 config = migrate_config(config)
+
+config = resolve_weather_configuration(config)
+config = validate_cutout_configuration(config)
 
 config.update({"git_commit": get_last_commit_message(".")})
 
