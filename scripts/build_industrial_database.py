@@ -3,10 +3,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-import math
-
 import country_converter as coco
-import numpy as np
 import pandas as pd
 from _helpers import read_csv_nafix
 
@@ -46,7 +43,7 @@ def create_cement_db(fn):
     )
     df_cement["unit"] = "Kt/yr"
     df_cement["technology"] = "Cement"
-    df_cement["capacity"] = df_cement["capacity"] * 1000
+    df_cement["capacity"] = pd.to_numeric(df_cement["capacity"], errors="coerce") * 1000
     # Keep only operating steel plants
     df_cement = df_cement.loc[df_cement["status"] == "Operating"]
 
@@ -62,20 +59,14 @@ def create_cement_db(fn):
             len(na_index), len(df_cement)
         )
     )
-    avg_c_cap = df_cement.groupby(df_cement.country)["capacity"].mean()
-    df_cement["capacity"] = df_cement.apply(
-        lambda x: (
-            avg_c_cap[x["country"]] if math.isnan(x["capacity"]) else x["capacity"]
-        ),
-        axis=1,
+    df_cement["capacity"] = df_cement["capacity"].fillna(
+        df_cement.groupby("country")["capacity"].transform("mean")
     )
 
     df_cement["quality"] = "actual"
-    df_cement.loc[na_index, "quality"] = "actual"  # TODO change
 
     df_cement = df_cement.reset_index()
     df_cement = df_cement.rename(columns={"uid": "ID"})
-    df_cement.capacity = pd.to_numeric(df_cement.capacity)
 
     return df_cement[
         [
@@ -128,11 +119,7 @@ def create_paper_df(fn):
     )
     df_paper["unit"] = "10kt/yr"
     df_paper["technology"] = "Paper"
-    df_paper["capacity"] = df_paper["capacity"]
-
-    df_paper.capacity = df_paper.capacity.apply(
-        lambda x: x if type(x) == int or type(x) == int == float else np.nan
-    )
+    df_paper["capacity"] = pd.to_numeric(df_paper["capacity"], errors="coerce")
 
     # Keep only operating steel plants
     # df_paper = df_paper.loc[df_paper["status"] == "Operating"]
@@ -148,19 +135,11 @@ def create_paper_df(fn):
             len(na_index), len(df_paper)
         )
     )
-    avg_c_cap = df_paper.groupby(df_paper.country)["capacity"].mean()
-    na_index
-
-    df_paper["capacity"] = df_paper.apply(
-        lambda x: (
-            avg_c_cap[x["country"]] if math.isnan(x["capacity"]) else x["capacity"]
-        ),
-        axis=1,
+    df_paper["capacity"] = df_paper["capacity"].fillna(
+        df_paper.groupby("country")["capacity"].transform("mean")
     )
 
     df_paper["quality"] = "actual"
-    df_paper.loc[na_index, "quality"] = "actual"  # TODO change
-    df_paper.capacity = pd.to_numeric(df_paper.capacity)
 
     df_paper = df_paper.reset_index()
     df_paper = df_paper.rename(columns={"uid": "ID"})
