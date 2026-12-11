@@ -26,13 +26,21 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Update DemandCast to version 2.0.0, covering 2000–2025 with improved accuracy; `demcast` load values change by about +4% on average per country [PR #2121](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2121)
 
-* Streamline data management #1711 by externalising on-fly data downloads and creating a data inventory [PR #1711](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1711)
+* Streamline data management by externalising on-fly data downloads and creating a data inventory [PR #1711](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1711)
+
+* Add option to fill missing hydro technologies [PR #1989](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1989)
 
 **Minor Changes and bug-fixing**
+
+* Separate residential and services district heating demand into sector-specific Loads and explicitly represent distribution losses, preserving sectoral demand profiles and ensuring consistent distribution losses after residential demand scaling. Services heat demand is no longer rescaled to residential heat totals, which increases total heat demand in sector-coupled runs [PR #2138](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2138)
+
+* Prevent double counting of non-electric rail energy in road transport demand profiles when rail transport is modelled separately [PR #2145](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2145)
 
 * Fix hydro inflow filtering before plant aggregation [PR #2129](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2129)
 
 * Fix country and carrier capacity limit constraints to use generators represented in the optimization model, exclude inactive generators from existing-capacity accounting, and fix the `include_existing` code path [PR #2110](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2110)
+
+* Fix offshore connection length calculations during network simplification by preserving zero-weight AC connections and correctly accounting for HVDC links and lines [PR #2091](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2091)
 
 * Preserve integrated quantities during temporal resampling with non-uniform snapshot weights by using snapshot-weighted averages in power and sector network preparation [PR #2109](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2109)
 
@@ -118,11 +126,15 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Keep one copy of OSM elements that appear in more than one country extract, so that cross-border lines, cables and HVDC links are no longer counted once per extract [PR #2076](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2076)
 
+* Give a merged HVDC chain the capacity of its weakest section and the sum of its section lengths, instead of the summed capacity of all its links [PR #2077](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2077)
+
 * Support earth-osm v0.3.1 and introduce option to control multi-threading [PR #2095](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2095)
 
 * Add alternate source for downloading World Port Index data [PR #2116](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2116)
 
 * Add plot of available cutout databundles to the documentation [PR #1986](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1986)
+
+* Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
 
 # PyPSA-Earth 0.10.0
 
