@@ -134,6 +134,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add plot of available cutout databundles to the documentation [PR #1986](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1986)
 
+* Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
+
 # PyPSA-Earth 0.10.0
 
 **New Features and Major Changes**
