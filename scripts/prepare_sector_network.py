@@ -379,6 +379,25 @@ def H2_liquid_fossil_conversions(n: pypsa.Network, costs: pd.DataFrame) -> None:
     )
 
 
+def validate_extendable_powerplant_links(carriers: list) -> None:
+    """Reject invalid carrier names in the powerplant expansion configuration."""
+    allowed = {"H2 Fuel Cell", "H2 turbine", "biomass EOP"}
+
+    if not isinstance(carriers, list) or not all(
+        isinstance(carrier, str) for carrier in carriers
+    ):
+        raise ValueError(
+            "sector.extendable_powerplant_links must be a list of strings."
+        )
+
+    unknown = set(carriers) - allowed
+    if unknown:
+        raise ValueError(
+            f"Unknown carriers in sector.extendable_powerplant_links: "
+            f"{sorted(unknown)}. Allowed carriers: {sorted(allowed)}."
+        )
+
+
 def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
     """
     Function to add hydrogen as an energy carrier with its conversion technologies from and to AC.
@@ -686,7 +705,7 @@ def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
         spatial.nodes + " H2 Fuel Cell",
         bus0=spatial.nodes + " H2",
         bus1=spatial.nodes,
-        p_nom_extendable=True,
+        p_nom_extendable="H2 Fuel Cell" in options["extendable_powerplant_links"],
         carrier="H2 Fuel Cell",
         efficiency=costs.at["fuel cell", "efficiency"],
         # NB: fixed cost is per MWel
@@ -706,7 +725,7 @@ def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
             spatial.nodes + " H2 turbine",
             bus0=spatial.nodes + " H2",
             bus1=spatial.nodes,
-            p_nom_extendable=True,
+            p_nom_extendable="H2 turbine" in options["extendable_powerplant_links"],
             carrier="H2 turbine",
             efficiency=costs.at["OCGT", "efficiency"],
             capital_cost=costs.at["OCGT", "fixed"]
@@ -1230,7 +1249,7 @@ def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
         # NB: fixed cost is per MWel
         capital_cost=costs.at[biomass_gen, "efficiency"]
         * costs.at[biomass_gen, "fixed"],
-        p_nom_extendable=True,
+        p_nom_extendable="biomass EOP" in options["extendable_powerplant_links"],
         carrier=biomass_gen,
         efficiency=costs.at[biomass_gen, "efficiency"],
         # efficiency2=costs.at["solid biomass", "CO2 intensity"],
@@ -3922,6 +3941,7 @@ if __name__ == "__main__":
 
     # Load all sector wildcards
     options = snakemake.params.sector_options
+    validate_extendable_powerplant_links(options["extendable_powerplant_links"])
     enable = options["enable"]
 
     # Load input network
