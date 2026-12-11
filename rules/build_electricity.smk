@@ -634,7 +634,7 @@ if config["co2"]["automatic_emission"]["enable"]:
 
     rule build_co2_emissions:
         input:
-            edgar=rules.retrieve_emissions.output.edgar_xlsx,
+            edgar="data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls",
         output:
             emissions="resources/" + RDIR + "co2_emissions_elec_and_heat.csv",
         log:
