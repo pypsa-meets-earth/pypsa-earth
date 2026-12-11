@@ -365,12 +365,6 @@ rule build_powerplants:
         "../scripts/build_powerplants.py"
 
 
-if config["enable"].get("retrieve_cost_data", True):
-    cost_data = rules.retrieve_cost_data.output.costs
-else:
-    cost_data = "data/costs.csv"
-
-
 rule process_cost_data:
     wildcard_constraints:
         scope=r"elec|sec",
@@ -380,7 +374,7 @@ rule process_cost_data:
         storage_techs=config["storage_techs"],
     input:
         network=rules.base_network.output.network,
-        costs=cost_data,
+        costs=get_raw_cost_file,
     output:
         costs="resources/" + RDIR + "costs_{planning_horizons}_{scope}.csv",
     log:
