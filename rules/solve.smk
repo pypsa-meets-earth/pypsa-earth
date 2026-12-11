@@ -19,7 +19,10 @@ rule copy_config:
         "../scripts/copy_config.py"
 
 
-if config["monte_carlo"]["options"].get("add_to_snakefile", False) != True:
+if (
+    config["foresight"] != "myopic"
+    and config["monte_carlo"]["options"].get("add_to_snakefile", False) != True
+):
 
     rule solve_network:
         params:
@@ -57,7 +60,10 @@ if config["monte_carlo"]["options"].get("add_to_snakefile", False) != True:
             "../scripts/solve_network.py"
 
 
-if config["monte_carlo"]["options"].get("add_to_snakefile", False) == True:
+if (
+    config["foresight"] != "myopic"
+    and config["monte_carlo"]["options"].get("add_to_snakefile", False) == True
+):
 
     rule solve_monte:
         input:
@@ -102,6 +108,112 @@ if config["monte_carlo"]["options"].get("add_to_snakefile", False) == True:
             "../scripts/solve_network.py"
 
     rule solve_all_networks_monte:
+        input:
+            expand(rules.solve_network.output.network, **config["scenario"]),
+
+
+if config["foresight"] == "myopic":
+    # ============== Electricity-only myopic optimisation rules ==============
+
+    def solved_previous_horizon_elec(w):
+        planning_horizons = config["scenario"]["planning_horizons"]
+        i = planning_horizons.index(int(w.planning_horizons))
+        prev_planning_horizon = str(planning_horizons[i - 1])
+        return rules.solve_network.output.network.format(
+            **{**dict(w), "planning_horizons": prev_planning_horizon}
+        )
+
+    rule add_existing_baseyear_elec:
+        params:
+            baseyear=config["scenario"]["planning_horizons"][0],
+        input:
+            network=rules.prepare_network.output.network,
+        output:
+            network="networks/"
+            + RDIR
+            + "prenetworks-brownfield/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.nc",
+        wildcard_constraints:
+            planning_horizons=config["scenario"]["planning_horizons"][0],  # baseyear only
+        threads: 1
+        resources:
+            mem_mb=2000,
+        log:
+            "logs/"
+            + RDIR
+            + "add_existing_baseyear_elec/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.log",
+        benchmark:
+            (
+                "benchmarks/"
+                + RDIR
+                + "add_existing_baseyear_elec/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}"
+            )
+        script:
+            "../scripts/add_existing_baseyear.py"
+
+    rule add_brownfield_elec:
+        params:
+            threshold_capacity=config["existing_capacities"]["threshold_capacity"],
+        input:
+            network=rules.prepare_network.output.network,
+            network_p=solved_previous_horizon_elec,  # solved network at previous time step
+        output:
+            network="networks/"
+            + RDIR
+            + "prenetworks-brownfield/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.nc",
+        threads: 1
+        resources:
+            mem_mb=4000,
+        log:
+            "logs/"
+            + RDIR
+            + "add_brownfield_elec/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.log",
+        benchmark:
+            (
+                "benchmarks/"
+                + RDIR
+                + "add_brownfield_elec/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}"
+            )
+        script:
+            "../scripts/add_brownfield.py"
+
+    ruleorder: add_existing_baseyear_elec > add_brownfield_elec
+
+    rule solve_network:
+        params:
+            solving=config["solving"],
+            augmented_line_connection=config["augmented_line_connection"],
+            policy_config=config["policy_config"],
+        input:
+            network=rules.add_brownfield_elec.output.network,
+            agg_p_nom_minmax=config["electricity"]["agg_p_nom_limits"]["file"],  # ensure the CSV with capacity constraints is copied into the shadow directory (needed on Windows, since shadowed scripts can’t access files outside `input`)
+        output:
+            network="results/"
+            + RDIR
+            + "networks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}.nc",
+        log:
+            solver=os.path.normpath(
+                "logs/"
+                + RDIR
+                + "solve_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}_solver.log"
+            ),
+            python="logs/"
+            + RDIR
+            + "solve_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}_python.log",
+        benchmark:
+            (
+                "benchmarks/"
+                + RDIR
+                + "solve_network/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{planning_horizons}"
+            )
+        threads: 20
+        resources:
+            mem=memory,
+        shadow:
+            "copy-minimal" if os.name == "nt" else "shallow"
+        script:
+            "../scripts/solve_network.py"
+
+    rule solve_all_networks_myopic:
         input:
             expand(rules.solve_network.output.network, **config["scenario"]),
 

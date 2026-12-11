@@ -331,6 +331,7 @@ def calculate_cost_for_storage_units(
                 costs_name: capital_cost,
                 "marginal_cost": 0.0,
                 "CO2 intensity": 0.0,
+                "lifetime": store["lifetime"],
             }
         )
 
