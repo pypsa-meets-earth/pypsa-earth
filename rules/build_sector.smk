@@ -633,7 +633,7 @@ rule build_biomass_transport_costs:
     input:
         observations="data/biomass/transport_costs.csv",
         legacy="data/temp_hard_coded/biomass_transport_costs.csv",
-        inflation_rates="data/biomass/inflation_rates.csv",
+        inflation_rates=f"data/technology-data/{config['costs']['technology_data_version']}/inflation_rates.xlsx",
     output:
         costs="resources/" + SECDIR + "biomass/transport_costs_{planning_horizons}.csv",
     threads: 1

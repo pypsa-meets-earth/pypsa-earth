@@ -15,6 +15,30 @@ from process_cost_data import (
 logger = logging.getLogger(__name__)
 
 
+def read_inflation_rates(path):
+    """Read annual EEA inflation rates from the technology-data workbook.
+
+    Convert percentage values to fractional annual inflation rates.
+    """
+    rates = (
+        pd.read_excel(
+            path,
+            sheet_name="Sheet 1",
+            index_col=0,
+            header=8,
+            na_values=[":", "d"],
+            engine="openpyxl",
+        )
+        .loc[
+            "European Economic Area (EEA18-1995, EEA28-2004, EEA30-2007, EEA31-2013, EEA30-2020)"
+        ]
+        .dropna()
+    )
+
+    rates.index = rates.index.astype(int)
+    return rates.astype(float) / 100
+
+
 def inflation_factor(rates, source_year, reference_year):
     """Compound annual inflation following technology-data."""
     if source_year == reference_year:
@@ -159,10 +183,7 @@ if __name__ == "__main__":
         index_col=0,
         keep_default_na=False,
     ).squeeze("columns")
-    rates = pd.read_csv(
-        snakemake.input.inflation_rates,
-        index_col=0,
-    ).squeeze("columns")
+    rates = read_inflation_rates(snakemake.input.inflation_rates)
 
     costs = resolve_transport_costs(
         observations=observations,

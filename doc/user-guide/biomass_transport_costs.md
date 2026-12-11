@@ -59,8 +59,17 @@ Individual numerical observations are extracted from the cited
 publications; their original tables and copyrighted text are not
 redistributed.
 
-Inflation rates are derived from Eurostat `prc_hicp_aind`, using
-the EEA series distributed with technology-data v0.15.0.
+Inflation rates are retrieved directly from the Eurostat workbook
+distributed with the release selected by `costs.technology_data_version`.
+The EEA series is read using the workbook format introduced in v0.14.0.
+Older releases using a different workbook format are not supported.
+
+The workbook is stored in a version-specific directory to avoid reusing
+data from a different release. No separate inflation dataset is maintained.
+
+The monetary reference year follows `TECH_DATA_REFERENCE_YEAR` in
+PyPSA-Earth, currently 2025. Older technology-data releases may use
+a different monetary reference year.
 Source: Eurostat, European Union.
 https://ec.europa.eu/eurostat/help/copyright-notice.
 
