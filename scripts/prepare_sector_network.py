@@ -212,7 +212,7 @@ Inputs
 
 - ``resources/{SECDIR}/ports.csv``: Port locations if shipping sector is enabled.
 
-- ``data/temp_hard_coded/biomass_transport_costs.csv``: Biomass transport costs if biomass sector is enabled.
+- Preprocessed country-specific biomass transport costs: Biomass transport costs if biomass sector is enabled.
 
 - ``resources/{RDIR}/bus_regions/regions_onshore_elec_s{simpl}_{clusters}.geojson``: GeoJSON file containing onshore regions.
 
@@ -1157,26 +1157,13 @@ def add_biomass_transport(n: pypsa.Network) -> None:
     biomass_transport["bus0"] = biomass_transport["bus0"].map(biomass_bus_map)
     biomass_transport["bus1"] = biomass_transport["bus1"].map(biomass_bus_map)
 
-    # costs
-    countries_not_in_index = set(countries) - set(transport_costs.index)
-    if countries_not_in_index:
-        logger.info(
-            "No transport values found for {0}, using default value of {1}".format(
-                ", ".join(countries_not_in_index),
-                snakemake.params.sector_options["biomass_transport_default_cost"],
-            )
-        )
+    # Transport costs are already harmonised to the model currency.
+    bus0_costs = biomass_transport.bus0.str[:2].map(transport_costs)
+    bus1_costs = biomass_transport.bus1.str[:2].map(transport_costs)
 
-    bus0_costs = biomass_transport.bus0.apply(
-        lambda x: transport_costs.get(
-            x[:2], snakemake.params.sector_options["biomass_transport_default_cost"]
-        )
-    )
-    bus1_costs = biomass_transport.bus1.apply(
-        lambda x: transport_costs.get(
-            x[:2], snakemake.params.sector_options["biomass_transport_default_cost"]
-        )
-    )
+    if bus0_costs.isna().any() or bus1_costs.isna().any():
+        raise ValueError("Missing preprocessed biomass transport costs.")
+
     biomass_transport["costs"] = pd.concat([bus0_costs, bus1_costs], axis=1).mean(
         axis=1
     )
