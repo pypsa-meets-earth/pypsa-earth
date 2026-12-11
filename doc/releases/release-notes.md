@@ -30,6 +30,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Raise a clear error when the tutorial is used for countries not covered by the tutorial data bundles [PR #2144](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2144)
+
 * Separate residential and services district heating demand into sector-specific Loads and explicitly represent distribution losses, preserving sectoral demand profiles and ensuring consistent distribution losses after residential demand scaling. Services heat demand is no longer rescaled to residential heat totals, which increases total heat demand in sector-coupled runs [PR #2138](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2138)
 
 * Prevent double counting of non-electric rail energy in road transport demand profiles when rail transport is modelled separately [PR #2145](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2145)
@@ -65,7 +67,6 @@ This part of documentation collects descriptive release notes to capture the mai
 * Fix regressions from Snakemake 9 support: `make_statistics` failure, unreadable error messages, ignored `configfile` in `mock_snakemake`, and leftover `demand`/`h2export` wildcard constraints [PR #2131](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2131)
 
 * Filter custom powerplants by the modelled countries in `add_custom_powerplants` [PR #2141](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2141)
-
 * Ignore query strings like `?download=1` when building the file name of `direct` and `post` databundle downloads [PR #2122](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2122)
 
 * Run `prepare_gas_network` only under its `__main__` guard, so importing the script no longer executes the workflow [PR #2127](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2127)
