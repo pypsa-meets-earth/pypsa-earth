@@ -112,7 +112,6 @@ if __name__ == "__main__":
 
     countries = snakemake.params.countries
 
-    nodal_df = pd.DataFrame()
     nodal_df_by_subsector = pd.DataFrame()
 
     if snakemake.params.industry_demand:
@@ -149,11 +148,6 @@ if __name__ == "__main__":
             ]
             industry_base_totals_co = industry_demand.loc[country]
 
-            # Preserve the existing carrier-aggregated demand.
-            nodal_df_co = nodal_production_tom_co.dot(industry_base_totals_co.T)
-            nodal_df = pd.concat([nodal_df, nodal_df_co])
-
-            # Preserve industry subsector detail in a separate output.
             nodal_df_co_by_subsector = build_nodal_demand_by_subsector(
                 nodal_production_tom_co,
                 industry_base_totals_co,
@@ -439,11 +433,6 @@ if __name__ == "__main__":
             ]
             industry_base_totals_co = industry_base_totals.loc[country]
 
-            # Preserve the existing carrier-aggregated demand.
-            nodal_df_co = nodal_production_tom_co.dot(industry_base_totals_co.T)
-            nodal_df = pd.concat([nodal_df, nodal_df_co])
-
-            # Preserve industry subsector detail in a separate output.
             nodal_df_co_by_subsector = build_nodal_demand_by_subsector(
                 nodal_production_tom_co,
                 industry_base_totals_co,
@@ -457,14 +446,12 @@ if __name__ == "__main__":
         "biomass": "solid biomass",
         "heat": "low-temperature heat",
     }
-    nodal_df.rename(columns=rename_sectors, inplace=True)
     nodal_df_by_subsector.rename(
         columns=rename_sectors,
         level="carrier",
         inplace=True,
     )
 
-    # Merge columns that map to the same carrier/subsector pair after renaming.
     nodal_df_by_subsector = (
         nodal_df_by_subsector.T.groupby(
             level=["carrier", "subsector"],
@@ -472,6 +459,10 @@ if __name__ == "__main__":
         )
         .sum(min_count=1)
         .T
+    )
+
+    nodal_df = (
+        nodal_df_by_subsector.T.groupby(level="carrier", sort=False).sum(min_count=1).T
     )
 
     nodal_df.index.name = "MWh/a (tCO2/a)"
