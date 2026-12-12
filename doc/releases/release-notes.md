@@ -28,6 +28,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add option to fill missing hydro technologies [PR #1989](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1989)
 
+* Improve hydro scaling to ensure total inflows match by technology [PR #1707](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1707)
+
 **Minor Changes and bug-fixing**
 
 * Separate residential and services district heating demand into sector-specific Loads and explicitly represent distribution losses, preserving sectoral demand profiles and ensuring consistent distribution losses after residential demand scaling. Services heat demand is no longer rescaled to residential heat totals, which increases total heat demand in sector-coupled runs [PR #2138](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2138)

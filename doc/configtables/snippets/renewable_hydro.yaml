@@ -14,10 +14,13 @@
     hydro_capacities: "data/hydro_capacities.csv" # path to the table containing statistics of hydro powerplants in the format of data/hydro_capacities.csv
     clip_min_inflow: 1.0
     extendable: true
-    normalization:
-      method: irena # 'hydro_capacities' to rescale country hydro production by using hydro_capacities, 'eia' or 'irena' to rescale by eia or irena data, false for no rescaling
+    normalization: # Set false to disable; reservoirs receive the national target remaining after RoR potential
+      method: irena # Source of national generation statistics: 'hydro_capacities', 'eia' or 'irena'
       # use the weather year for weather-dominated variations (installed capacity is changing slowly)
       # the technology-year for policy-determined changes (installed capacity is changing quickly)
-      year: 2023 # (optional) year of statistics used to rescale the runoff time series. When not provided, the cutout weather year is used
-    multiplier: 1.1 # multiplier applied after the normalization of the hydro production; default 1.0
+      year: 2023 # Year of national generation statistics; defaults to the cutout weather year
+      quantile_ror: 0.9 # RoR plants reach nominal capacity at the  inflow percentile (e.g. 90th); excess water bypasses turbines
+      quantile_reservoir: 1. # Reservoirs capture water up to this inflow percentile; excess water spills (1.0: all inflows retained)
+      multiplier: 1.0 # Adjust national generation target by changing reservoir inflows; RoR potential is unchanged
+    correction_factor: 1. # Scale raw inflows before clip_min_inflow; normalization cancels this scaling unless different inflows are set to zero
     hydro_min_inflow_pu: 1.0 # [hour] A threshold of energy to power ratio to classify hydro powerplants as reservoirs in case type is missed
