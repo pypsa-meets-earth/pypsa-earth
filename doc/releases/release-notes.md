@@ -30,7 +30,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Preserve agricultural gas, coal and biomass demand from UNSD data through demand projection and sector network construction, including fossil CO2 emissions by country.
+* Preserve agricultural gas, coal and biomass demand from UNSD data through demand projection and sector network construction, including fossil CO2 emissions by country [PR #2223](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2223)
 
 * Separate residential and services district heating demand into sector-specific Loads and explicitly represent distribution losses, preserving sectoral demand profiles and ensuring consistent distribution losses after residential demand scaling. Services heat demand is no longer rescaled to residential heat totals, which increases total heat demand in sector-coupled runs [PR #2138](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2138)
 
