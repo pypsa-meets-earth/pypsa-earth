@@ -3158,65 +3158,130 @@ def add_services(
     )
 
 
+def _ensure_agriculture_fossil_supply(
+    n: pypsa.Network, costs: pd.DataFrame, fuel: str
+) -> None:
+    """Create missing commodity buses and prevent double-counted fuel supply CO2."""
+    fuel_spatial = getattr(spatial, fuel)
+    locations = pd.Series(fuel_spatial.locations, index=fuel_spatial.nodes)
+    missing = locations.index.difference(n.buses.index)
+
+    if fuel not in n.carriers.index:
+        n.add("Carrier", fuel)
+
+    # A commodity supply Generator must not duplicate emissions at final use.
+    # Preserve the emission factor of any unconverted electricity Generators.
+    supply_carrier = fuel
+    if n.carriers.at[fuel, "co2_emissions"] != 0:
+        supply = n.generators.index[
+            n.generators.carrier.eq(fuel) & n.generators.bus.isin(locations.index)
+        ]
+        other_generators = n.generators.index[n.generators.carrier.eq(fuel)].difference(
+            supply
+        )
+        if other_generators.empty:
+            n.carriers.loc[fuel, "co2_emissions"] = 0.0
+        else:
+            supply_carrier = f"{fuel} supply"
+            if supply_carrier not in n.carriers.index:
+                n.add("Carrier", supply_carrier)
+            n.generators.loc[supply, "carrier"] = supply_carrier
+
+    if missing.empty:
+        return
+
+    n.add("Bus", missing, location=locations.loc[missing], carrier=fuel)
+    n.add(
+        "Generator",
+        missing,
+        bus=missing,
+        carrier=supply_carrier,
+        p_nom_extendable=True,
+        marginal_cost=costs.at[fuel, "fuel"],
+    )
+    n.add(
+        "Store",
+        missing + " Store",
+        bus=missing,
+        carrier=fuel,
+        e_nom_extendable=True,
+        e_cyclic=True,
+    )
+
+
 def add_agriculture(
     n: pypsa.Network, costs: pd.DataFrame, nodal_energy_totals_fn: str
 ) -> None:
-    """
-    Add agriculture to the pypsa network.
+    """Represent agricultural final energy demand and fossil CO2 emissions.
 
-    Parameters
-    ----------
-    n: pypsa.Network
-        The PyPSA network to which agriculture technologies will be added
-    costs: pd.DataFrame
-        DataFrame containing cost information for agriculture technologies
-    nodal_energy_totals_fn: str
-        File path to the nodal energy totals data file
-
-    Returns
-    -------
-    None
+    Retain the reported fuel mix rather than introducing substitution
+    assumptions. Biomass uses the existing supply potentials; fossil CO2
+    is released at consumption, not counted again at commodity supply.
     """
     nodal_energy_totals = read_csv_nafix(
         nodal_energy_totals_fn,
         index_col=0,
         keep_default_na=False,
         na_values=[""],
-    )
+    ).loc[spatial.nodes]
+    countries = n.buses.loc[spatial.nodes, "country"].fillna("").astype(str)
+    if countries.eq("").any():
+        raise ValueError("Missing country metadata for agricultural demand nodes.")
 
-    n.add(
-        "Load",
-        spatial.nodes,
-        suffix=" agriculture electricity",
-        bus=spatial.nodes,
-        carrier="agriculture electricity",
-        p_set=nodal_energy_totals.loc[spatial.nodes, "agriculture electricity"]
-        * 1e6
-        / 8760,
-    )
+    fossil_fuels = {"oil", "gas", "coal"}
+    for fuel in ("electricity", "oil", "gas", "coal", "biomass"):
+        carrier = f"agriculture {fuel}"
+        if carrier not in nodal_energy_totals and fuel in {"gas", "coal", "biomass"}:
+            # Older custom demand files need not contain the new fuel columns.
+            continue
+        demand = pd.to_numeric(nodal_energy_totals[carrier], errors="raise")
+        if not np.isfinite(demand).all() or demand.lt(0).any():
+            raise ValueError(f"Invalid annual demand for {carrier}.")
+        demand = demand * 1e6 / 8760
+        active = demand.index[demand.gt(0)]
 
-    n.add(
-        "Load",
-        spatial.nodes,
-        suffix=" agriculture oil",
-        bus=spatial.oil.nodes,
-        carrier="agriculture oil",
-        p_set=nodal_energy_totals.loc[spatial.nodes, "agriculture oil"] * 1e6 / 8760,
-    )
-    co2 = (
-        nodal_energy_totals.loc[spatial.nodes, "agriculture oil"]
-        * 1e6
-        / 8760
-        * costs.at["oil", "CO2 intensity"]
-    ).sum()
+        if fuel == "electricity":
+            active = demand.index
+            buses = pd.Series(active, index=active)
+        else:
+            if len(active) and fuel in fossil_fuels:
+                _ensure_agriculture_fossil_supply(n, costs, fuel)
+            buses = getattr(spatial, fuel).df.loc[active, "nodes"]
+            if fuel == "biomass" and len(active):
+                if (
+                    not buses.isin(n.buses.index).all()
+                    or not n.buses.loc[buses, "carrier"].eq("solid biomass").all()
+                ):
+                    raise ValueError(
+                        "Agricultural biomass demand requires the biomass supply sector."
+                    )
 
-    n.add(
-        "Load",
-        "agriculture oil emissions",
-        bus="co2 atmosphere",
-        carrier="oil emissions",
-        p_set=-co2,
-    )
+        if len(active):
+            names = active + f" {carrier}"
+            n.add(
+                "Load",
+                names,
+                bus=buses.to_numpy(),
+                carrier=carrier,
+                p_set=demand.loc[active].to_numpy(),
+            )
+            n.loads.loc[names, "country"] = countries.loc[active].to_numpy()
+            n.loads.loc[names, "sector"] = "agriculture"
+
+        if fuel in fossil_fuels:
+            emissions = (
+                demand.groupby(countries).sum() * costs.at[fuel, "CO2 intensity"]
+            )
+            names = emissions.index + f" {carrier} emissions"
+            n.add(
+                "Load",
+                names,
+                bus="co2 atmosphere",
+                carrier=f"{fuel} emissions",
+                p_set=-emissions.to_numpy(),
+            )
+            n.loads.loc[names, "country"] = emissions.index.to_numpy()
+            n.loads.loc[names, "sector"] = "agriculture"
 
 
 def normalize_by_country(df, droplevel=False):

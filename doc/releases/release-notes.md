@@ -30,6 +30,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Preserve agricultural gas, coal and biomass demand from UNSD data through demand projection and sector network construction, including fossil CO2 emissions by country [PR #2223](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2223)
+
 * Avoid logging raw geographic coordinates when reverse geocoding fails and allow system and control-flow exceptions to propagate [PR #2214](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2214)
 
 * Remove redundant onshore region loading in gas network preparation and simplify the offshore geometry validation callable [PR #2218](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2218)
