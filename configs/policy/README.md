@@ -100,3 +100,24 @@ fuel use are accounted for at the emitting component.
 Finite policy entries with no matching component metadata raise an error,
 rather than being silently ignored. Matching components with zero or no
 active emissions do not require a constraint.
+
+### CO2 storage and utilisation
+
+Capture technologies and DAC deliver CO2 to the `co2 captured` commodity
+bus. CO2 pipelines, Fischer-Tropsch, methanation and HELMETH exchange CO2
+with that bus, not with geological stocks.
+
+The `CO2 sequestration` Link transfers CO2 irreversibly to the
+`co2 stored` bus and Store. Geological stock cannot be withdrawn.
+The annual sequestration potential in MtCO2/a limits new geological
+inventory, scaled to the modelled duration; the existing sequestration
+cost applies to geological Store capacity, not to the captured CO2 pool.
+This does not model a cumulative multi-horizon geological resource.
+
+Direct re-release from the captured pool remains available, subject to the
+sector-policy safeguard described above. Capture, utilisation and permanent
+sequestration are distinct flows. The network does not track fossil,
+biogenic and atmospheric provenance.
+
+Existing solved networks retain their original CO2 bus semantics.
+Rebuild sector prenetworks before applying the new topology.

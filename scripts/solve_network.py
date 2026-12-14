@@ -967,21 +967,45 @@ def hydrogen_temporal_constraint(
 
 
 def add_co2_sequestration_limit(n, sns):
-    co2_stores = n.stores.loc[n.stores.carrier == "co2 stored"].index
-
+    """Limit new geological CO2 sequestration over the modelled duration."""
+    co2_stores = n.stores.index[
+        n.stores.carrier.eq("co2 stored") & _co2_active_assets(n, "Store")
+    ]
     if co2_stores.empty:
         return
 
-    vars_final_co2_stored = n.model["Store-e"].loc[sns[-1], co2_stores]
+    duration = n.snapshot_weightings.objective.loc[sns].sum() / 8760.0
+    potential = float(n.config["sector"].get("co2_sequestration_potential", 5))
+    if (
+        not np.isfinite(duration)
+        or duration <= 0
+        or np.isnan(potential)
+        or potential < 0
+    ):
+        raise ValueError("Invalid geological CO2 sequestration potential or duration.")
 
-    lhs = (1 * vars_final_co2_stored).sum()
-    rhs = (
-        n.config["sector"].get("co2_sequestration_potential", 5) * 1e6
-    )  # TODO change 200 limit (Europe)
+    # Explicitly disallow geological stock withdrawal in separated networks.
+    # Older prenetworks use the same bus for reversible CO2 storage and CCU.
+    if n.buses.carrier.eq("co2 captured").any():
+        dispatch = n.model["Store-p"]
+        store_dim = dispatch.dims[-1]
+        n.model.add_constraints(
+            dispatch.sel({"snapshot": sns, store_dim: co2_stores}) <= 0,
+            name="CO2-geological-storage-no-withdrawal",
+        )
 
-    name = "co2_sequestration_limit"
+    # The initial inventory is not new sequestration. Keep the existing
+    # global constraint name for downstream consumers.
+    energy = n.model["Store-e"]
+    store_dim = energy.dims[-1]
+    final_stock = energy.sel({"snapshot": sns[-1], store_dim: co2_stores}).sum()
+    new_stock = final_stock - n.stores.loc[co2_stores, "e_initial"].sum()
 
-    n.model.add_constraints(lhs <= rhs, name=f"GlobalConstraint-{name}")
+    if np.isfinite(potential):
+        n.model.add_constraints(
+            new_stock <= potential * 1e6 * duration,
+            name="GlobalConstraint-co2_sequestration_limit",
+        )
 
 
 def _co2_active_assets(n, component):
@@ -1030,6 +1054,14 @@ def _co2_factor_for_links(n, link_names, snapshots):
     return factor
 
 
+def _co2_commodity_buses(n):
+    """Identify transportable CO2, including legacy shared-pool networks."""
+    buses = n.buses.index[n.buses.carrier.eq("co2 captured")]
+    if buses.empty:
+        return n.buses.index[n.buses.carrier.eq("co2 stored")]
+    return buses
+
+
 def _prevent_sector_policy_venting(n, snapshots, capture_buses):
     """Prevent re-release of captured CO2 from pools covered by sector caps.
 
@@ -1041,14 +1073,14 @@ def _prevent_sector_policy_venting(n, snapshots, capture_buses):
     if not capture_buses:
         return
 
-    stored_buses = n.buses.index[n.buses.carrier.eq("co2 stored")]
+    captured_buses = _co2_commodity_buses(n)
     active = _co2_active_assets(n, "Link")
     available = active & (n.links.p_nom_extendable | n.links.p_nom.gt(0))
     links = n.links.loc[available]
 
     graph = nx.Graph()
-    graph.add_nodes_from(stored_buses)
-    transport = links.bus0.isin(stored_buses) & links.bus1.isin(stored_buses)
+    graph.add_nodes_from(captured_buses)
+    transport = links.bus0.isin(captured_buses) & links.bus1.isin(captured_buses)
     graph.add_edges_from(
         links.loc[transport, ["bus0", "bus1"]].itertuples(index=False, name=None)
     )
@@ -1082,7 +1114,7 @@ def _prevent_sector_policy_venting(n, snapshots, capture_buses):
 def _captured_co2_buses(n, link_names, snapshots):
     """Find CO2 commodity buses receiving captured carbon from sector Links."""
     links = n.links.loc[link_names]
-    stored_buses = n.buses.index[n.buses.carrier.eq("co2 stored")]
+    captured_buses = _co2_commodity_buses(n)
     links = links.loc[links.p_nom_extendable | links.p_nom.gt(0)]
     capture_buses = set()
 
@@ -1092,7 +1124,7 @@ def _captured_co2_buses(n, link_names, snapshots):
         port = int(col[3:])
         if port == 0:
             continue
-        names = links.index[links[col].isin(stored_buses)]
+        names = links.index[links[col].isin(captured_buses)]
         if names.empty:
             continue
         attr = "efficiency" if port == 1 else f"efficiency{port}"

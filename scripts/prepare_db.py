@@ -391,19 +391,26 @@ add_conv("gas for industry", "gas", 1, True)
 add_conv("gas for industry CC", "gas", 1, True)
 
 
-add_conv("co2 vent", "co2 stored", 0, True)
-# add_conv("CO2 pipeline", "co2 stored", 0, True)
-add_conv("DAC", "co2 stored", 1, True)
+captured_co2_carrier = (
+    "co2 captured" if n.buses.carrier.eq("co2 captured").any() else "co2 stored"
+)
+# Preserve historical reporting signs for legacy shared-pool networks.
+legacy_co2_pool = captured_co2_carrier == "co2 stored"
+add_conv("co2 vent", captured_co2_carrier, 0, True)
+add_conv("DAC", captured_co2_carrier, 1, legacy_co2_pool)
 
-add_conv("Fischer-Tropsch", "co2 stored", 2, False)
-add_conv("Sabatier", "co2 stored", 2, False)
-add_conv("helmeth", "co2 stored", 2, False)
-add_conv("process emissions CC", "co2 stored", 2, True)
+add_conv("Fischer-Tropsch", captured_co2_carrier, 2, not legacy_co2_pool)
+add_conv("Sabatier", captured_co2_carrier, 2, not legacy_co2_pool)
+add_conv("helmeth", captured_co2_carrier, 2, not legacy_co2_pool)
+add_conv("process emissions CC", captured_co2_carrier, 2, legacy_co2_pool)
 
-add_conv("solid biomass for industry CC", "co2 stored", 3, True)
-add_conv("gas for industry CC", "co2 stored", 3, True)
+add_conv("solid biomass for industry CC", captured_co2_carrier, 3, legacy_co2_pool)
+add_conv("gas for industry CC", captured_co2_carrier, 3, legacy_co2_pool)
+if not legacy_co2_pool:
+    add_conv("CO2 sequestration", "co2 captured", 0, True)
+    add_conv("CO2 sequestration", "co2 stored", 1, False)
 
-# add_store("co2 stored")
+
 add_store("co2 stored", "co2 stored")
 
 

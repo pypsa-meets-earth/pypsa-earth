@@ -1035,13 +1035,17 @@ def define_spatial(nodes: list, options: dict) -> SimpleNamespace:
     spatial.co2 = SimpleNamespace()
 
     if options["co2_network"]:
-        spatial.co2.nodes = nodes + " co2 stored"
+        spatial.co2.nodes = nodes + " co2 captured"
+        spatial.co2.sequestration = nodes + " co2 stored"
+        spatial.co2.injection = nodes + " CO2 sequestration"
         spatial.co2.locations = nodes
         spatial.co2.vents = nodes + " co2 vent"
         # spatial.co2.x = (n.buses.loc[list(nodes)].x.values,)
         # spatial.co2.y = (n.buses.loc[list(nodes)].y.values,)
     else:
-        spatial.co2.nodes = ["co2 stored"]
+        spatial.co2.nodes = ["co2 captured"]
+        spatial.co2.sequestration = ["co2 stored"]
+        spatial.co2.injection = ["CO2 sequestration"]
         spatial.co2.locations = ["Earth"]
         spatial.co2.vents = ["co2 vent"]
         # spatial.co2.x = (0,)
@@ -1443,23 +1447,13 @@ def add_co2(n: pypsa.Network, costs: pd.DataFrame, co2_network: bool) -> None:
         bus="co2 atmosphere",
     )
 
-    # this tracks CO2 stored, e.g. underground
+    # Captured CO2 is a transportable commodity, not a geological stock.
     n.add(
         "Bus",
         spatial.co2.nodes,
         location=spatial.co2.locations,
-        carrier="co2 stored",
-        # x=spatial.co2.x[0],
-        # y=spatial.co2.y[0],
+        carrier="co2 captured",
     )
-    """
-    co2_stored_x = n.buses.filter(like="co2 stored", axis=0).loc[:, "x"]
-    co2_stored_y = n.buses.loc[n.buses[n.buses.carrier == "co2
-    stored"].location].y.
-
-    n.buses[n.buses.carrier == "co2 stored"].x = co2_stored_x.values
-    n.buses[n.buses.carrier == "co2 stored"].y = co2_stored_y.values
-    """
 
     n.add(
         "Link",
@@ -1474,14 +1468,33 @@ def add_co2(n: pypsa.Network, costs: pd.DataFrame, co2_network: bool) -> None:
     n.links.loc[names, "sector"] = "carbon_management"
     n.links.loc[names, "subsector"] = "co2_release_to_atmosphere"
 
+    # Geological storage can receive CO2 only through an irreversible Link.
+    n.add(
+        "Bus",
+        spatial.co2.sequestration,
+        location=spatial.co2.locations,
+        carrier="co2 stored",
+    )
+    n.add(
+        "Link",
+        spatial.co2.injection,
+        bus0=spatial.co2.nodes,
+        bus1=spatial.co2.sequestration,
+        carrier="CO2 sequestration",
+        efficiency=1.0,
+        p_nom_extendable=True,
+        p_min_pu=0.0,
+    )
     n.add(
         "Store",
-        spatial.co2.nodes,
+        spatial.co2.sequestration,
         e_nom_extendable=True,
         e_nom_max=np.inf,
+        e_cyclic=False,
+        e_initial=0.0,
         capital_cost=options["co2_sequestration_cost"],
         carrier="co2 stored",
-        bus=spatial.co2.nodes,
+        bus=spatial.co2.sequestration,
     )
 
     if co2_network:
