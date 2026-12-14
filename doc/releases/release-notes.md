@@ -144,6 +144,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
 
+* Create makefile command to update pixi and conda environments [PR #2228](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2228)
+
 # PyPSA-Earth 0.10.0
 
 **New Features and Major Changes**
