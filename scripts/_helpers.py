@@ -902,6 +902,7 @@ def content_retrieve(
     headers: dict | None = None,
     max_retries: int = 3,
     backoff_factor: float = 0.3,
+    timeout: float | None = None,
 ) -> io.BytesIO:
     """
     Retrieve the content of a url with improved robustness.
@@ -923,6 +924,8 @@ def content_retrieve(
         Maximum number of retries, by default 3
     backoff_factor : float, optional
         Factor to apply between attempts, by default 0.3
+    timeout : float, optional
+        HTTP request timeout in seconds. By default no timeout is set.
     """
     if headers is None:
         ua = UserAgent()
@@ -941,7 +944,7 @@ def content_retrieve(
 
     for i in range(max_retries):
         try:
-            response = session.get(url, headers=headers, data=data)
+            response = session.get(url, headers=headers, data=data, timeout=timeout)
             response.raise_for_status()
             return io.BytesIO(response.content)
         except (

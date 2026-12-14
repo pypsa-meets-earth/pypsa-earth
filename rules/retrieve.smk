@@ -159,25 +159,6 @@ rule retrieve_potash_data:
         unpack_archive(str(input.potash_zip), output["potash_dir"])
 
 
-if config["co2"]["automatic_emission"]["enable"]:
-
-    rule retrieve_emissions:
-        input:
-            storage.http(
-                "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v60_GHG/CO2_excl_short-cycle_org_C/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
-                keep_local=True,
-            ),
-        output:
-            edgar_folder=directory("data/co2_emissions/"),
-            edgar_zip="data/co2_emissions/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
-            edgar_xlsx="data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls",
-        log:
-            "logs/" + RDIR + "retrieve_emissions.log",
-        run:
-            move(input[0], output.edgar_zip)
-            unpack_archive(output.edgar_zip, extract_dir=output.edgar_folder)
-
-
 rule retrieve_us_cities_dataset:
     output:
         us_cities="data/industry/us_cities.csv",
@@ -282,7 +263,7 @@ rule retrieve_unsd_sdmx_structure:
     input:
         downloader="scripts/download_unsd_sdmx.py",
     output:
-        UNSD_SDMX_DIR + "/structure.xml",
+        update(UNSD_SDMX_DIR + "/structure.xml"),
     params:
         directory=UNSD_SDMX_DIR,
         refresh=UNSD_REFRESH,
@@ -295,7 +276,7 @@ rule retrieve_unsd_sdmx_country:
     input:
         downloader="scripts/download_unsd_sdmx.py",
     output:
-        UNSD_SDMX_DIR + "/{unsd_area}.csv",
+        update(UNSD_SDMX_DIR + "/{unsd_area}.csv"),
     wildcard_constraints:
         unsd_area=r"[0-9]{3}",
     params:

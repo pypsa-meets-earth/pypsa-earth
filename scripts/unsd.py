@@ -3,11 +3,14 @@
 
 """Shared UNSD SDMX data loading and normalization."""
 
+import logging
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import pandas as pd
 from download_unsd_sdmx import country_to_unsd_area
+
+logger = logging.getLogger(__name__)
 
 
 def read_sdmx_labels(root, codelist_id):
@@ -194,32 +197,6 @@ def select_industry(df):
     return rows
 
 
-INDUSTRY_TRANSACTIONS = {
-    "1211": "iron and steel",
-    "1213": "chemical and petrochemical",
-    "1214A": "non-ferrous metals",
-    "1214B": "non-metallic minerals",
-    "1214C": "transport equipment",
-    "1214D": "machinery",
-    "1214E": "mining and quarrying",
-    "1214F": "food and tobacco",
-    "1214G": "paper pulp and print",
-    "1214H": "wood and wood products",
-    "1214I": "construction",
-    "1214J": "textile and leather",
-    "1214O": "other",
-}
-
-
-def select_industry(df):
-    """Select disaggregated industrial consumption without sector totals."""
-    rows = df.loc[df.transaction_code.isin(INDUSTRY_TRANSACTIONS)].copy()
-
-    rows["Transaction"] = rows.transaction_code.map(INDUSTRY_TRANSACTIONS)
-
-    return rows
-
-
 def read_commodity_parents(structure_path):
     """Read the official UNSD commodity hierarchy."""
     root = ET.parse(structure_path).getroot()
@@ -293,9 +270,6 @@ def prepare_demand_rows(
     directory, countries, year, factors, commodities, max_year_gap=0, industry=False
 ):
     """Prepare normalized and reconciled UNSD demand observations."""
-    import logging
-
-    logger = logging.getLogger(__name__)
     rows = load_unsd(directory, countries)
 
     if industry:
