@@ -263,7 +263,7 @@ rule retrieve_unsd_sdmx_structure:
     input:
         downloader="scripts/download_unsd_sdmx.py",
     output:
-        UNSD_SDMX_DIR + "/structure.xml",
+        update(UNSD_SDMX_DIR + "/structure.xml"),
     params:
         directory=UNSD_SDMX_DIR,
         refresh=UNSD_REFRESH,
@@ -276,7 +276,7 @@ rule retrieve_unsd_sdmx_country:
     input:
         downloader="scripts/download_unsd_sdmx.py",
     output:
-        UNSD_SDMX_DIR + "/{unsd_area}.csv",
+        update(UNSD_SDMX_DIR + "/{unsd_area}.csv"),
     wildcard_constraints:
         unsd_area=r"[0-9]{3}",
     params:

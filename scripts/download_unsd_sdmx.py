@@ -8,21 +8,19 @@ import csv
 import io
 import logging
 import os
-import time
 from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
 import country_converter as coco
+from _helpers import content_retrieve, get_datasource_url
 
 logger = logging.getLogger(__name__)
 
-BASE_URL = "https://data.un.org/legacy/ws/rest"
 USER_AGENT = "PyPSA-Earth/UNSD-demand"
 
 REQUIRED_COLUMNS = {
     "REF_AREA",
+    "FREQ",
     "COMMODITY",
     "TRANSACTION",
     "TIME_PERIOD",
@@ -100,51 +98,29 @@ def fetch(url, destination, kind, refresh=False):
     if kind == "data":
         headers["Accept"] = "text/csv"
 
-    request = Request(url, headers=headers)
+    content = content_retrieve(
+        url, headers=headers, backoff_factor=2.0, timeout=180
+    ).getvalue()
+    validate_content(content, kind)
 
-    last_error = None
+    temporary = destination.with_suffix(destination.suffix + ".tmp")
+    try:
+        temporary.write_bytes(content)
+        os.replace(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
 
-    for attempt in range(3):
-        try:
-            with urlopen(request, timeout=180) as response:
-                content = response.read()
-
-            validate_content(content, kind)
-
-            temporary = destination.with_suffix(destination.suffix + ".tmp")
-
-            try:
-                temporary.write_bytes(content)
-                os.replace(temporary, destination)
-            finally:
-                temporary.unlink(missing_ok=True)
-
-            logger.info(
-                "Downloaded UNSD file: %s (%s bytes)",
-                destination,
-                len(content),
-            )
-
-            return destination
-
-        except (HTTPError, URLError, TimeoutError, ValueError) as error:
-            last_error = error
-
-            if isinstance(error, HTTPError) and error.code in (400, 403, 404):
-                break
-
-            if attempt < 2:
-                time.sleep(2 ** (attempt + 1))
-
-    raise RuntimeError(f"Failed to retrieve UNSD data from {url}") from last_error
+    logger.info("Downloaded UNSD file: %s (%s bytes)", destination, len(content))
+    return destination
 
 
 def download_structure(directory, refresh=False):
     """Download the official UNSD SDMX data structure."""
     directory = Path(directory)
+    base_url = get_datasource_url("un_energy_balances_unsd")
 
     return fetch(
-        (f"{BASE_URL}/datastructure/UNSD/DSD_ENERGY/1.2" "?references=children"),
+        f"{base_url}/datastructure/UNSD/DSD_ENERGY/1.2?references=children",
         directory / "structure.xml",
         "structure",
         refresh,
@@ -159,9 +135,10 @@ def download_country(code, directory, refresh=False):
         raise ValueError(f"Invalid UN M49 country code: {code}")
 
     directory = Path(directory)
+    base_url = get_datasource_url("un_energy_balances_unsd")
 
     return fetch(
-        f"{BASE_URL}/data/UNSD,DF_UNDATA_ENERGY,1.2/A.{code}..",
+        f"{base_url}/data/UNSD,DF_UNDATA_ENERGY,1.2/A.{code}..",
         directory / f"{code}.csv",
         "data",
         refresh,
