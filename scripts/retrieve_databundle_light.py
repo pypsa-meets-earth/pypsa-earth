@@ -46,8 +46,9 @@ Each data bundle entry has the following structure:
 Depending on the country list that is asked to perform, all needed databundles are downloaded
 according to the following rules:
 
-- The bundle's tutorial flag must match the workflow's tutorial setting,
-  or be ``"any"`` to allow the bundle in both modes. Omitted flags default to false.
+- The bundle's ``tutorial`` field is used to match with the workflow's ``tutorial`` configuration parameter. The ``tutorial`` field is true for tutorial-only datasets, 
+false for datasets recommended in full-scale runs only (usually due to their high size), 
+"any" for datasets which work in any model, tutorial or full-scale. Omitted flags default to false.
 - For every data category, the most suitable bundles are downloaded by order of
   number of countries matched: for every bundles matching the category,
   the algorithm sorts the bundles by the number of countries that are matched and starts
