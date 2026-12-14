@@ -78,3 +78,25 @@ Venting from a shared CO2 bus is not assigned to a country arbitrarily.
 A country-specific carbon-management policy raises an error if its relevant
 flows have unresolved country metadata. These tags identify model activities,
 not an inventory-specific IPCC classification.
+
+### Carbon capture and shared CO2 pools
+
+Sector limits account for direct atmospheric emissions at the emitting
+component. CO2 transferred to a captured-carbon bus is not itself an
+atmospheric emission. However, the shared CO2 commodity network does not
+track the original sector of captured CO2. Allowing direct re-release
+from that network could therefore circumvent a finite producer-sector
+limit.
+
+As a conservative safeguard, when a finite policy covers a capture asset,
+direct CO2 re-release is prevented in all captured-carbon pools connected
+to that asset (including via CO2 pipelines). This also affects other
+sources sharing those pools. It does not affect disconnected pools,
+scenarios without finite relevant policies, or CO2 transport, utilisation
+and storage. This restriction is not a permanent-sequestration certificate
+or an attribution of captured CO2 to its source. Emissions from subsequent
+fuel use are accounted for at the emitting component.
+
+Finite policy entries with no matching component metadata raise an error,
+rather than being silently ignored. Matching components with zero or no
+active emissions do not require a constraint.
