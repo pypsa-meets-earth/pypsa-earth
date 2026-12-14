@@ -915,7 +915,8 @@ def base_network(
     _add_custom_line_types(n, inputs.custom_line_types)
 
     n.set_snapshots(pd.date_range(freq="h", **snapshots_config))
-    n.snapshot_weightings[:] *= 8760.0 / n.snapshot_weightings.sum()
+    weights = n.snapshot_weightings.astype(float)
+    n.snapshot_weightings = weights * (8760.0 / weights.sum())
 
     n.add("Bus", buses.index, **buses)
 

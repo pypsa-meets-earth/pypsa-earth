@@ -188,7 +188,9 @@ def prepare_network(n, solve_opts, config):
     if solve_opts.get("nhours"):
         nhours = solve_opts["nhours"]
         n.set_snapshots(n.snapshots[:nhours])
-        n.snapshot_weightings[:] = 8760.0 / nhours
+        n.snapshot_weightings = pd.DataFrame(
+            8760.0 / nhours, index=n.snapshots, columns=n.snapshot_weightings.columns
+        )
 
     if config["foresight"] == "myopic":
         add_land_use_constraint(n)
