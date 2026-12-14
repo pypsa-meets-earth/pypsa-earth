@@ -58,6 +58,12 @@ Demand scenario label (formerly the `{demand}` wildcard) lives under ``demand_da
 !!! note
  For allowed wildcard values, refer to [wildcards](../../user-guide/wildcards.md).
 
+### Agricultural final energy demand
+
+When `sector.enable.agriculture` is enabled, agricultural, forestry and fishing final energy consumption is represented using the available UNSD fuel totals for electricity, oil, gas, coal and biomass. Existing fuel-specific growth and efficiency assumptions apply; gas and coal default to zero annual change in `data/demand/growth_factors_cagr.csv` and `data/demand/efficiency_gains_cagr.csv` until country-specific projections are supplied.
+
+The model retains the projected fuel mix as fixed nodal Loads, with fossil CO2 emissions assigned to the country of consumption. Biomass demand uses the existing biomass supply and its potentials; no additional unrestricted biomass supply is created. The existing aggregate biomass fuel classification is retained. Agricultural energy consumption should not be compared directly with non-energy agricultural emissions in greenhouse gas inventories.
+
 ### Execution
 
 To run the tutorial for the sector-coupled model, you need to activate the pypsa-earth environment.

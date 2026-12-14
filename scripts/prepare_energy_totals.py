@@ -61,6 +61,17 @@ if __name__ == "__main__":
         snakemake.params.base_year
     )
 
+    # Older custom CAGR tables may not contain the newly represented fuels.
+    # A missing projection assumption leaves their historical demand unchanged.
+    for rates in (growth_factors_cagr, efficiency_gains_cagr):
+        for carrier in ("agriculture gas", "agriculture coal"):
+            if carrier not in rates.columns:
+                rates[carrier] = 0.0
+            else:
+                rates[carrier] = (
+                    rates[carrier].fillna(rates[carrier].loc["DEFAULT"]).fillna(0.0)
+                )
+
     for country in countries:
         fill_country_data(efficiency_gains_cagr, country, label="efficiency gains CAGR")
         fill_country_data(growth_factors_cagr, country, label="growth factors CAGR")

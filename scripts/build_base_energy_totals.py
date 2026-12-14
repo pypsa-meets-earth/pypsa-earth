@@ -82,7 +82,8 @@ def calc_sector(sector):
                 energy_totals_base.at[country, "agriculture electricity"] = np.nan
                 energy_totals_base.at[country, "agriculture oil"] = np.nan
                 energy_totals_base.at[country, "agriculture biomass"] = np.nan
-                # energy_totals_base.at[country, "electricity rail"] = np.nan
+                energy_totals_base.at[country, "agriculture gas"] = np.nan
+                energy_totals_base.at[country, "agriculture coal"] = np.nan
 
             elif sector == "rail":
                 energy_totals_base.at[country, "total rail"] = np.nan
@@ -249,7 +250,10 @@ def calc_sector(sector):
                     df_sector[df_sector.Commodity.isin(coal_fuels)].Quantity_TWh.sum(),
                     4,
                 )
-                # energy_totals_base.at[country, "electricity rail"] = round(df_house[(df_house.Commodity=="Electricity")].Quantity_TWh.sum(), 4)
+                energy_totals_base.at[country, "agriculture gas"] = round(
+                    df_sector[df_sector.Commodity.isin(gas_fuels)].Quantity_TWh.sum(),
+                    4,
+                )
 
             elif sector == "rail":
                 energy_totals_base.at[country, "total rail"] = round(

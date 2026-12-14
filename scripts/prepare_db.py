@@ -292,6 +292,7 @@ add_conv("home battery discharger", "hv", 1, False)
 
 add_load("ac", "hv")
 add_load("industry electricity", "hv")
+add_load("agriculture electricity", "hv", reg=True)
 
 add_gen("residential rural solar thermal collector", "heat")
 add_gen("services rural solar thermal collector", "heat")
@@ -347,6 +348,9 @@ add_conv("gas for industry CC", "co2", 2, True)
 
 
 add_load("industry oil emissions", "co2")
+add_load("agriculture oil emissions", "co2", reg=True)
+add_load("agriculture gas emissions", "co2", reg=True)
+add_load("agriculture coal emissions", "co2", reg=True)
 add_load("shipping oil emissions", "co2")
 add_load("land transport oil emissions", "co2")
 add_load("aviation oil emissions", "co2")
@@ -363,6 +367,9 @@ add_load("naphtha for industry", "oil")
 add_load("residential oil", "oil", reg=True)
 add_load("rail transport oil", "oil", reg=True)
 add_load("agriculture oil", "oil", reg=True)
+add_load("agriculture gas", "gas", reg=True)
+add_load("agriculture coal", "coal", reg=True)
+add_load("agriculture biomass", "solid biomass", reg=True)
 add_load("shipping oil", "oil", reg=True)
 add_load("land transport oil", "oil", reg=True)  # mistakenly add oil emissions
 add_load("kerosene for aviation", "oil")
