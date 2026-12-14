@@ -361,7 +361,11 @@ def prepare_IGGIELGN_data(
         | (ratio > correction_threshold_length)
         | (ratio < 1 / correction_threshold_length)
     )
-    df.update({"length": df.length_haversine.where(correct_length)})
+    df["length"] = (
+        df["length"]
+        .astype(float)
+        .mask(correct_length & df["length_haversine"].notna(), df["length_haversine"])
+    )
 
     # Convert CRS to EPSG:3857 so we can measure distances
     df = df.to_crs(epsg=3857)
