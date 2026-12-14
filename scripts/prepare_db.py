@@ -347,6 +347,7 @@ add_conv("gas for industry CC", "co2", 2, True)
 
 
 add_load("industry oil emissions", "co2")
+add_load("non-energy product emissions", "co2")
 add_load("shipping oil emissions", "co2")
 add_load("land transport oil emissions", "co2")
 add_load("aviation oil emissions", "co2")

@@ -612,6 +612,9 @@ rule build_industry_demand:  #default data
         industrial_energy_demand_per_node="resources/"
         + SECDIR
         + "demand/industrial_energy_demand_per_node_elec_s{simpl}_{clusters}_{planning_horizons}.csv",
+        non_energy_product_emissions="resources/"
+        + SECDIR
+        + "demand/non_energy_product_emissions_s{simpl}_{clusters}_{planning_horizons}.csv",
     threads: 1
     resources:
         mem_mb=1000,
@@ -720,6 +723,10 @@ rule prepare_sector_network:
         industrial_demand=branch(
             sector_enable["industry"],
             rules.build_industry_demand.output.industrial_energy_demand_per_node,
+        ),
+        non_energy_product_emissions=branch(
+            sector_enable["industry"],
+            rules.build_industry_demand.output.non_energy_product_emissions,
         ),
         energy_totals=rules.prepare_energy_totals.output.energy_totals,
         airports=branch(

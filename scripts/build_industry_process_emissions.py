@@ -59,10 +59,11 @@ def aggregate_industry_emissions(df):
         "2.A": "non-metallic minerals",
         "2.B": "chemical and petrochemical",
         "2.C": "metal industry",
+        "2.D": "non-energy product use",
     }
 
     df = df.copy()
-    df["ipcc_group"] = df["ipcc_code"].str.extract(r"^(2\.[ABC])(?:\.|$)")
+    df["ipcc_group"] = df["ipcc_code"].str.extract(r"^(2\.[ABCD])(?:\.|$)")
     df["industry_group"] = df["ipcc_group"].map(mapping)
     df = df.dropna(subset=["industry_group"])
 
@@ -229,6 +230,45 @@ def read_national_process_emissions(csv_file, country_iso3, reference_year):
     )
 
     return baseline, ammonia
+
+
+def get_non_energy_product_emissions(emissions, country_iso3, reference_year, method):
+    """Return the reported national IPCC 2.D total, without extrapolation.
+
+    National inputs must provide the category total explicitly; subcategories
+    alone may not constitute a complete inventory. Missing observations are
+    retained as NaN rather than silently interpreted as zero.
+    """
+    import logging
+    import math
+
+    country = emissions.loc[
+        emissions.country_iso3.eq(country_iso3)
+        & emissions.reference_year.eq(reference_year)
+    ]
+    if method == "edgar":
+        rows = country.loc[country.industry_group.eq("non-energy product use")]
+    elif method == "national":
+        rows = country.loc[country.ipcc_code.eq("2.D")]
+    else:
+        raise ValueError(f"Unknown process emissions method: {method}")
+
+    if len(rows) > 1:
+        raise ValueError(f"Duplicate IPCC 2.D totals for {country_iso3}.")
+
+    if rows.empty or pd.isna(rows.emissions_tco2.iloc[0]):
+        logging.getLogger(__name__).warning(
+            "No reported IPCC 2.D total for %s in %s; product-use emissions "
+            "will not be represented.",
+            country_iso3,
+            reference_year,
+        )
+        return float("nan")
+
+    value = float(rows.emissions_tco2.iloc[0])
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"Invalid IPCC 2.D emissions for {country_iso3}.")
+    return value
 
 
 def reconcile_ammonia_demand(chemical_demand, historical_inputs):

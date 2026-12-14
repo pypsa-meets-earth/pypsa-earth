@@ -59,6 +59,7 @@ if __name__ == "__main__":
         )
 
     countries = snakemake.params.countries
+    product_emissions = []
 
     if snakemake.params.industry_demand:
         _logger.info(
@@ -304,14 +305,26 @@ if __name__ == "__main__":
             import country_converter as coco
             from build_industry_process_emissions import (
                 build_process_emissions_baseline,
+                get_non_energy_product_emissions,
             )
 
             edgar_emissions = pd.read_csv(snakemake.input.process_emissions)
 
+            reference_year = int(snakemake.params.process_emissions_year)
             for country in countries:
+                iso3 = coco.convert(names=country, to="ISO3")
+                product_emissions.append(
+                    {
+                        "country": country,
+                        "reference_year": reference_year,
+                        "emissions_tco2": get_non_energy_product_emissions(
+                            edgar_emissions, iso3, reference_year, method
+                        ),
+                    }
+                )
                 baseline = build_process_emissions_baseline(
                     emissions=edgar_emissions,
-                    country_iso3=coco.convert(names=country, to="ISO3"),
+                    country_iso3=iso3,
                     base_year=int(snakemake.params.base_year),
                     growth_rates=cagr.loc[country],
                     steel_proxy=Steel_emissions.get(country, 0.0),
@@ -327,6 +340,7 @@ if __name__ == "__main__":
         if method == "national":
             import country_converter as coco
             from build_industry_process_emissions import (
+                get_non_energy_product_emissions,
                 read_national_process_emissions,
             )
 
@@ -338,11 +352,26 @@ if __name__ == "__main__":
                     "National inventory year cannot exceed the demand base year."
                 )
 
+            national_inventory = pd.read_csv(snakemake.input.national_inventory)
+
             for country in countries:
                 baseline, ammonia = read_national_process_emissions(
                     snakemake.input.national_inventory,
                     coco.convert(names=country, to="ISO3"),
                     reference_year,
+                )
+
+                product_emissions.append(
+                    {
+                        "country": country,
+                        "reference_year": reference_year,
+                        "emissions_tco2": get_non_energy_product_emissions(
+                            national_inventory,
+                            coco.convert(names=country, to="ISO3"),
+                            reference_year,
+                            method,
+                        ),
+                    }
                 )
 
                 rates = cagr.loc[country, baseline.index].astype(float)
@@ -544,3 +573,7 @@ if __name__ == "__main__":
     nodal_df.to_csv(
         snakemake.output.industrial_energy_demand_per_node, float_format="%.2f"
     )
+
+    pd.DataFrame(
+        product_emissions, columns=["country", "reference_year", "emissions_tco2"]
+    ).to_csv(snakemake.output.non_energy_product_emissions, index=False)
