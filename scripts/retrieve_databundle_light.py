@@ -82,7 +82,6 @@ import datetime as dt
 import os
 import re
 import time
-from copy import deepcopy
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -894,6 +893,7 @@ def get_best_bundles_in_snakemake(
     config: dict,
     include_categories: list | None = None,
     exclude_categories: list | None = None,
+    required_output: str | None = None,
 ) -> list:
     """
     Function to get the best bundles to download in snakemake, given the configuration file and the categories to include/exclude.
@@ -907,6 +907,9 @@ def get_best_bundles_in_snakemake(
     exclude_categories : list | None
         (Optional) Lists of config bundle categories to exclude; when empty
 
+    required_output : str, optional
+        Required output filename. Matching bundles must cover all selected countries.
+
     Returns
     -------
     list
@@ -918,6 +921,17 @@ def get_best_bundles_in_snakemake(
 
     config_bundles = load_databundle_config(config["databundles"])
 
+    if required_output is not None:
+        config_bundles = {
+            name: bundle
+            for name, bundle in config_bundles.items()
+            if set(countries).issubset(bundle["countries"])
+            and any(
+                Path(output).name == required_output
+                for output in bundle.get("output", [])
+            )
+        }
+
     bundles_to_download = get_best_bundles(
         countries,
         config_bundles,
@@ -927,45 +941,13 @@ def get_best_bundles_in_snakemake(
         exclude_categories=exclude_categories,
     )
 
-    return bundles_to_download
-
-
-def get_cutout_bundle(config: dict, cutout_name: str) -> list:
-    """Select a pre-built cutout matching the requested name and region.
-
-    A single bundle must cover the selected countries because the retrieval
-    rule produces one NetCDF file and does not merge multiple cutouts.
-    """
-    countries = set(config["countries"])
-    tutorial = config.get("tutorial", False)
-    bundles = load_databundle_config(deepcopy(config["databundles"]))
-    candidates = {
-        name: bundle
-        for name, bundle in bundles.items()
-        if bundle.get("category") == "cutouts"
-        and bundle.get("tutorial", False) == tutorial
-        and any(
-            Path(output).name == f"{cutout_name}.nc"
-            for output in bundle.get("output", [])
-        )
-    }
-    matching = {
-        name: bundle
-        for name, bundle in candidates.items()
-        if countries.issubset(bundle["countries"])
-        and _check_disabled_by_opt(bundle, config["enable"]) != ["all"]
-    }
-    if not matching:
+    if required_output is not None and not bundles_to_download:
         raise ValueError(
-            f"No enabled pre-built cutout {cutout_name!r} covers all selected "
-            f"countries: {', '.join(sorted(countries))}. "
-            "Disable retrieve_cutout and enable build_cutout to create one, "
-            "or disable both options to reuse an existing local cutout."
+            f"No enabled bundle containing {required_output!r} "
+            "covers all selected countries."
         )
 
-    # Prefer the smallest geographic coverage, as in the bundle selector.
-    name = min(matching, key=lambda key: (len(matching[key]["countries"]), key))
-    return [name]
+    return bundles_to_download
 
 
 def datafiles_retrivedatabundle(config: dict, bundles_to_download: list) -> list:

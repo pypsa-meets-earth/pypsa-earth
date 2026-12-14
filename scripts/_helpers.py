@@ -489,19 +489,8 @@ def resolve_weather_configuration(config: dict) -> dict:
     legacy_definition = cutouts.get("cutout-{year}-era5")
 
     if derive_load_year or derive_cutout:
-        try:
-            start = pd.Timestamp(config["snapshots"]["start"])
-            end = pd.Timestamp(config["snapshots"]["end"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(
-                "Automatic weather-year selection requires valid "
-                "`snapshots.start` and `snapshots.end` values."
-            ) from exc
-
-        if pd.isna(start) or pd.isna(end):
-            raise ValueError("Snapshot dates must not be missing.")
-        if end <= start:
-            raise ValueError("`snapshots.end` must be later than `snapshots.start`.")
+        start = pd.Timestamp(config["snapshots"]["start"])
+        end = pd.Timestamp(config["snapshots"]["end"])
 
         snapshot_year = start.year
         next_year = pd.Timestamp(year=snapshot_year + 1, month=1, day=1, tz=start.tz)
@@ -563,12 +552,6 @@ def resolve_weather_configuration(config: dict) -> dict:
     load_options["weather_year"] = weather_year
 
     if derive_cutout:
-        if default_cutout not in cutouts:
-            raise ValueError(
-                f"Default cutout template {default_cutout!r} requires a matching "
-                "definition under `atlite.cutouts`."
-            )
-
         cutout_config = cutouts.pop(default_cutout)
         cutout_name = default_cutout.format(
             year=snapshot_year, module=cutout_config["module"]

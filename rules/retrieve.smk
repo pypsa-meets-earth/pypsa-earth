@@ -5,7 +5,6 @@
 from retrieve_databundle_light import (
     datafiles_retrivedatabundle,
     get_best_bundles_in_snakemake,
-    get_cutout_bundle,
     get_databundle_categories,
 )
 
@@ -104,7 +103,11 @@ if config["enable"].get("retrieve_cutout", False):
     rule retrieve_cutout:
         params:
             tutorial=config["tutorial"],
-            bundles_to_download=lambda w: get_cutout_bundle(config, w.cutout),
+            bundles_to_download=lambda w: get_best_bundles_in_snakemake(
+                config,
+                include_categories=["cutouts"],
+                required_output=f"{w.cutout}.nc",
+            ),
             hydrobasins_level=[],
         input:
             check=terminate_if_cutout_exists,
