@@ -483,7 +483,10 @@ def resolve_weather_configuration(config: dict) -> dict:
     atlite_config = config["atlite"]
     configured_year = load_options["weather_year"]
     derive_load_year = configured_year == automatic
-    derive_cutout = atlite_config["default"] == automatic
+    default_cutout = atlite_config["default"]
+    cutouts = atlite_config["cutouts"]
+    derive_cutout = "{year}" in default_cutout or "{module}" in default_cutout
+    legacy_definition = cutouts.get("cutout-{year}-era5")
 
     if derive_load_year or derive_cutout:
         try:
@@ -491,7 +494,7 @@ def resolve_weather_configuration(config: dict) -> dict:
             end = pd.Timestamp(config["snapshots"]["end"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(
-                "`derive_from_snapshots` requires valid "
+                "Automatic weather-year selection requires valid "
                 "`snapshots.start` and `snapshots.end` values."
             ) from exc
 
@@ -507,33 +510,50 @@ def resolve_weather_configuration(config: dict) -> dict:
             and config["snapshots"].get("inclusive", "left") in ("both", "right")
         ):
             raise ValueError(
-                "`derive_from_snapshots` requires snapshots within a single "
+                "Automatic weather-year selection requires snapshots within a single "
                 "calendar year. January 1 of the following year is allowed "
                 "only as an exclusive end boundary."
             )
+
+    load_source = load_options["source"]
+    if load_source == "ssp":
+        warnings.warn(
+            "Load source 'ssp' is deprecated; use 'gegis' instead.",
+            FutureWarning,
+            stacklevel=2,
+        )
+        load_source = load_options["source"] = "gegis"
 
     if derive_load_year:
         weather_year = snapshot_year
     elif isinstance(configured_year, int) and not isinstance(configured_year, bool):
         weather_year = configured_year
+    elif load_source == "gegis" and isinstance(configured_year, str):
+        if re.fullmatch(r"[0-9]{4}", configured_year):
+            weather_year = int(configured_year)
+        elif re.fullmatch(r"[^/\\]+_custom", configured_year):
+            weather_year = configured_year
+        else:
+            raise ValueError(f"Invalid GEGIS weather year {configured_year!r}.")
     else:
         raise TypeError(
             "`load_options.weather_year` must be an integer or "
             f"'derive_from_snapshots', received {configured_year!r}."
         )
 
-    load_source = load_options["source"]
     if load_source == "gegis":
-        if weather_year not in {2011, 2013, 2018}:
+        if isinstance(weather_year, int) and weather_year not in {2011, 2013, 2018}:
             raise ValueError(
                 f"Weather year {weather_year} is not available for the GEGIS "
-                "load source. Supported years are 2011, 2013, and 2018."
+                "load source. Supported bundled years are 2011, 2013, and 2018. "
+                "Use a custom demand folder with a '_custom' suffix for other data."
             )
     elif load_source == "demcast":
         if not 2000 <= weather_year <= 2025:
             raise ValueError(
                 f"Weather year {weather_year} is not available for the "
-                "DemandCast load source. Supported years range from 2000 to 2025 (2025 is available for 91 countries)."
+                "DemandCast load source. Supported years range from 2000 to 2025 "
+                "(2025 is available for 91 countries)."
             )
     else:
         raise ValueError(
@@ -543,25 +563,34 @@ def resolve_weather_configuration(config: dict) -> dict:
     load_options["weather_year"] = weather_year
 
     if derive_cutout:
-        cutouts = atlite_config["cutouts"]
-        if automatic not in cutouts:
+        if default_cutout not in cutouts:
             raise ValueError(
-                "`atlite.default: derive_from_snapshots` requires a cutout "
-                "definition under `atlite.cutouts.derive_from_snapshots`."
+                f"Default cutout template {default_cutout!r} requires a matching "
+                "definition under `atlite.cutouts`."
             )
 
-        cutout_config = cutouts[automatic].copy()
-        name_template = cutout_config.pop("name_template")
-        cutout_name = name_template.format(
+        cutout_config = cutouts.pop(default_cutout)
+        cutout_name = default_cutout.format(
             year=snapshot_year, module=cutout_config["module"]
         )
         if config.get("tutorial", False):
             cutout_name += "-tutorial"
 
-        # Preserve an explicitly configured definition with the resolved name.
-        cutouts.setdefault(cutout_name, cutout_config)
-        del cutouts[automatic]
+        # Explicit settings override the template while inheriting its defaults.
+        cutouts[cutout_name] = cutout_config | cutouts.get(cutout_name, {})
         atlite_config["default"] = cutout_name
+        for technology in config.get("renewable", {}).values():
+            if technology.get("cutout") == default_cutout:
+                technology["cutout"] = cutout_name
+
+    # Older configurations may reference the former default by its explicit
+    # name without repeating the definition inherited from the defaults.
+    referenced_cutouts = {atlite_config["default"]} | {
+        tech.get("cutout") for tech in config.get("renewable", {}).values()
+    }
+    for legacy_name in ("cutout-2013-era5", "cutout-2013-era5-tutorial"):
+        if legacy_name in referenced_cutouts and legacy_definition is not None:
+            cutouts[legacy_name] = legacy_definition | cutouts.get(legacy_name, {})
 
     return config
 
@@ -570,9 +599,9 @@ def validate_cutout_configuration(config: dict) -> dict:
     """
     Validate how the resolved weather cutout is obtained.
 
-    Check whether a requested pre-built cutout is available and log an
-    informational message when the user chooses to build a cutout that
-    can already be retrieved.
+    Log when a renewable technology uses a cutout that is also available
+    for retrieval. The retrieval rule validates the requested name and
+    geographic coverage when it is actually needed.
 
     Parameters
     ----------
@@ -584,30 +613,24 @@ def validate_cutout_configuration(config: dict) -> dict:
     dict
         Unchanged configuration dictionary.
     """
-    if config.get("tutorial", False):
+    if not config["enable"].get("build_cutout", False):
         return config
-
-    build_cutout = config["enable"].get("build_cutout", False)
-    retrieve_cutout = config["enable"].get("retrieve_cutout", False)
-    cutout_name = config["atlite"]["default"]
 
     prebuilt_cutouts = {
         Path(output).stem
         for bundle in config["databundles"].values()
-        if bundle.get("category") == "cutouts" and not bundle.get("tutorial", False)
+        if bundle.get("category") == "cutouts"
+        and bundle.get("tutorial", False) == config.get("tutorial", False)
         for output in bundle.get("output", [])
         if Path(output).suffix == ".nc"
     }
-
-    if retrieve_cutout and cutout_name not in prebuilt_cutouts:
-        available_cutouts = ", ".join(sorted(prebuilt_cutouts))
-        raise ValueError(
-            f"`retrieve_cutout` is enabled, but the requested cutout `{cutout_name}` is not available as a pre-built cutout. Available pre-built cutouts: {available_cutouts}. Disable `retrieve_cutout` and enable `build_cutout`."
-        )
-
-    if build_cutout and cutout_name in prebuilt_cutouts:
+    for cutout_name in sorted(
+        {tech["cutout"] for tech in config["renewable"].values()} & prebuilt_cutouts
+    ):
         logger.info(
-            f"The requested cutout `{cutout_name}` is available as a pre-built cutout. It will still be built because `build_cutout` is enabled.",
+            "The requested cutout %s is also available for retrieval; "
+            "building it locally is enabled.",
+            cutout_name,
         )
 
     return config

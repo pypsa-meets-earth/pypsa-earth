@@ -82,6 +82,8 @@ import datetime as dt
 import os
 import re
 import time
+from copy import deepcopy
+from pathlib import Path
 from zipfile import ZipFile
 
 import geopandas as gpd
@@ -926,6 +928,44 @@ def get_best_bundles_in_snakemake(
     )
 
     return bundles_to_download
+
+
+def get_cutout_bundle(config: dict, cutout_name: str) -> list:
+    """Select a pre-built cutout matching the requested name and region.
+
+    A single bundle must cover the selected countries because the retrieval
+    rule produces one NetCDF file and does not merge multiple cutouts.
+    """
+    countries = set(config["countries"])
+    tutorial = config.get("tutorial", False)
+    bundles = load_databundle_config(deepcopy(config["databundles"]))
+    candidates = {
+        name: bundle
+        for name, bundle in bundles.items()
+        if bundle.get("category") == "cutouts"
+        and bundle.get("tutorial", False) == tutorial
+        and any(
+            Path(output).name == f"{cutout_name}.nc"
+            for output in bundle.get("output", [])
+        )
+    }
+    matching = {
+        name: bundle
+        for name, bundle in candidates.items()
+        if countries.issubset(bundle["countries"])
+        and _check_disabled_by_opt(bundle, config["enable"]) != ["all"]
+    }
+    if not matching:
+        raise ValueError(
+            f"No enabled pre-built cutout {cutout_name!r} covers all selected "
+            f"countries: {', '.join(sorted(countries))}. "
+            "Disable retrieve_cutout and enable build_cutout to create one, "
+            "or disable both options to reuse an existing local cutout."
+        )
+
+    # Prefer the smallest geographic coverage, as in the bundle selector.
+    name = min(matching, key=lambda key: (len(matching[key]["countries"]), key))
+    return [name]
 
 
 def datafiles_retrivedatabundle(config: dict, bundles_to_download: list) -> list:

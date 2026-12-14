@@ -41,7 +41,7 @@ co2:
 
 
 atlite:
-  default: cutout-2013-era5-tutorial
+  default: "cutout-{year}-era5" # Tutorial cutouts receive the -tutorial suffix
 
 renewable:
   hydro:

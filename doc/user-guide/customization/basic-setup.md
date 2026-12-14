@@ -47,12 +47,12 @@ After the initial run, it is recommended to set the retrieval of databundle and 
 
 When `build_natura_raster: false` is utilized, the exclusion raster for protected areas is sourced from the pre-compiled `data/natura.tiff` file downloaded with the databundle. Conversely, if `build_natura_raster` is set to true, the exclusion raster, delineating areas where renewables cannot be installed, is computed using the `build_natura_raster rule`.
 
-When using the weather year 2013, it is recommended to use default `build_cutout: false` because pre-compiled cutouts are automatically downloaded with `retrieve_databundle: true`.
-On contrary, when simulating a weather year other than 2013, it is crucial to set `build_cutout: true` in order to generate custom cutouts. However, it is essential to first configure the `Copernicus Climate Data Store (CDS) API`. Detailed instructions for setting up the `Copernicus API` can be found in [customization_copernicus](copernicus-data.md).
-After initial run and successful generation of custom cutouts, `build_cutout` can be switched to false to avoid reconstructing the cutout.
+For a region with an available pre-built 2013 cutout, use `retrieve_cutout: true` and `build_cutout: false`.
+When no suitable pre-built or local cutout is available, set `retrieve_cutout: false` and `build_cutout: true` to generate a custom cutout. However, it is essential to first configure the `Copernicus Climate Data Store (CDS) API`. Detailed instructions for setting up the `Copernicus API` can be found in [customization_copernicus](copernicus-data.md).
+After successfully building a cutout, disable both `build_cutout` and `retrieve_cutout` to reuse it.
 
 !!! note
-    No need to configure the `Copernicus API` if the weather year 2013 is used, as pre-compiled cutouts are automatically downloaded.
+    No CDS API credentials are required when retrieving or reusing an existing cutout.
 
 !!! tip
     Additionally, if you encounter issues with failed `retrieve_databundle`, you can use the following script to debug it through the command line interface (CLI):
@@ -94,11 +94,17 @@ Demand is aligned to snapshots by month, day, and hour. Weekdays are not preserv
 
 When deriving a year from snapshots, the range must remain within one calendar year. January 1 of the following year is accepted as an exclusive end boundary.
 
+## Use custom demand data
+
+To use custom GEGIS demand profiles, set `load_options.weather_year` to a custom identifier ending in `_custom`, for example `2013_custom`. For Nigeria with `prediction_year: 2030`, place `Africa.csv` or `Africa.nc` in `data/ssp2-2.6/2030/era5_2013_custom/`.
+
+The CSV must follow the bundled format, with semicolon-separated `region_code`, `time`, `region_name` and `Electricity demand` columns. The custom identifier selects a folder rather than a calendar year: timestamps are used directly and must cover the configured snapshots.
+
 ## Configure `atlite` section
 
 PyPSA-Earth processes historical weather data using [atlite](https://atlite.readthedocs.io/en/latest/). The selected cutout must cover the snapshot dates.
 
-Set `atlite.default: derive_from_snapshots` to format `name_template` with the snapshot year and the configured module:
+Use a cutout name template containing `{year}` as both the default name and its definition key:
 
 ```yaml
 snapshots:
@@ -111,16 +117,15 @@ load_options:
 
 atlite:
   nprocesses: 4
-  default: derive_from_snapshots
+  default: "cutout-{year}-era5"
   cutouts:
-    derive_from_snapshots:
-      name_template: "cutout-{year}-{module}"
+    "cutout-{year}-era5":
       module: era5
       dx: 0.3
       dy: 0.3
 ```
 
-This selects `cutout-2018-era5.nc`. Set `name_template` without the `.nc` extension. Tutorial runs append `-tutorial`. Automatic cutout naming uses the snapshot year independently of an explicitly selected demand year. The planning horizon remains unchanged.
+This selects `cutout-2018-era5.nc`. Specify the template without the `.nc` extension. Tutorial runs append `-tutorial`. Automatic cutout naming uses the snapshot year independently of an explicitly selected demand year. The planning horizon remains unchanged.
 
 For a custom cutout, specify its name and definition explicitly:
 
@@ -136,10 +141,10 @@ atlite:
       y: [30, 45]
 ```
 
-Explicit names and definitions are preserved, including additional named cutouts. Renewable technologies with `cutout: auto` use the resolved `atlite.default`; explicit technology-specific cutout names remain unchanged.
+An explicit cutout name and parameter definition can be used for custom cutouts, including an optional `time` range. Renewable technologies with `cutout: auto` use the resolved `atlite.default`, while explicit technology-specific cutout names remain unchanged.
 
-Enable `retrieve_cutout` to download an available pre-built cutout. Available names are read from the configured non-tutorial databundles in the `cutouts` category. To build locally, disable `retrieve_cutout` and enable `build_cutout`. Choosing to build a cutout that is also available for retrieval produces an informational log message. For an existing local cutout, both options can be disabled.
+Enable `retrieve_cutout` to download an available pre-built cutout. The retrieval rule selects a bundle matching the requested cutout name, tutorial mode and all selected countries. If several bundles match, it chooses the smallest geographic coverage. To build locally, disable `retrieve_cutout` and enable `build_cutout`. Choosing to build a cutout that is also available for retrieval produces an informational log message. For an existing local cutout, both options can be disabled.
 
-Demand-source year restrictions apply to demand profiles. The weather dataset used for the cutout must independently cover the configured snapshot dates.
+Demand data must cover the configured snapshots after any calendar alignment, while the weather dataset used to build the cutout must independently cover the actual snapshot dates. Both demand and cutout datasets are assumed to provide hourly data, consistent with the resolution of ERA5 reanalysis data.
 
 To explore additional settings, refer to the [configuration](../configuration.md) page.

@@ -294,14 +294,14 @@ def read_demcast_load(
 
 def align_demand_to_snapshots(
     demand_profiles: pd.DataFrame,
-    weather_year: int,
+    weather_year: int | str,
     snapshots: pd.DatetimeIndex,
 ) -> pd.DataFrame:
     """
     Map demand by calendar date and hour, without preserving weekdays.
 
     Use February 28 demand for February 29 snapshots if the source year
-    is not a leap year.
+    is not a leap year. Named custom profiles retain their original timestamps.
     """
     if snapshots.empty:
         raise ValueError("The configured demand snapshot range is empty.")
@@ -311,14 +311,23 @@ def align_demand_to_snapshots(
     if profiles.index.hasnans or not profiles.index.is_unique:
         raise ValueError("Demand timestamps must be valid and unique.")
 
-    source_is_leap = pd.Timestamp(year=weather_year, month=1, day=1).is_leap_year
-    leap_days = (snapshots.month == 2) & (snapshots.day == 29) & (not source_is_leap)
-    source_times = pd.DatetimeIndex(
-        [
-            timestamp.replace(year=weather_year, day=28 if fallback else timestamp.day)
-            for timestamp, fallback in zip(snapshots, leap_days)
-        ]
-    )
+    if isinstance(weather_year, str):
+        # A custom folder name identifies a dataset, not necessarily a year.
+        source_times = snapshots
+        leap_days = np.zeros(len(snapshots), dtype=bool)
+    else:
+        source_is_leap = pd.Timestamp(year=weather_year, month=1, day=1).is_leap_year
+        leap_days = (
+            (snapshots.month == 2) & (snapshots.day == 29) & (not source_is_leap)
+        )
+        source_times = pd.DatetimeIndex(
+            [
+                timestamp.replace(
+                    year=weather_year, day=28 if fallback else timestamp.day
+                )
+                for timestamp, fallback in zip(snapshots, leap_days)
+            ]
+        )
     missing = source_times.difference(profiles.index)
     if not missing.empty:
         raise ValueError(

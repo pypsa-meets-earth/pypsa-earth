@@ -181,7 +181,7 @@ base_network:
 # https://github.com/pypsa-meets-earth/pypsa-earth/issues/1724
 load_options:
   source: "gegis" # "demcast" or "gegis"
-  weather_year: derive_from_snapshots # Use an integer to select the demand weather year or derive it from snapshots
+  weather_year: derive_from_snapshots # Integer year, derive_from_snapshots, or a GEGIS *_custom folder
   prediction_year: 2030 # Valid only if "gegis" is used as source
   scale: 1 # scales all load time series, i.e. 2 doubles load
 
@@ -268,10 +268,9 @@ transformers:
 
 atlite:
   nprocesses: 4
-  default: derive_from_snapshots # Use an explicit cutout name or derive it from snapshots
+  default: "cutout-{year}-era5" # Use an explicit cutout name or a template with the snapshot year
   cutouts:
-    derive_from_snapshots:
-      name_template: "cutout-{year}-{module}" # File stem; e.g. cutout-2013-era5.nc
+    "cutout-{year}-era5": # File stem; e.g. cutout-2013-era5.nc
       module: era5
       dx: 0.3 # cutout resolution
       dy: 0.3 # cutout resolution
@@ -279,6 +278,13 @@ atlite:
       # The cutout spatial extent [x,y] is automatically set by country selection. See `countries:` option above and 'build_cutout.py'.
       # x: [-12., 35.]  # set cutout range manual, instead of automatic by boundaries of country
       # y: [33., 72]    # manual set cutout range
+    # my-custom-cutout: # Set atlite.default to this name to use a custom cutout.
+    #   module: era5
+    #   dx: 0.1
+    #   dy: 0.1
+    #   time: ["2013-01-01", "2013-12-31T23:00:00"]
+    #   x: [-12., 35.]
+    #   y: [33., 72.]
 
 renewable:
   onwind:

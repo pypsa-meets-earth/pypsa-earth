@@ -5,6 +5,7 @@
 from retrieve_databundle_light import (
     datafiles_retrivedatabundle,
     get_best_bundles_in_snakemake,
+    get_cutout_bundle,
     get_databundle_categories,
 )
 
@@ -100,16 +101,10 @@ if config["enable"].get("download_osm_data", True):
 
 if config["enable"].get("retrieve_cutout", False):
 
-    cutout_to_download = get_best_bundles_in_snakemake(
-        config, include_categories=["cutouts"]
-    )
-
-    print("Cutout to download: ", cutout_to_download)
-
     rule retrieve_cutout:
         params:
             tutorial=config["tutorial"],
-            bundles_to_download=cutout_to_download,
+            bundles_to_download=lambda w: get_cutout_bundle(config, w.cutout),
             hydrobasins_level=[],
         input:
             check=terminate_if_cutout_exists,

@@ -49,7 +49,6 @@ check_config_version(config=config)
 config = migrate_config(config)
 
 config = resolve_weather_configuration(config)
-config = validate_cutout_configuration(config)
 
 config.update({"git_commit": get_last_commit_message(".")})
 
@@ -69,6 +68,7 @@ config["scenario"]["unc"] = [
 ]
 
 config = update_cutout_config(config)
+config = validate_cutout_configuration(config)
 
 run = config.get("run", {})
 RDIR = run["name"] + "/" if run.get("name") else ""
