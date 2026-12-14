@@ -48,6 +48,8 @@ Supported sector classifications include:
 - `industry_process_emissions`
 - `transport`: `road_transport`, `non_road_rail`, `non_road_aviation`, `non_road_shipping`
 - `hydrogen`: `grid_h2`, `green_h2`, `grey_h2`, `blue_h2`
+- `fuel_supply`: `biogas_upgrading`
+- `carbon_management`: `direct_air_capture`, `co2_release_to_atmosphere`
 
 The default `co2_sector_limits.csv` is intentionally header-only.
 `co2_sector_limits.example.csv` provides an example policy.
@@ -55,3 +57,24 @@ The default `co2_sector_limits.csv` is intentionally header-only.
 For multi-country models, emitting components must be attributable to a
 country. Ambiguous direct-emitting components are not assigned arbitrarily;
 the solver raises an error if such a component is covered by an active policy.
+
+Atmospheric Link flows are counted with their signed, snapshot-dependent
+conversion factors, including CO2 uptake at an input port. Atmospheric
+Loads use their component sign. These flows are integrated using storage
+snapshot weights, consistently with the atmospheric CO2 Store; the annual
+policy limit is scaled by the objective-weighted model duration, as for the
+global CO2 limit. Only active components are included.
+
+Direct emissions from tagged electricity Generators use the same carrier
+emission factors, efficiencies and generator snapshot weights as PyPSA's
+global primary-energy constraint. Fuel supply Generators are not classified
+as electricity production.
+
+The policy covers tagged atmospheric Links and Loads and direct electricity
+Generator emissions, not every term of the global primary-energy constraint.
+Carbon-management and biogas-upgrading flows have separate sector tags:
+their negative emissions do not offset another sector's policy limit.
+Venting from a shared CO2 bus is not assigned to a country arbitrarily.
+A country-specific carbon-management policy raises an error if its relevant
+flows have unresolved country metadata. These tags identify model activities,
+not an inventory-specific IPCC classification.

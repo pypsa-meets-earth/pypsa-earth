@@ -18,3 +18,8 @@ year,country,sector,subsector,limit_tco2_per_year
 2020,US,hydrogen,green_h2,inf
 2020,US,hydrogen,grey_h2,inf
 2020,US,hydrogen,blue_h2,inf
+2020,US,fuel_supply,,inf
+2020,US,fuel_supply,biogas_upgrading,inf
+2020,US,carbon_management,,inf
+2020,US,carbon_management,direct_air_capture,inf
+2020,US,carbon_management,co2_release_to_atmosphere,inf

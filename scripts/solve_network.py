@@ -983,35 +983,32 @@ def add_co2_sequestration_limit(n, sns):
     n.model.add_constraints(lhs <= rhs, name=f"GlobalConstraint-{name}")
 
 
-def _co2_factor_for_links(n, link_names):
-    """Return the direct atmospheric CO2 factor for each link."""
+def _co2_factor_for_links(n, link_names, snapshots):
+    """Return signed, snapshot-dependent atmospheric CO2 factors for Links."""
     links = n.links.loc[link_names]
-    factor = pd.Series(0.0, index=link_names)
+    factor = pd.DataFrame(0.0, index=snapshots, columns=link_names)
 
-    bus_cols = sorted(
-        (
-            col
-            for col in links.columns
-            if col.startswith("bus") and col[3:].isdigit() and int(col[3:]) >= 1
-        ),
-        key=lambda col: int(col[3:]),
-    )
-
-    for bus_col in bus_cols:
-        port = int(bus_col[3:])
-        eff_col = "efficiency" if port == 1 else f"efficiency{port}"
-
-        hit = links[bus_col].eq("co2 atmosphere")
-        if not hit.any():
+    for bus_col in links.columns:
+        if not (bus_col.startswith("bus") and bus_col[3:].isdigit()):
             continue
 
-        if eff_col not in links.columns:
-            raise KeyError(
-                f"Missing '{eff_col}' for links connected to co2 atmosphere "
-                f"through '{bus_col}'."
-            )
+        names = links.index[links[bus_col].eq("co2 atmosphere")]
+        if names.empty:
+            continue
 
-        factor.loc[hit] += links.loc[hit, eff_col].fillna(0.0)
+        port = int(bus_col[3:])
+        if port == 0:
+            # Positive input dispatch removes CO2 from the atmospheric bus.
+            factor.loc[:, names] -= 1.0
+            continue
+
+        attr = "efficiency" if port == 1 else f"efficiency{port}"
+        efficiency = n.get_switchable_as_dense(
+            "Link", attr, snapshots=snapshots, inds=names
+        )
+        if not np.isfinite(efficiency.to_numpy()).all():
+            raise ValueError(f"Invalid {attr} for atmospheric Links.")
+        factor.loc[:, names] += efficiency
 
     return factor
 
@@ -1101,8 +1098,20 @@ def add_co2_sector_limits(n, policy_file, snapshots, planning_horizon):
         )
         return
 
-    weight = n.snapshot_weightings.generators.loc[snapshots]
-    Nyears = weight.sum() / 8760.0
+    # Atmospheric flows change the CO2 Store using storage snapshot weights.
+    weight = n.snapshot_weightings.stores.loc[snapshots]
+    Nyears = n.snapshot_weightings.objective.loc[snapshots].sum() / 8760.0
+    if not np.isfinite(weight).all() or weight.lt(0).any():
+        raise ValueError("Invalid atmospheric CO2 snapshot weights.")
+    if not np.isfinite(Nyears) or Nyears <= 0:
+        raise ValueError("Invalid duration for annual CO2 policy.")
+
+    atmospheric_ports = [
+        col for col in n.links.columns if col.startswith("bus") and col[3:].isdigit()
+    ]
+    atmospheric_links = n.links[atmospheric_ports].eq("co2 atmosphere").any(axis=1)
+    active_link_mask = n.components["Link"].get_active_assets() & atmospheric_links
+    active_load_mask = n.components["Load"].get_active_assets()
 
     link_country = (
         n.links.get(
@@ -1162,6 +1171,31 @@ def add_co2_sector_limits(n, policy_file, snapshots, planning_horizon):
         .str.strip()
     )
 
+    # Direct Generator emissions follow PyPSA's primary-energy convention.
+    generator_factor = n.generators.carrier.map(n.carriers.co2_emissions).fillna(0.0)
+    active_generators = n.components[
+        "Generator"
+    ].get_active_assets() & generator_factor.ne(0)
+    generator_country = (
+        n.generators.get("country", pd.Series("", index=n.generators.index))
+        .fillna("")
+        .astype(str)
+        .str.strip()
+        .str.upper()
+    )
+    generator_sector = (
+        n.generators.get("sector", pd.Series("", index=n.generators.index))
+        .fillna("")
+        .astype(str)
+        .str.strip()
+    )
+    generator_subsector = (
+        n.generators.get("subsector", pd.Series("", index=n.generators.index))
+        .fillna("")
+        .astype(str)
+        .str.strip()
+    )
+
     for policy in co2_policy.itertuples(index=False):
         country = policy.country
         sector = policy.sector
@@ -1189,20 +1223,41 @@ def add_co2_sector_limits(n, policy_file, snapshots, planning_horizon):
             )
             continue
 
-        unresolved_link_mask = link_country.eq("") & link_sector.eq(sector)
+        unresolved_link_mask = (
+            link_country.eq("") & link_sector.eq(sector) & active_link_mask
+        )
         unresolved_load_mask = (
             load_country.eq("")
             & load_sector.eq(sector)
             & n.loads.bus.eq("co2 atmosphere")
+            & active_load_mask
         )
 
         if subsector:
             unresolved_link_mask &= link_subsector.eq(subsector)
             unresolved_load_mask &= load_subsector.eq(subsector)
 
+        generator_mask = active_generators & generator_sector.eq(sector)
+        if subsector:
+            generator_mask &= generator_subsector.eq(subsector)
+        unresolved_generators = n.generators.index[
+            generator_mask & generator_country.eq("")
+        ]
+        if not unresolved_generators.empty:
+            raise ValueError(
+                f"Cannot apply CO2 policy '{label}' for {planning_horizon}: "
+                "direct-emitting Generators lack country metadata: "
+                + ", ".join(unresolved_generators.astype(str))
+            )
+        generator_names = n.generators.index[
+            generator_mask & generator_country.eq(country)
+        ]
+
         unresolved_links = n.links.index[unresolved_link_mask]
-        unresolved_factor = _co2_factor_for_links(n, unresolved_links)
-        unresolved_emitters = unresolved_factor[unresolved_factor != 0].index
+        unresolved_factor = _co2_factor_for_links(n, unresolved_links, snapshots)
+        unresolved_emitters = unresolved_factor.columns[
+            unresolved_factor.ne(0).any(axis=0)
+        ]
 
         if not unresolved_emitters.empty:
             raise ValueError(
@@ -1219,11 +1274,12 @@ def add_co2_sector_limits(n, policy_file, snapshots, planning_horizon):
                 + ", ".join(unresolved_loads.astype(str))
             )
 
-        link_mask = link_country.eq(country) & link_sector.eq(sector)
+        link_mask = link_country.eq(country) & link_sector.eq(sector) & active_link_mask
         load_mask = (
             load_country.eq(country)
             & load_sector.eq(sector)
             & n.loads.bus.eq("co2 atmosphere")
+            & active_load_mask
         )
 
         if subsector:
@@ -1233,8 +1289,8 @@ def add_co2_sector_limits(n, policy_file, snapshots, planning_horizon):
         link_names = n.links.index[link_mask]
         load_names = n.loads.index[load_mask]
 
-        factor = _co2_factor_for_links(n, link_names)
-        active_links = factor[factor != 0].index
+        factor = _co2_factor_for_links(n, link_names, snapshots)
+        active_links = factor.columns[factor.ne(0).any(axis=0)]
 
         if load_names.empty:
             fixed_emissions = 0.0
@@ -1242,11 +1298,16 @@ def add_co2_sector_limits(n, policy_file, snapshots, planning_horizon):
             p_load = n.get_switchable_as_dense(
                 "Load", "p_set", snapshots=snapshots, inds=load_names
             )
-            fixed_emissions = -(p_load.mul(weight, axis=0)).sum().sum()
+            fixed_emissions = (
+                p_load.mul(n.loads.loc[load_names, "sign"], axis=1)
+                .mul(weight, axis=0)
+                .sum()
+                .sum()
+            )
 
         rhs = limit * Nyears
 
-        if active_links.empty:
+        if active_links.empty and generator_names.empty:
             if load_names.empty:
                 logger.warning(
                     f"No direct CO2 emissions matched policy '{label}' "
@@ -1268,24 +1329,39 @@ def add_co2_sector_limits(n, policy_file, snapshots, planning_horizon):
             )
             continue
 
-        p_link = n.model["Link-p"].sel(
-            snapshot=snapshots,
-            name=active_links,
-        )
+        lhs = 0.0
+        if not active_links.empty:
+            p_link = n.model["Link-p"].sel(snapshot=snapshots, name=active_links)
+            link_factor = xr.DataArray(
+                factor.loc[:, active_links].to_numpy(),
+                dims=["snapshot", "name"],
+                coords={"snapshot": snapshots, "name": active_links},
+            )
+            snapshot_weight = xr.DataArray(
+                weight.to_numpy(),
+                dims=["snapshot"],
+                coords={"snapshot": snapshots},
+            )
+            lhs = (p_link * link_factor * snapshot_weight).sum()
 
-        link_factor = xr.DataArray(
-            factor.loc[active_links].to_numpy(),
-            dims=["name"],
-            coords={"name": active_links},
-        )
-
-        snapshot_weight = xr.DataArray(
-            weight.to_numpy(),
-            dims=["snapshot"],
-            coords={"snapshot": snapshots},
-        )
-
-        lhs_link = (p_link * link_factor * snapshot_weight).sum()
+        if not generator_names.empty:
+            efficiency = n.get_switchable_as_dense(
+                "Generator", "efficiency", snapshots=snapshots, inds=generator_names
+            )
+            if (
+                not np.isfinite(efficiency.to_numpy()).all()
+                or efficiency.le(0).any().any()
+            ):
+                raise ValueError(
+                    f"Invalid Generator efficiency for CO2 policy '{label}'."
+                )
+            emissions = efficiency.rdiv(
+                generator_factor.loc[generator_names], axis=1
+            ).mul(n.snapshot_weightings.generators.loc[snapshots], axis=0)
+            p_generator = n.model["Generator-p"].sel(
+                snapshot=snapshots, name=generator_names
+            )
+            lhs = lhs + (p_generator * emissions).sum()
 
         constraint_label = re.sub(
             r"[^0-9A-Za-z_]+",
@@ -1298,7 +1374,7 @@ def add_co2_sector_limits(n, policy_file, snapshots, planning_horizon):
         )
 
         n.model.add_constraints(
-            lhs_link + fixed_emissions <= rhs,
+            lhs + fixed_emissions <= rhs,
             name=f"co2_{constraint_label}_limit",
         )
 

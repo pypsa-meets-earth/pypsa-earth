@@ -1264,6 +1264,9 @@ def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
         efficiency2=-costs.at["gas", "CO2 intensity"],
         p_nom_extendable=True,
     )
+    names = n.links.index[n.links.carrier.eq("biogas to gas")]
+    n.links.loc[names, "sector"] = "fuel_supply"
+    n.links.loc[names, "subsector"] = "biogas_upgrading"
 
     if options["biomass_transport"]:
         # TODO add biomass transport costs
@@ -1467,6 +1470,9 @@ def add_co2(n: pypsa.Network, costs: pd.DataFrame, co2_network: bool) -> None:
         efficiency=1.0,
         p_nom_extendable=True,
     )
+    names = n.links.index[n.links.carrier.eq("co2 vent")]
+    n.links.loc[names, "sector"] = "carbon_management"
+    n.links.loc[names, "subsector"] = "co2_release_to_atmosphere"
 
     n.add(
         "Store",
@@ -1677,6 +1683,23 @@ def _assign_sector_link_countries(n):
             "without country-specific buses in a multi-country network.",
             len(unresolved),
         )
+
+
+def _assign_sector_generator_metadata(n):
+    """Tag direct electricity Generator emissions, not upstream fuel supply."""
+    electricity_buses = n.buses.index[n.buses.carrier.isin(["AC", "DC", "low voltage"])]
+    emission_factor = n.generators.carrier.map(n.carriers.co2_emissions).fillna(0.0)
+    names = n.generators.index[
+        n.generators.bus.isin(electricity_buses) & emission_factor.ne(0)
+    ]
+    if names.empty:
+        return
+
+    n.generators.loc[names, "sector"] = "power_and_heat_generation"
+    n.generators.loc[names, "subsector"] = "power"
+    n.generators.loc[names, "country"] = n.generators.loc[names, "bus"].map(
+        lambda bus: _get_bus_country(n, bus)
+    )
 
 
 def _assign_sector_load_countries(n):
@@ -3313,6 +3336,9 @@ def add_dac(n: pypsa.Network, costs: pd.DataFrame) -> None:
         p_nom_extendable=True,
         lifetime=costs.at["direct air capture", "lifetime"],
     )
+    names = n.links.index[n.links.carrier.eq("DAC")]
+    n.links.loc[names, "sector"] = "carbon_management"
+    n.links.loc[names, "subsector"] = "direct_air_capture"
 
 
 def add_services(
@@ -4350,6 +4376,7 @@ if __name__ == "__main__":
     sanitize_carriers(n, snakemake.config)
     sanitize_locations(n)
     _assign_sector_link_countries(n)
+    _assign_sector_generator_metadata(n)
     _assign_sector_load_countries(n)
 
     n.export_to_netcdf(snakemake.output.network)
