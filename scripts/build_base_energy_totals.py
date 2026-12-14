@@ -24,6 +24,27 @@ _logger = logging.getLogger(__name__)
 pd.options.mode.chained_assignment = None
 
 
+def aggregate_non_energy_uses(rows, fuel_groups):
+    """Aggregate observed non-energy consumption by carrier in TWh.
+
+    Material inputs must retain their original fuel identity. A missing
+    transaction is not evidence that a country's non-energy use is zero.
+    """
+    totals = pd.Series(
+        np.nan, index=[f"non energy {fuel}" for fuel in fuel_groups], dtype=float
+    )
+    if rows.empty:
+        return totals
+
+    for fuel, commodities in fuel_groups.items():
+        values = rows.loc[rows.Commodity.isin(commodities), "Quantity_TWh"]
+        totals[f"non energy {fuel}"] = (
+            values.sum(skipna=False) if not values.empty else 0.0
+        )
+
+    return totals.round(4)
+
+
 def calc_sector(sector):
     for country in countries:
         # print(country, sector)
@@ -328,34 +349,8 @@ def calc_sector(sector):
                     4,
                 )
             elif sector == "non energy use":
-                if snakemake.params.shift_coal_to_elec:
-                    condition = (df_sector.Commodity == "Electricity") | (
-                        df_sector.Commodity.isin(coal_fuels)
-                    )
-                else:
-                    condition = df_sector.Commodity == "Electricity"
-
-                energy_totals_base.at[country, "non energy electricity"] = round(
-                    df_sector[condition].Quantity_TWh.sum(), 4
-                )
-
-                energy_totals_base.at[country, "non energy oil"] = round(
-                    df_sector[df_sector.Commodity.isin(oil_fuels)].Quantity_TWh.sum(), 4
-                )
-                energy_totals_base.at[country, "non energy biomass"] = round(
-                    df_sector[
-                        df_sector.Commodity.isin(biomass_fuels)
-                    ].Quantity_TWh.sum(),
-                    4,
-                )
-                energy_totals_base.at[country, "non energy gas"] = round(
-                    df_sector[df_sector.Commodity.isin(gas_fuels)].Quantity_TWh.sum(),
-                    4,
-                )
-                energy_totals_base.at[country, "non energy heat"] = round(
-                    df_sector[df_sector.Commodity.isin(heat)].Quantity_TWh.sum(),
-                    4,
-                )
+                totals = aggregate_non_energy_uses(df_sector, non_energy_fuels)
+                energy_totals_base.loc[country, totals.index] = totals
             else:
                 print("wrong sector")
 
@@ -478,6 +473,17 @@ if __name__ == "__main__":
         heat,
         electricity,
     ) = aggregate_fuels("industry")
+
+    non_energy_fuels = {
+        "electricity": electricity,
+        "oil": oil_fuels,
+        "biomass": biomass_fuels,
+        "gas": gas_fuels,
+        "coal": coal_fuels,
+        "heat": heat,
+    }
+    for fuel in non_energy_fuels:
+        energy_totals_base[f"non energy {fuel}"] = np.nan
 
     other_energy = [
         "consumption not elsewhere specified (other)",
