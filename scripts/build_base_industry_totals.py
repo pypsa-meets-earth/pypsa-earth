@@ -13,6 +13,12 @@ from pathlib import Path
 import country_converter as coco
 import pandas as pd
 from _helpers import aggregate_fuels, get_conv_factors, read_csv_nafix
+from industrial_fuel_data import (
+    FLOW_COLUMNS,
+    build_secondary_fuel_flows,
+    industrial_demand_by_commodity,
+    secondary_fuel_balance,
+)
 from unsd import prepare_demand_rows, select_industry
 
 # def calc_industry_base(df):
@@ -69,7 +75,9 @@ def create_industry_base_totals(df):
         print(
             "unspecified industries are not included, check thoroughly as values sometimes significant for some countries"
         )
-        industry_totals_base.drop("other", axis=1)
+        industry_totals_base = industry_totals_base.drop(
+            columns="other", errors="ignore"
+        )
 
     industry_totals_base = industry_totals_base.rename(
         columns={"paper, pulp and print": "paper pulp and print"}
@@ -214,3 +222,21 @@ if __name__ == "__main__":
 
     # Export the industry totals dataframe
     industry_totals_base.to_csv(snakemake.output["base_industry_totals"])
+
+    # Preserve the commodity observations used by the aggregated demand.
+    industrial_demand_by_commodity(df_yr, include_other).to_csv(
+        snakemake.output["industrial_demand_by_commodity"], index=False
+    )
+
+    # Do not infer unreported production or mix reference years for balances.
+    secondary_flows = (
+        build_secondary_fuel_flows(
+            Path(sdmx_structure).parent, countries, year, fuels_conv_toTWh
+        )
+        if sdmx_structure
+        else pd.DataFrame(columns=FLOW_COLUMNS)
+    )
+    secondary_flows.to_csv(snakemake.output["secondary_fuel_flows"], index=False)
+    secondary_fuel_balance(secondary_flows).to_csv(
+        snakemake.output["secondary_fuel_balance"], index=False
+    )

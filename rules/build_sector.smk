@@ -535,6 +535,7 @@ rule build_base_industry_totals:  #default data
         unsd_sdmx_structure=UNSD_STRUCTURE,
         unsd_sdmx_data=UNSD_COUNTRY_FILES,
         unsd_helpers="scripts/unsd.py",
+        industrial_fuel_helpers="scripts/industrial_fuel_data.py",
         unsd_export_path=[] if UNSD_SDMX else "data/demand/unsd/data/",
         energy_totals_base=rules.build_base_energy_totals.output.energy_totals_base,
         transactions_path="data/unsd_transactions.csv",
@@ -542,6 +543,15 @@ rule build_base_industry_totals:  #default data
         base_industry_totals="resources/"
         + SECDIR
         + "demand/base_industry_totals_{planning_horizons}.csv",
+        industrial_demand_by_commodity="resources/"
+        + SECDIR
+        + "demand/industrial_demand_by_commodity_{planning_horizons}.csv",
+        secondary_fuel_flows="resources/"
+        + SECDIR
+        + "demand/secondary_fuel_flows_{planning_horizons}.csv",
+        secondary_fuel_balance="resources/"
+        + SECDIR
+        + "demand/secondary_fuel_balance_{planning_horizons}.csv",
     threads: 1
     resources:
         mem_mb=1000,
