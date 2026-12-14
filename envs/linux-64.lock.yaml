@@ -13,7 +13,7 @@ channels:
 - bioconda
 - gurobi
 dependencies:
-- _openmp_mutex=4.5=8_kmp_llvm
+- _openmp_mutex=4.5=20_gnu
 - _python_abi3_support=1.0=hd8ed1ab_3
 - adwaita-icon-theme=51.0=unix_0
 - affine=3.0.1=pyhecae5ae_0

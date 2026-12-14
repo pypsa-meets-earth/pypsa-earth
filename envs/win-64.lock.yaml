@@ -328,7 +328,6 @@ dependencies:
 - nh3=0.3.8=hfbf3f3a_0
 - nlohmann_json=3.12.0=h5112557_2
 - nodeenv=1.12.0=pyhd8ed1ab_0
-- nomkl=1.0=h5ca1d4c_0
 - notebook=7.6.2=pyhcf101f3_0
 - notebook-shim=0.2.4=pyhd8ed1ab_1
 - numba=0.68.1=py313h927ade5_1
