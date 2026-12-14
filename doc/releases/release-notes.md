@@ -160,7 +160,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Enable support of Snakemake 8+ [PR #2032](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2032)
 
-* Migrate workflow scripts to pandas 3 [PR #2058](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2058)
+* Migrate workflow scripts to pandas 3 and atlite 0.8.0 [PR #2058](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2058)
 
 **Minor Changes and bug-fixing**
 
