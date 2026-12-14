@@ -10,7 +10,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
-* Account separately for inventory-based IPCC 2.D non-energy product-use emissions without assuming industrial carbon capture eligibility.
+* Account separately for inventory-based IPCC 2.D non-energy product-use emissions without assuming industrial carbon capture eligibility [PR #2222](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2222)
 
 * Add inventory-based industrial process emissions using EDGAR or national inventories, with industry-specific projections and optional historical ammonia reconciliation, preserving the legacy methodology as default [PR #2197](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2197)
 
