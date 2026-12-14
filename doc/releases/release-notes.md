@@ -10,6 +10,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Preserve industrial commodity demand and reported secondary-fuel energy flows and balance diagnostics alongside aggregated industrial demand [PR #2225](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2225)
+
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
@@ -29,6 +31,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Add option to fill missing hydro technologies [PR #1989](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1989)
 
 **Minor Changes and bug-fixing**
+
+* Add UNSD SDMX API support for sectoral energy demand [PR #2160](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2160)
 
 * Preserve plant-specific fuel-efficiency corrections when updating the marginal costs of existing generators across planning horizons. [PR #2207](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2207)
 
