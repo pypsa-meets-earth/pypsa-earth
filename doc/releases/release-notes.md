@@ -10,7 +10,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
-* Preserve industrial commodity demand and reported secondary-fuel energy flows and balance diagnostics alongside aggregated industrial demand.
+* Preserve industrial commodity demand and reported secondary-fuel energy flows and balance diagnostics alongside aggregated industrial demand [PR #2225](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2225)
 
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
 
