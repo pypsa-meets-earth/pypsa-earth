@@ -19,7 +19,7 @@ from industrial_fuel_data import (
     industrial_demand_by_commodity,
     secondary_fuel_balance,
 )
-from unsd import prepare_demand_rows, select_industry
+from unsd import convert_to_twh, prepare_demand_rows, select_industry
 
 # def calc_industry_base(df):
 
@@ -30,31 +30,12 @@ def calculate_end_values(df):
 
 def create_industry_base_totals(df):
     if "Quantity_TWh" not in df.columns:
-        # Converting values of mass (ktons) to energy (TWh)
-        index_mass = df.loc[df["Unit"] == "Metric tons,  thousand"].index
-        df.loc[index_mass, "Quantity_TWh"] = df.loc[index_mass].apply(
-            lambda x: x["Quantity"]
-            * fuels_conv_toTWh.get(x["Commodity"], float("nan")),
-            axis=1,
-        )
-
-        # Converting values of energy (GWh) to energy (TWh)
-        index_energy = df[df["Unit"] == "Kilowatt-hours, million"].index
-        df.loc[index_energy, "Quantity_TWh"] = df.loc[index_energy].apply(
-            lambda x: x["Quantity"] / 1e3, axis=1
-        )
-
-        # Converting values of energy (TJ) to energy (TWh)
-        index_energy_TJ = df[df["Unit"] == "Terajoules"].index
-        df.loc[index_energy_TJ, "Quantity_TWh"] = df.loc[index_energy_TJ].apply(
-            lambda x: x["Quantity"] / 3600, axis=1
-        )
-
-        # Converting values of volume (thousand m3) to energy (TWh)
-        index_volume = df[df["Unit"] == "Cubic metres, thousand"].index
-        df.loc[index_volume, "Quantity_TWh"] = df.loc[index_volume].apply(
-            lambda x: x["Quantity"] * fuels_conv_toTWh[x["Commodity"]], axis=1
-        )
+        # Legacy industry data allow missing mass factors but not volume factors.
+        volume = df.loc[df.Unit.eq("Cubic metres, thousand"), "Commodity"]
+        missing = set(volume) - fuels_conv_toTWh.keys()
+        if missing:
+            raise KeyError(f"Missing fuel conversion factors: {sorted(missing)}")
+        df["Quantity_TWh"] = convert_to_twh(df, fuels_conv_toTWh)["Quantity_TWh"]
 
     df["carrier"] = df["Commodity"].map(fuel_dict)
 
