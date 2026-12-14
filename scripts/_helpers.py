@@ -1664,7 +1664,7 @@ def create_network_topology(
 
     candidates = pd.concat(
         [n.lines[ln_attrs], n.links.loc[n.links.carrier == "DC", lk_attrs]]
-    ).fillna(0)
+    ).fillna({"length": 0.0, "underwater_fraction": 0.0})
 
     positive_order = candidates.bus0 < candidates.bus1
     candidates_p = candidates[positive_order]
