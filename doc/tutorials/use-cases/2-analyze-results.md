@@ -92,7 +92,7 @@ Before diving into numbers it helps to know what you are looking at. A PyPSA `Ne
 |---|---|---|
 | `Bus` | `n.buses` | Electrical nodes with one per cluster in our 10-node model |
 | `Line` | `n.lines` | AC transmission lines between buses |
-| `Generator` | `n.generators` | Power plants: coal, gas, wind, solar, run-of-river (ror) |
+| `Generator` | `n.generators` | Power plants: coal, gas, wind, solar, run-of-river (run_of_river) |
 | `Load` | `n.loads` | Electricity demand at each bus |
 | `StorageUnit` | `n.storage_units` | Technologies with a coupled power/energy ratio (PHS) |
 | `Store` | `n.stores` | Energy storage (batteries, H₂) capacity in MWh; charging and discharging via `Link`s |
@@ -234,7 +234,7 @@ coal          11.7 GW
 onwind         6.2 GW
 CCGT           2.4 GW
 oil            1.1 GW
-ror            0.1 GW
+run_of_river            0.1 GW
 offwind-ac     0.0 GW
 offwind-dc     0.0 GW
 ```
@@ -253,7 +253,7 @@ Capacities tell you what *could* run, dispatch tells you what *did* run.
 
 The key calculation is: multiply each component's dispatch time series by so called the snapshot weights which contain a value of the time steps, then sum over the whole year, then group by carrier.
 
-PyPSA-Earth splits hydro across two component types: **run-of-river** plants are `Generator`s with carrier `ror`, while **reservoir and dam** plants are `StorageUnit`s with carrier `hydro`. A generation tally that only reads `n.generators_t.p` will miss the latter.
+PyPSA-Earth splits hydro across two component types: **run-of-river** plants are `Generator`s with carrier `run_of_river`, while **reservoir and dam** plants are `StorageUnit`s with carrier `reservoir`. A generation tally that only reads `n.generators_t.p` will miss the latter.
 
 ```python
 gen_mwh = (
@@ -282,8 +282,8 @@ carrier
 coal             62.5 TWh
 solar            25.4 TWh
 onwind           14.8 TWh
-hydro             2.8 TWh
-ror               0.8 TWh
+reservoir             2.8 TWh
+run_of_river               0.8 TWh
 CCGT              0.6 TWh
 load shedding     0.0 TWh
 offwind-ac        0.0 TWh
@@ -291,7 +291,7 @@ offwind-dc        0.0 TWh
 oil               0.0 TWh
 ```
 
-Together, `ror` and `hydro` supply about **3.6 TWh**.
+Together, `run_of_river` and `reservoir` supply about **3.6 TWh**.
 
 ![Kazakhstan's annual generation](https://raw.githubusercontent.com/pypsa-meets-earth/documentation/main/doc/img/kz_annual_generation.png)
 
@@ -331,10 +331,10 @@ For our Kazakhstan run:
 
 ```
 carrier
-ror              0.704262
+run_of_river              0.704262
 coal             0.246406
 onwind           0.240277
-hydro            0.135637
+reservoir            0.135637
 solar            0.096808
 CCGT             0.025536
 load shedding    0.000000
@@ -399,7 +399,7 @@ The **Model** column uses **optimal capacity** (`p_nom_opt`) from the baseline r
 | Biofuels | 7 | 37 | 10 | 35 | 5 | — |
 
 
-Model **gas** maps to `CCGT` generators; **hydro** combines run-of-river (`ror`) and reservoir (`hydro` storage units).
+Model **gas** maps to `CCGT` generators; **hydro** combines run-of-river (`run_of_river`) and reservoir (`reservoir` storage units).
 
 ### What the comparison shows
 

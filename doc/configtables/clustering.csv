@@ -10,11 +10,11 @@ simplify_network,,,
 -- s_threshold_fetch_isolated,[-],positive number,Isolated networks are merged into a backbone network of a respective country if the network load comprises a share of the national load less than p_threshold_fetch_isolated.
 -- to_substations,bool,"{True, False}",False: network is simplified to nodes with positive or negative power injection (i.e. substations or offwind connections).
 -- algorithm,,"{hac, kmeans, modularity}","Clustering algorithm used in the simplify_network rule. Options available are Hierarchical Agglomerative Clustering (HAC), k-means, or greedy modularity."
--- feature,,"Str in the format ‘carrier1+carrier2+...+carrierN-X’, where CarrierI can be from {‘solar’, ‘onwind’, ‘offwind’, ‘ror’} and X is one of {‘cap’, ‘time’}. Examples: solar+offwind-cap, solar-time",Only for Hierarchical Agglomerative Clustering (HAC). Feature(s) used to do the clustering.
+-- feature,,"Str in the format ‘carrier1+carrier2+...+carrierN-X’, where CarrierI can be from {‘solar’, ‘onwind’, ‘offwind’, ‘run_of_river’} and X is one of {‘cap’, ‘time’}. Examples: solar+offwind-cap, solar-time",Only for Hierarchical Agglomerative Clustering (HAC). Feature(s) used to do the clustering.
 cluster_network,,,
 -- exclude_carriers,,"List of Str like [ 'solar', 'onwind'] or empty list []",Carriers not considered in the cluster_network rule. Can be any set of carriers (conventional or renewable).
 -- algorithm,,"{hac, kmeans}",Clustering algorithm used in the cluster_network rule. Options available are Hierarchical Agglomerative Clustering (HAC) or k-means.
--- feature,,"Str in the format ‘carrier1+carrier2+...+carrierN-X’, where CarrierI can be from {‘solar’, ‘onwind’, ‘offwind’, ‘ror’} and X is one of {‘cap’, ‘time’}. Examples: solar+offwind-cap, solar-time",Only for Hierarchical Agglomerative Clustering (HAC). Feature(s) used to do the clustering.
+-- feature,,"Str in the format ‘carrier1+carrier2+...+carrierN-X’, where CarrierI can be from {‘solar’, ‘onwind’, ‘offwind’, ‘run_of_river’} and X is one of {‘cap’, ‘time’}. Examples: solar+offwind-cap, solar-time",Only for Hierarchical Agglomerative Clustering (HAC). Feature(s) used to do the clustering.
 aggregation_strategies,,,
 -- generators,,,
 -- -- p_nom,,"{min, mean, max, sum}","Indicates how the p_nom of the aggregated generator is computed from the original p_nom values. For example, if sum, then all values within each cluster are summed to represent the new generator."

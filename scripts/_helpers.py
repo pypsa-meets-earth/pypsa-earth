@@ -455,6 +455,19 @@ def migrate_config(
     _migrate_demand_and_h2export(config, _warn)
     _migrate_simple_keys(config, migrations or CONFIG_MIGRATIONS, _warn)
 
+    # Legacy carrier selections must not silently exclude the renamed plants.
+    hydro_carriers = {"ror": "run_of_river", "hydro": "reservoir"}
+    for path in (
+        "renewable.hydro.carriers",
+        "policy_config.hydrogen.temporal_matching_carriers",
+    ):
+        carriers = _get_nested(config, path)
+        if isinstance(carriers, list):
+            migrated = [hydro_carriers.get(carrier, carrier) for carrier in carriers]
+            if migrated != carriers:
+                _set_nested(config, path, migrated)
+                _warn(f"{path}: {carriers}", f"{path}: {migrated}")
+
     return config
 
 
@@ -2351,8 +2364,8 @@ def rename_techs(label: str) -> str:
         "offwind-ac": "offshore wind (AC)",
         "offwind-dc": "offshore wind (DC)",
         "onwind": "onshore wind",
-        "ror": "hydroelectricity",
-        "hydro": "hydroelectricity",
+        "run_of_river": "hydroelectricity",
+        "reservoir": "hydroelectricity",
         "PHS": "hydroelectricity",
         "co2 Store": "DAC",
         "co2 stored": "CO2 sequestration",

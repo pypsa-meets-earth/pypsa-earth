@@ -496,6 +496,13 @@ def load_costs(
                 f"Overwriting {attr} of {overwrites.index} to {overwrites.values}"
             )
 
+    # Keep the original technology-data rows for the powerplant inventory
+    # and cost overrides, and expose the model's hydro carrier names.
+    hydro_costs = costs.loc[costs.index.intersection(["ror", "hydro"])].rename(
+        index={"ror": "run_of_river", "hydro": "reservoir"}
+    )
+    costs = pd.concat([costs, hydro_costs.loc[~hydro_costs.index.isin(costs.index)]])
+
     return costs
 
 
