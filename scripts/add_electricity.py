@@ -254,7 +254,8 @@ def fill_efficiency(ppl: pd.DataFrame, costs: pd.DataFrame) -> pd.DataFrame:
     invalid = ~ppl["efficiency"].between(0, 1, inclusive="right") & ~missing
 
     fill = missing | invalid
-    ppl.loc[fill, "efficiency"] = ppl.loc[fill, "carrier"].map(costs["efficiency"])
+    if fill.any():
+        ppl.loc[fill, "efficiency"] = ppl.loc[fill, "carrier"].map(costs["efficiency"])
 
     logger.info(
         f"Using plant-specific efficiencies from powerplants.csv,"

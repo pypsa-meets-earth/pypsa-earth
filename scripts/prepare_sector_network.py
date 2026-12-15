@@ -1563,9 +1563,8 @@ def add_aviation(
     ind = pd.DataFrame(n.buses.index[n.buses.carrier == "AC"])
 
     ind = ind.set_index(n.buses.index[n.buses.carrier == "AC"])
-    airports["p_set"] = (
-        airports["fraction"] * airports["country"].map(aviation_demand) * 1e6 / 8760
-    )
+    airport_demand = airports["country"].map(aviation_demand).astype(float)
+    airports["p_set"] = airports["fraction"] * airport_demand * 1e6 / 8760
 
     airports = pd.concat([airports, ind])
 
@@ -1707,10 +1706,11 @@ def add_shipping(
     ind = pd.DataFrame(n.buses.index[n.buses.carrier == "AC"])
     ind = ind.set_index(n.buses.index[n.buses.carrier == "AC"])
 
+    port_demand = ports["country"].map(navigation_demand).astype(float)
     ports["p_set"] = (
         shipping_hydrogen_share
         * ports["fraction"]
-        * ports["country"].map(navigation_demand)
+        * port_demand
         * efficiency
         * 1e6
         / 8760
@@ -1719,9 +1719,7 @@ def add_shipping(
 
     # map the country demand per port before aggregating to nodes, since
     # summing the "country" column joins the codes (e.g. "EGEG")
-    ports["navigation_p_set"] = (
-        ports["fraction"] * ports["country"].map(navigation_demand) * 1e6 / 8760
-    )
+    ports["navigation_p_set"] = ports["fraction"] * port_demand * 1e6 / 8760
 
     ports = pd.concat([ports, ind]).drop(["Bus", "name"], axis=1, errors="ignore")
 
