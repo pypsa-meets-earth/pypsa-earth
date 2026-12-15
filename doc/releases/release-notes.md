@@ -10,7 +10,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
-* Align hydropower network carriers with PyPSA-Eur and ModelBlocks: rename `ror` to `run_of_river` and reservoir `hydro` to `reservoir`. Update carrier-specific configurations and external result processing accordingly. The umbrella `hydro` technology, source cost names and pumped storage (`PHS`) remain unchanged.
+* Align hydropower network carriers with PyPSA-Eur and ModelBlocks: rename `ror` to `run_of_river` and reservoir `hydro` to `reservoir`. Update carrier-specific configurations and external result processing accordingly. The umbrella `hydro` technology, source cost names and pumped storage (`PHS`) remain unchanged. [PR #2231](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2231)
 
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
