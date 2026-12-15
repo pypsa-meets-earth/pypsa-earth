@@ -92,7 +92,7 @@ repos:
 
 # Format Snakemake rule / workflow files
 - repo: https://github.com/snakemake/snakefmt
-  rev: v2.1.0
+  rev: v2.1.1
   hooks:
   - id: snakefmt
     args: [--no-sort]
