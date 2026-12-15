@@ -156,10 +156,6 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Support country-specific mappings and custom transmission line types [PR #1933](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1933)
 
-* Enable support of PyPSA 1+ and improve environment [PR #1676](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1676)
-
-* Enable support of Snakemake 8+ [PR #2032](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2032)
-
 * Migrate workflow scripts to pandas 3 and atlite 0.8.0 [PR #2058](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2058)
 
 **Minor Changes and bug-fixing**
