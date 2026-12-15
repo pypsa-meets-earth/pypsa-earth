@@ -2,6 +2,7 @@ name: Update locked envs
 on:
   push:
     paths:
+    - envs/environment.yaml
     - pixi.toml
   schedule:
   - cron: "0 8 1,16 * *" # Bi-weekly
@@ -24,7 +25,18 @@ jobs:
         pixi-version: latest
         run-install: false
 
-    - name: Update Pixi lock and export Conda environments
+    - name: Setup Conda
+      uses: conda-incubator/setup-miniconda@v4
+      with:
+        miniforge-version: latest
+        activate-environment: lock-tools
+        channel-priority: strict
+        conda-remove-defaults: true
+
+    - name: Install conda-lock
+      run: conda install --yes --channel conda-forge conda-lock
+
+    - name: Refresh Pixi and Conda lock files
       run: make update-envs
 
     - name: Upload conda lockfile artifacts
