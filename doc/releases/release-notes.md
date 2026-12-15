@@ -10,9 +10,13 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Separate captured CO2 from irreversible geological sequestration. [PR #2220](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2220)
+
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
+
+* Add country-, sector-, and subsector-specific CO2 emission limits for sector-coupled models [PR #2100](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2100)
 
 * Integrate `planning_horizon` wildcard into electricity-only networks. The cost year now follows `scenario.planning_horizons` and `costs.year` is removed (a deprecation warning is raised if it is still set) [PR #1859](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1859)
 

@@ -191,6 +191,7 @@ plotting:
     helmeth: "#7D0552"
     DAC: "deeppink"
     co2 stored: "#123456"
+    co2 captured: "#78909C"
     CO2 pipeline: "gray"
     CO2 sequestration: "#123456"
     co2: "#123456"
