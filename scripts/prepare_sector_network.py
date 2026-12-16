@@ -87,14 +87,11 @@ Relevant Settings
 
         # ------------------- LAND TRANSPORT SECTOR -------------------
 
-        bev_plug_to_wheel_efficiency:
         bev_charge_efficiency:
         transport_heating_deadband_upper:
         transport_heating_deadband_lower:
         ICE_lower_degree_factor:
         ICE_upper_degree_factor:
-        EV_lower_degree_factor:
-        EV_upper_degree_factor:
         bev_avail_max:
         bev_avail_mean:
         bev_dsm_restriction_value:
