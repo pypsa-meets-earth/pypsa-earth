@@ -416,6 +416,8 @@ rule prepare_heat_data:
 
 
 rule prepare_transport_data:
+    params:
+        rail_transport=config["sector"]["enable"]["rail_transport"],
     input:
         network=clustered_network,
         energy_totals_name=rules.prepare_energy_totals.output.energy_totals,
@@ -537,11 +539,16 @@ rule build_base_industry_totals:  #default data
         "../scripts/build_base_industry_totals.py"
 
 
+USE_EDGAR_INDUSTRY = (
+    config["sector"]["industry_process_emissions"]["method"] == "edgar"
+    and not config["custom_data"]["industry_demand"]
+)
+
 if USE_EDGAR_INDUSTRY:
 
     rule build_industry_process_emissions:
         input:
-            edgar=rules.retrieve_emissions.output.edgar_xlsx,
+            edgar="data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls",
         output:
             emissions="resources/" + SECDIR + "demand/industry_process_emissions.csv",
         params:
