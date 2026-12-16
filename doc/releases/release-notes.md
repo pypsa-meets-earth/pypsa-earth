@@ -30,7 +30,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Fix network plot compatibility with recent Matplotlib versions and aggregate generation and costs across components sharing the same carrier.
+* Fix network plot compatibility with recent Matplotlib versions and aggregate generation and costs across components sharing the same carrier. [PR #2234](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2234)
 
 * Pin `libgdal-core<3.13`, which falsely rejects valid WorldPop rasters ("Likely invalid strip byte count") and made `build_shapes` fail [PR #2154](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2154)
 
