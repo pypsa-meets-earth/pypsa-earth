@@ -147,11 +147,13 @@ def prepare_transport_data(n):
 
         transport = transport_shape.multiply(energy_totals_transport) * 1e6 * Nyears
     else:
-        energy_totals_transport = (
-            nodal_energy_totals["total road"]
-            + nodal_energy_totals["total rail"]
-            - nodal_energy_totals["electricity rail"]
-        )
+        energy_totals_transport = nodal_energy_totals["total road"]
+        if not snakemake.params.rail_transport:
+            energy_totals_transport = (
+                energy_totals_transport
+                + nodal_energy_totals["total rail"]
+                - nodal_energy_totals["electricity rail"]
+            )
         # Convert final road energy to equivalent useful transport energy.
         # The reference fleet is assumed to be ICE-dominated.
         ice_efficiency = float(options["transport_internal_combustion_efficiency"])

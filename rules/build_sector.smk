@@ -416,6 +416,8 @@ rule prepare_heat_data:
 
 
 rule prepare_transport_data:
+    params:
+        rail_transport=config["sector"]["enable"]["rail_transport"],
     input:
         network=clustered_network,
         energy_totals_name=rules.prepare_energy_totals.output.energy_totals,
