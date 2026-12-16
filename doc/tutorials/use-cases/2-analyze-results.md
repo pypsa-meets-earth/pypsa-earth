@@ -234,7 +234,7 @@ coal          11.7 GW
 onwind         6.2 GW
 CCGT           2.4 GW
 oil            1.1 GW
-run_of_river            0.1 GW
+run_of_river   0.1 GW
 offwind-ac     0.0 GW
 offwind-dc     0.0 GW
 ```
@@ -282,8 +282,8 @@ carrier
 coal             62.5 TWh
 solar            25.4 TWh
 onwind           14.8 TWh
-reservoir             2.8 TWh
-run_of_river               0.8 TWh
+reservoir         2.8 TWh
+run_of_river      0.8 TWh
 CCGT              0.6 TWh
 load shedding     0.0 TWh
 offwind-ac        0.0 TWh
@@ -331,10 +331,10 @@ For our Kazakhstan run:
 
 ```
 carrier
-run_of_river              0.704262
+run_of_river     0.704262
 coal             0.246406
 onwind           0.240277
-reservoir            0.135637
+reservoir        0.135637
 solar            0.096808
 CCGT             0.025536
 load shedding    0.000000
