@@ -171,7 +171,12 @@ def get_yearly_currency_exchange_rate(
     else:  # "reference": use module-level reference_year
         effective_year = TECH_DATA_REFERENCE_YEAR
         dates_to_use = [d for d in available_dates if d.year == effective_year]
-        if not dates_to_use and default_exchange_rate is not None:
+        if not dates_to_use:
+            if default_exchange_rate is None:
+                raise RuntimeError(
+                    f"No exchange rate data for {initial_currency}->{output_currency} "
+                    f"in {effective_year}."
+                )
             avg_rate = default_exchange_rate
         else:
             rates = [
