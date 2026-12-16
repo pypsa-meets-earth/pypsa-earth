@@ -37,6 +37,8 @@ def country_to_unsd_area(country):
     unsd_area_overrides = {
         "FR": "251",  # France including Monaco
         "IT": "382",  # Italy including San Marino and Vatican City
+        "NO": "579",  # Norway, including Svalbard and Jan Mayen
+        "CH": "757",  # Switzerland, including Liechtenstein
     }
 
     country = country.upper()
