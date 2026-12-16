@@ -289,6 +289,20 @@ def attach_load(n, demand_profiles):
     """
     demand_df = read_csv_nafix(demand_profiles, index_col=0, parse_dates=True)
 
+    if not demand_df.index.equals(n.snapshots):
+        logger.error(
+            "Demand data index does not match network snapshots.\n"
+            "Network snapshots: %s to %s (%d timestamps).\n"
+            "Demand data: %s to %s (%d timestamps).",
+            n.snapshots.min(),
+            n.snapshots.max(),
+            len(n.snapshots),
+            demand_df.index.min(),
+            demand_df.index.max(),
+            len(demand_df.index),
+        )
+        raise ValueError("Demand data index does not match network snapshots.")     
+
     n.add("Load", demand_df.columns, bus=demand_df.columns, p_set=demand_df)
 
 
