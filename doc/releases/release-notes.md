@@ -32,6 +32,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Correct load-weighted electricity prices for clustered networks and account for static loads and link consumption at their connected buses. [PR #2233](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2233)
 
+* Avoid applying an unrelated fallback exchange rate when converting load shedding costs into the model currency. [PR #2232](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2232)
+
 * Pin `libgdal-core<3.13`, which falsely rejects valid WorldPop rasters ("Likely invalid strip byte count") and made `build_shapes` fail [PR #2154](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2154)
 
 * Preserve plant-specific fuel-efficiency corrections when updating the marginal costs of existing generators across planning horizons. [PR #2207](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2207)
