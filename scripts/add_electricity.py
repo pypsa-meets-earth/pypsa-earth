@@ -301,7 +301,7 @@ def attach_load(n, demand_profiles):
             demand_df.index.max(),
             len(demand_df.index),
         )
-        raise ValueError("Demand data index does not match network snapshots.")     
+        raise ValueError("Demand data index does not match network snapshots.")
 
     n.add("Load", demand_df.columns, bus=demand_df.columns, p_set=demand_df)
 
