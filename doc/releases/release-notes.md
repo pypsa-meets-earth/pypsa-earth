@@ -30,7 +30,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Correct load-weighted electricity prices for clustered networks and account for static loads and link consumption at their connected buses.
+* Correct load-weighted electricity prices for clustered networks and account for static loads and link consumption at their connected buses. [PR #2233](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2233)
 
 * Pin `libgdal-core<3.13`, which falsely rejects valid WorldPop rasters ("Likely invalid strip byte count") and made `build_shapes` fail [PR #2154](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2154)
 
