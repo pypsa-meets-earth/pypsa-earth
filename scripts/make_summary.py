@@ -401,6 +401,7 @@ def calculate_prices(n, label, prices):
 
 
 def calculate_weighted_prices(n, label, weighted_prices):
+    """Calculate demand-weighted prices using loads attached to the relevant buses."""
     logger.warning("Weighted prices don't include storage units as loads")
 
     weighted_prices = weighted_prices.reindex(
@@ -434,13 +435,10 @@ def calculate_weighted_prices(n, label, weighted_prices):
 
     for carrier in link_loads:
         if carrier == "electricity":
-            suffix = ""
-        elif carrier[:5] == "space":
-            suffix = carrier[5:]
+            buses = n.buses.index[n.buses.carrier.isin(["AC", "low voltage"])]
         else:
-            suffix = " " + carrier
-
-        buses = n.buses.index[n.buses.index.str[2:] == suffix]
+            suffix = carrier[5:] if carrier.startswith("space") else " " + carrier
+            buses = n.buses.index[n.buses.index.str[2:] == suffix]
 
         if buses.empty:
             continue
@@ -450,21 +448,28 @@ def calculate_weighted_prices(n, label, weighted_prices):
 
         if not loads_i.empty:
             loads_by_bus = (
-                n.loads_t.p_set[loads_i].T.groupby(n.loads.loc[loads_i, "bus"]).sum().T
+                n.get_switchable_as_dense("Load", "p_set")[loads_i]
+                .T.groupby(n.loads.loc[loads_i, "bus"])
+                .sum()
+                .T
             )
             load += loads_by_bus.reindex(columns=buses, fill_value=0.0)
 
         if not n.links.empty:
             for tech in link_loads[carrier]:
                 names = n.links.index[
-                    n.links.index.to_series().str[-len(tech) :] == tech
+                    n.links.index.to_series().str.endswith(tech)
+                    & n.links.bus0.isin(buses)
                 ]
 
                 if names.empty:
                     continue
 
                 load += (
-                    n.links_t.p0[names].T.groupby(n.links.loc[names, "bus0"]).sum().T
+                    n.links_t.p0[names]
+                    .T.groupby(n.links.loc[names, "bus0"])
+                    .sum()
+                    .T.reindex(columns=buses, fill_value=0.0)
                 )
 
         # Add H2 Store charging as load
