@@ -117,23 +117,27 @@ def calc_sector(sector):
 
             sectors_dfs[sector] = df_sector.copy()
 
-            waste_mask = df_sector.Commodity.isin(WASTE_FUELS)
-            waste_demand = df_sector.loc[waste_mask, "Quantity_TWh"].sum()
-            waste_sectors = {
-                "consumption by households": "residential",
-                "services": "services",
-                "agriculture": "agriculture",
-                "other energy": "other",
-            }
+            if "transaction_code" in df_sector.columns:
+                waste_mask = df_sector.Commodity.isin(WASTE_FUELS)
+                waste_demand = df_sector.loc[waste_mask, "Quantity_TWh"].sum()
+                waste_sectors = {
+                    "consumption by households": "residential",
+                    "services": "services",
+                    "agriculture": "agriculture",
+                    "other energy": "other",
+                }
 
-            if sector in waste_sectors:
-                column = f"{waste_sectors[sector]} waste"
-                energy_totals_base.at[country, column] = waste_demand
-                df_sector = df_sector.loc[~waste_mask].copy()
-            elif sector != "non energy use" and waste_demand > 1e-8:
-                raise NotImplementedError(
-                    f"Waste demand in {sector} is not implemented for {country}."
-                )
+                if sector in waste_sectors:
+                    column = f"{waste_sectors[sector]} waste"
+                    energy_totals_base.at[country, column] = waste_demand
+                    df_sector = df_sector.loc[~waste_mask].copy()
+                elif sector != "non energy use" and waste_demand > 1e-8:
+                    _logger.warning(
+                        "Separate waste demand in %s is not implemented for %s; "
+                        "retaining existing fuel aggregation.",
+                        sector,
+                        country,
+                    )
 
             if sector == "consumption by households":
                 if snakemake.params.shift_coal_to_elec:
