@@ -3,7 +3,11 @@
 
 """Extract industrial process emissions from EDGAR."""
 
+import logging
+
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 
 def read_edgar_industry_emissions(excel_file, reference_year):
@@ -79,9 +83,15 @@ def aggregate_industry_emissions(df):
         valid_observations=("emissions_tco2", "count"),
     )
 
-    # Do not silently interpret missing observations as zero.
+    # Missing cells contribute zero to the reported EDGAR total. Keep the
+    # observation counts so incomplete inventory groups remain identifiable.
     incomplete = result["observations"] != result["valid_observations"]
-    result.loc[incomplete, "emissions_tco2"] = float("nan")
+    if incomplete.any():
+        logger.warning(
+            "EDGAR contains empty cells in %s industrial emission groups; "
+            "summing reported emissions only.",
+            incomplete.sum(),
+        )
 
     return result.reset_index()
 
@@ -147,7 +157,14 @@ def build_process_emissions_baseline(
         "metal industry",
     ]
 
-    totals = totals.reindex(required)
+    missing = set(required) - set(totals.index)
+    if missing:
+        logger.warning(
+            "No EDGAR emissions reported for %s in %s; assuming zero.",
+            country_iso3,
+            sorted(missing),
+        )
+    totals = totals.reindex(required, fill_value=0.0)
 
     if totals.isna().any():
         raise ValueError(f"Incomplete EDGAR process emissions for {country_iso3}.")

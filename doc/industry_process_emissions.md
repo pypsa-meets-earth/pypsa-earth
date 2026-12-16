@@ -27,6 +27,8 @@ as a proxy for production growth.
 EDGAR metal emissions are allocated using legacy emission estimates
 as weights. National inventories support direct disaggregation.
 
+For covered countries, empty EDGAR cells and missing industrial groups contribute zero to the reported emission total, with explicit warnings. Countries without relevant inventory records are rejected.
+
 ## National inventory input
 
 Required columns:
