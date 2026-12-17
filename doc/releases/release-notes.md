@@ -30,6 +30,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Avoid applying an unrelated fallback exchange rate when converting load shedding costs into the model currency. [PR #2232](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2232)
+
 * Pin `libgdal-core<3.13`, which falsely rejects valid WorldPop rasters ("Likely invalid strip byte count") and made `build_shapes` fail [PR #2154](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2154)
 
 * Preserve plant-specific fuel-efficiency corrections when updating the marginal costs of existing generators across planning horizons. [PR #2207](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2207)
@@ -45,6 +47,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Fix hydro inflow filtering before plant aggregation [PR #2129](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2129)
 
 * Fix road transport energy-to-service conversion using configured technology efficiencies and scenario-specific vehicle shares [PR #2146](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2146)
+
+* Make capacity expansion of sector-coupled electricity generation technologies configurable through `sector.extendable_powerplant_links`, preserving existing default behaviour [PR #2175](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2175)
 
 * Fix country and carrier capacity limit constraints to use generators represented in the optimization model, exclude inactive generators from existing-capacity accounting, and fix the `include_existing` code path [PR #2110](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2110)
 
