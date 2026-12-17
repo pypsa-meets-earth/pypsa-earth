@@ -142,21 +142,17 @@ mamba env create -f envs/environment.yaml
 
 ### Generating the Lock Files (Advanced Users)
 
-If you wish to generate lock-files for your platform, you can use the following commands:
+To regenerate only the Conda lockfile for one platform, run this command from
+the repository root with Pixi installed:
 
-1. Ensure `conda-lock` is installed:
+```bash
+pixi run --as-is update-conda-lock linux-64
+```
 
-   ```bash
-   conda install conda-lock -c conda-forge
-   ```
-
-2. Generate lock files for target platforms:
-
-   ```bash
-   conda-lock lock -p <your-platform> -k env -f envs/environment.yaml
-   ```
-
-For platform codes, refer to the [conda-lock documentation](https://conda.github.io/conda-lock/) or use `conda info` to determine your platform.
+Replace `linux-64` with `osx-64`, `osx-arm64`, or `win-64` for another platform.
+The command writes the corresponding `envs/<platform>.lock.yaml`. For dependency
+changes, follow the [contributing guide](../community/contributing.md#updating-locked-environments)
+to refresh all lockfiles.
 
 !!! tip "Pro Tip"
     For more information on how to install conda and work with it you can look into [Software Hints](../community/software-hints.md).

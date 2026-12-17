@@ -13,9 +13,6 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
     name: Update pinned envs
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        shell: bash -l {0}
     steps:
     - uses: actions/checkout@v7
 
@@ -25,19 +22,8 @@ jobs:
         pixi-version: latest
         run-install: false
 
-    - name: Setup Conda
-      uses: conda-incubator/setup-miniconda@v4
-      with:
-        miniforge-version: latest
-        activate-environment: lock-tools
-        channel-priority: strict
-        conda-remove-defaults: true
-
-    - name: Install conda-lock
-      run: conda install --yes --channel conda-forge conda-lock
-
     - name: Refresh Pixi and Conda lock files
-      run: make update-envs
+      run: pixi run --no-install update-envs
 
     - name: Upload conda lockfile artifacts
       uses: actions/upload-artifact@v7
@@ -78,7 +64,7 @@ jobs:
         body: |
           Automatically generated PR to update locked environment files for Windows, macOS, and Linux.
 
-          These files were generated using conda-lock for improved dependency resolution and reproducibility. The `pixi.lock` file was also updated using `pixi update` to keep both package managers in sync.
+          The `update-envs` Pixi task regenerated the Conda lockfiles with `conda-lock` and refreshed `pixi.lock` with `pixi update`.
 
           **Note: Check before merging this PR that the updated environment are tested by choosing one of the following options: (1) by performing a local testing or (2) by checking that the locked files are used in the CI. Note that the CI log has the step `Use base env file if it was changed` that reports what environment has been used for the run.**
         commit-message: "Update locked environment files for all platforms"
