@@ -831,7 +831,6 @@ if __name__ == "__main__":
             snakemake.input.regions_onshore, pipelines
         )[0]
         bus_regions_onshore.geometry = bus_regions_onshore.geometry.buffer(0)
-        country_borders = load_bus_region(snakemake.input.regions_onshore, pipelines)[1]
 
         pipelines = parse_states(pipelines, bus_regions_onshore)
 
