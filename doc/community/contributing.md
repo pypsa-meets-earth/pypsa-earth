@@ -46,6 +46,23 @@ To contribute a test:
 2. Add a new test config path to the `rule build_all_test` in the `Snakefile`.
 3. If your functionality should be tested in the CI for every pull request, add a respective code in `.github/workflows/ci-linux.yaml`. We test all functionalities only for Linux while providing a general test for windows and mac.
 
+### Updating locked environments
+
+When you add, remove, or repin a project dependency, update its specification in
+`pixi.toml` and `envs/environment.yaml` as applicable. From the repository root,
+run this command on Linux, macOS, or Windows:
+
+```bash
+pixi run --no-install update-envs
+```
+
+This is the same command CI uses to refresh `pixi.lock` and the four Conda
+lockfiles in `envs/`. Pixi runs the Conda tooling in a dedicated environment.
+Commit the specification changes and the generated lockfiles together.
+
+For a single-platform Conda refresh, see the
+[advanced installation instructions](../home/installation.md#generating-the-lock-files-advanced-users).
+
 ## Data
 
 A comprehensive set of the databundles has been created by a coordinated work of many people around the world. To improve accuracy and keep the model up-to-date, we highly encourage contribution of new datasets, in particular those which are tailored to the needs of particular regions. Examples of datasets which you can contribute:
