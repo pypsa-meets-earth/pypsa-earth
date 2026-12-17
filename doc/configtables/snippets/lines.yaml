@@ -52,6 +52,14 @@ lines:
       132.: "ZM_132kV_wolf"
       220.: "ZM_220kV_bison"
       330.: "ZM_330kV_bison_2bundle"
+    # Egypt transmission LineType sources:
+    # - Annex 1 Load Flow Analysis (June)
+    #   https://de.scribd.com/document/990017399/Annex-1-Load-Flow-Analysis-june
+    # - JICA report: https://openjicareport.jica.go.jp/pdf/12321873.pdf
+    # see Excel file in PR for detailed line parameters
+    EG:
+      220.: "EG_220kV"
+      500.: "EG_500kV"
   dc_types:
     default:
       500.: "HVDC XLPE 1000"
