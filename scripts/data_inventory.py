@@ -55,7 +55,7 @@ def get_datasource_metadata(
     yaml_path: str | Path = INVENTORY_PATH,
 ) -> dict:
     """Return metadata for the requested or default dataset version."""
-    with open(yaml_path) as f:
+    with open(yaml_path, encoding="utf-8") as f:
         entries = yaml.safe_load(f)["source"]
 
     for entry in entries:

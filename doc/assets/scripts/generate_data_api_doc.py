@@ -167,7 +167,7 @@ def main():
     """
     Write the table of non-tutorial datasets from SOURCE_YAML to OUTPUT_MD.
     """
-    with open(SOURCE_YAML) as f:
+    with open(SOURCE_YAML, encoding="utf-8") as f:
         data = yaml.safe_load(f)
 
     entries = [entry for entry in data["source"] if not entry.get("tutorial")]
@@ -175,7 +175,7 @@ def main():
     rows = [render_row(entry) for entry in entries]
 
     OUTPUT_MD.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUTPUT_MD, "w") as f:
+    with open(OUTPUT_MD, "w", encoding="utf-8") as f:
         f.write(MD_HEADER)
         f.write(TABLE_HEADER)
         f.write("\n".join(rows) + "\n")
