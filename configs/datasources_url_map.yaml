@@ -46,17 +46,26 @@ source:
   license_link: https://wui.cmsaf.eu/safira/action/viewDoiDetails?acronym=SARAH_V003
 
 - name: demandcast_forecasts
-  long_name: Global Dataset of Forecasted Hourly Electricity Demand from 2000 to 2025 Using DemandCast. E. Antonini, P. Goli, K. Steijn
-  output: data/demand/forecasts_on_historical_period.parquet
-  description: "DemandCast: machine-learning-generated hourly electricity demand forecasts (2000-2024) for 184 countries, combining historical demand data, weather variables and socioeconomic indicators. E. Antonini, P. Goli and K. Steijn."
+  long_name: Global Dataset of Forecasted Hourly Electricity Demand Using DemandCast. E. Antonini, P. Goli, K. Steijn
+  description: "DemandCast: machine-learning-generated hourly electricity demand forecasts for 184 countries, combining historical demand data, weather variables and socioeconomic indicators."
   tutorial: false
   countries: Earth
-  url: [https://zenodo.org/records/18374352/files/forecasts_on_historical_period.parquet, https://zenodo.org/records/23924756/files/forecasts_on_historical_period.parquet]
-  version: [1.0.0 (2026-01-26), 2.0.0 (2026-11-03)]
-  checksum: [md5:be6b47c118d547fccf22245ec7cd8323, md5:35d90ca580ceff4312839b29e13ae8a5]
-  code_line: "[bundle_config.yaml:demandcast_full](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/configs/bundle_config.yaml#L192)"
+  code_line: "[bundle_config.yaml:demandcast_full](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/configs/bundle_config.yaml#L203)"
   license: CC BY 4.0
-  license_link: https://zenodo.org/records/18374352
+  default_version: "2.0.0"
+  versions:
+    "1.0.0":
+      output: data/demand/demandcast/1.0.0/forecasts_on_historical_period.parquet
+      release_date: "2026-01-26"
+      url: https://zenodo.org/records/18374352/files/forecasts_on_historical_period.parquet
+      checksum: md5:be6b47c118d547fccf22245ec7cd8323
+      license_link: https://zenodo.org/records/18374352
+    "2.0.0":
+      output: data/demand/demandcast/2.0.0/forecasts_on_historical_period.parquet
+      release_date: "2026-11-03"
+      url: https://zenodo.org/records/23924756/files/forecasts_on_historical_period.parquet
+      checksum: md5:35d90ca580ceff4312839b29e13ae8a5
+      license_link: https://zenodo.org/records/23924756
 
 - name: demandcast_forecasts_tutorial
   long_name: Machine-learning-generated hourly electricity demand forecasts (2000-2024) for 184 countries, via the DemandCast framework. Tutorial-scoped copy

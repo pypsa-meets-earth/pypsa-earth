@@ -259,7 +259,9 @@ rule build_demand_profiles:
         load=branch(
             config["load_options"].get("source", "gegis") in ["gegis", "ssp"],
             get_load_paths_gegis("data", config),
-            "data/demand/forecasts_on_historical_period.parquet",
+            config["databundles"][
+                "demandcast_tutorial" if config["tutorial"] else "demandcast_full"
+            ]["output"][0],
         ),
         #gadm_shapes="resources/" + RDIR + "shapes/MAR2.geojson",
         #using this line instead of the following will test updated gadm shapes for MA.

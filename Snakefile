@@ -26,6 +26,7 @@ from _helpers import (
     update_cutout_config,
 )
 from build_demand_profiles import get_load_paths_gegis
+from data_inventory import resolve_databundle_sources
 
 copy_default_files()
 
@@ -45,6 +46,12 @@ storage:
 check_config_version(config=config)
 
 config = migrate_config(config)
+
+config["databundles"] = resolve_databundle_sources(
+    config["databundles"],
+    config.get("dataset_versions", {}),
+    tutorial=config["tutorial"],
+)
 
 config.update({"git_commit": get_last_commit_message(".")})
 

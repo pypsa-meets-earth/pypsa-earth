@@ -51,11 +51,31 @@ PyPSA-Earth builds hourly load from a synthetic **global demand dataset** which 
 | Source | Config value | Weather years | Data location |
 |---|---|---|---|
 | **[GEGIS](http://dx.doi.org/10.1016/j.esr.2020.100606)** | `gegis` | 2011, 2013, 2018 | `data/ssp2-2.6/{prediction_year}/era5_{weather_year}/` (regional `.nc` / `.csv`, e.g. `Asia.nc` for KZ) |
-| **[DemandCast](https://github.com/open-energy-transition/demandcast)** | `demcast` | 2000–2025 (2025 for 91 countries; must match `snapshots` year) | `data/demand/forecasts_on_historical_period.parquet` (via databundle) |
+| **[DemandCast](https://github.com/open-energy-transition/demandcast)** | `demcast` | 2000–2025 (2025 for 91 countries; must match `snapshots` year) | `data/demand/demandcast/{version}/forecasts_on_historical_period.parquet` (via databundle) |
 
 **GEGIS** is the default. Profiles are pre-calculated from population and GDP using the [synde](https://github.com/euronion/synde) workflow; `prediction_year` selects the SSP pathway folder (e.g. `2030` under `ssp2-2.6`).
 
 **DemandCast** ([Steijn et al., 2025](https://arxiv.org/abs/2510.08000)) adds wider **time** coverage (25 years vs three for GEGIS) and better **spatial** coverage for countries where GEGIS had gaps or zero demand. For most countries with good reference data, hourly patterns correlate strongly with GEGIS. Annual totals are still adjusted with `scale` either way. For the details, see the comparison and Ember validation in [#1724](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1724).
+
+### Selecting a DemandCast version
+
+The default DemandCast version is defined in `configs/datasources_url_map.yaml`.
+To reproduce results obtained with an earlier release, specify its version in your configuration:
+
+```yaml
+load_options:
+  source: demcast
+
+dataset_versions:
+  demandcast_forecasts: "1.0.0"
+```
+
+Available versions are `1.0.0` and `2.0.0` (default).
+Different versions are stored in separate directories and their checksums are verified during download.
+Select a simulation year covered by the requested release.
+
+Existing DemandCast files in the former location must be downloaded again or moved to the corresponding version-specific directory after verifying their checksum.
+Tutorial databundles retain their existing paths and are not affected by version selection.
 
 For Kazakhstan we stay with the default **`gegis`**. The country is part of the **Asia** regional file, which Snakemake selects automatically from your `countries` list.
 

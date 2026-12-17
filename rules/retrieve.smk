@@ -50,10 +50,21 @@ if config["enable"].get("retrieve_databundle", True):
         if not bundles:
             continue
 
+        source_versions = {
+            name: {
+                "version": config["databundles"][name]["source_version"],
+                "url": config["databundles"][name]["urls"]["direct"],
+                "checksum": config["databundles"][name]["source_checksum"],
+            }
+            for name in bundles
+            if "source_version" in config["databundles"][name]
+        }
+
         rule:
             name:
                 f"retrieve_databundle_{category}"
             params:
+                **({"source_versions": source_versions} if source_versions else {}),
                 tutorial=config["tutorial"],
                 bundles_to_download=bundles,
                 hydrobasins_level=config["renewable"]["hydro"]["hydrobasins_level"],

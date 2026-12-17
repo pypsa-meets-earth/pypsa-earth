@@ -55,6 +55,7 @@ import pypsa
 import requests
 import yaml
 from currency_converter import CurrencyConverter
+from data_inventory import get_datasource_metadata
 from fake_useragent import UserAgent
 
 PYPSA_V1 = bool(re.match(r"^1\.\d", pypsa.__version__))
@@ -84,29 +85,18 @@ CONFIG_DEFAULT_PATH = os.path.join(BASE_DIR, "config.default.yaml")
 YAML_INVENTORY_PATH = os.path.join(BASE_DIR, "configs", "datasources_url_map.yaml")
 
 
-def get_datasource_url(dataset_name: str, yaml_path: str = YAML_INVENTORY_PATH) -> str:
-    """
-    Map a dataset dataset_name into a corersponding URL.
-
-    Parameters
-    ----------
-    dataset_name : str
-        The dataset's "name" key in the yaml inventory.
-    yaml_path : str
-        Path to the yaml inventory.
-
-    Returns
-    -------
-    str
-        A url string for a requested dataset.
-    """
-    with open(yaml_path) as f:
-        dataset_url = {s["name"]: s["url"] for s in yaml.safe_load(f)["source"]}
-
-    if dataset_name not in dataset_url:
-        raise KeyError(f"No entry named '{dataset_name}' found in {yaml_path}")
-
-    return dataset_url[dataset_name]
+def get_datasource_url(
+    dataset_name: str,
+    yaml_path: str = YAML_INVENTORY_PATH,
+    *,
+    version: str | None = None,
+) -> str:
+    """Return the URL of the requested or default dataset version."""
+    metadata = get_datasource_metadata(
+        dataset_name, version=version, yaml_path=yaml_path
+    )
+    url = metadata["url"]
+    return url[-1] if isinstance(url, list) else url
 
 
 def check_config_version(config: dict, fp_config: str = CONFIG_DEFAULT_PATH) -> None:
