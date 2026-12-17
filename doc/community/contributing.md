@@ -48,13 +48,13 @@ To contribute a test:
 
 ### Updating locked environments
 
-After changing dependencies in `pixi.toml`, run the same Pixi task as the GitHub Actions workflow from the repository root. It refreshes `pixi.lock` and exports the Conda environment files for all supported platforms. The workflow uses Pixi v0.69.0.
+After changing dependencies in `pixi.toml`, run the same Pixi task as the GitHub Actions workflow from the repository root. It refreshes `pixi.lock`, exports the unpinned `envs/environment.yaml` from the manifest, and exports the pinned Conda files for all supported platforms. The workflow uses Pixi v0.69.0.
 
 ```bash
 pixi run --as-is update-envs
 ```
 
-Run `pixi run --as-is update-pixi-env` to refresh only `pixi.lock`, or `pixi run --as-is update-conda-env` to export from the existing lockfile. Pass a platform such as `linux-64` after `update-conda-env` to export only that platform. The `--as-is` flag lets the task run without installing the model environment and leaves lockfile updates to the task itself.
+Run `pixi run --as-is update-pixi-env` to refresh only `pixi.lock`, or `pixi run --as-is update-conda-env` to export the base YAML and the pinned files using the existing lockfile. Pass a platform such as `linux-64` after `update-conda-env` to export only that platform's pinned file. The `--as-is` flag lets the task run without installing the model environment and leaves lockfile updates to the task itself.
 
 ## Data
 

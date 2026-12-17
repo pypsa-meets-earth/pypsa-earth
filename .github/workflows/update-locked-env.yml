@@ -24,11 +24,13 @@ jobs:
     - name: Refresh Pixi and Conda lock files
       run: pixi run --as-is update-envs
 
-    - name: Upload conda lockfile artifacts
+    - name: Upload Conda environment files
       uses: actions/upload-artifact@v7
       with:
         name: lockfiles
-        path: envs/*.lock.yaml
+        path: |
+          envs/environment.yaml
+          envs/*.lock.yaml
 
     - name: Upload pixi lockfile artifact
       uses: actions/upload-artifact@v7
@@ -42,7 +44,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
-    - name: Download conda lockfile artifacts
+    - name: Download Conda environment files
       uses: actions/download-artifact@v8
       with:
         name: lockfiles
@@ -63,7 +65,7 @@ jobs:
         body: |
           Automatically generated PR to update locked environment files for Windows, macOS, and Linux.
 
-          Pixi refreshed `pixi.lock` and exported the pinned Conda environments from it.
+          Pixi exported the base Conda environment from `pixi.toml`, refreshed `pixi.lock`, and exported the pinned Conda environments from the lockfile.
 
           Before merging, test the updated environments locally or confirm that CI used the pinned files.
           The `Use base env file if it was changed` step reports which environment file CI used.
