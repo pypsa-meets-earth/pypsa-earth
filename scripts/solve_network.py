@@ -148,7 +148,6 @@ def prepare_network(n, solve_opts, config):
             exchange_rate = get_yearly_currency_exchange_rate(
                 "EUR",
                 output_currency,
-                default_exchange_rate=costs_config.get("default_exchange_rate"),
                 future_exchange_rate_strategy=costs_config.get(
                     "future_exchange_rate_strategy", "reference"
                 ),
