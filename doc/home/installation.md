@@ -96,7 +96,7 @@ PyPSA-Earth relies on a set of other Python packages to function.
 
 The python package requirements are located in the [envs/environment.yaml](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/envs/environment.yaml) file. We install only `mamba` in the conda base environment to accelerate the installation. **Please keep the base environment always clean, meaning don't install anything there!** It will allow to ensure compatibility of all the packages needed to work with PyPSA-Earth model.
 
-There are also regularly updated locked environment files for each platform generated with conda-lock to ensure reproducibility. Choose the correct file for your platform:
+The pinned Conda environment files are regularly exported from `pixi.lock`. Choose the correct file for your platform:
 
 === "For Intel/AMD processors"
 
@@ -142,21 +142,13 @@ mamba env create -f envs/environment.yaml
 
 ### Generating the Lock Files (Advanced Users)
 
-If you wish to generate lock-files for your platform, you can use the following commands:
+From the repository root, use Pixi to export a Conda environment file for your platform. For example, on Linux x86-64:
 
-1. Ensure `conda-lock` is installed:
+```bash
+pixi run --as-is update-conda-env linux-64
+```
 
-   ```bash
-   conda install conda-lock -c conda-forge
-   ```
-
-2. Generate lock files for target platforms:
-
-   ```bash
-   conda-lock lock -p <your-platform> -k env -f envs/environment.yaml
-   ```
-
-For platform codes, refer to the [conda-lock documentation](https://conda.github.io/conda-lock/) or use `conda info` to determine your platform.
+See [Updating locked environments](../community/contributing.md#updating-locked-environments) to refresh the Pixi lockfile and export all platforms.
 
 !!! tip "Pro Tip"
     For more information on how to install conda and work with it you can look into [Software Hints](../community/software-hints.md).

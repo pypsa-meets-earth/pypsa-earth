@@ -85,8 +85,5 @@ dependencies:
 # Command Line Interface
 - rich
 
-# Auxiliary
-- conda-lock
-
 # Avoid cuda versions of pyarrow
 - pyarrow-core=*=*cpu*
