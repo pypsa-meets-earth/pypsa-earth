@@ -8,9 +8,6 @@ on:
   - cron: "0 8 1,16 * *" # Bi-weekly
   workflow_dispatch:
 
-env:
-  BASE_ENV: envs/environment.yaml
-
 jobs:
   update-locked-environment:
     if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
@@ -22,67 +19,31 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
-    - name: Setup conda
+    - name: Setup Pixi
+      uses: prefix-dev/setup-pixi@v0.11.3
+      with:
+        pixi-version: latest
+        run-install: false
+
+    - name: Setup Conda
       uses: conda-incubator/setup-miniconda@v4
       with:
         miniforge-version: latest
-        activate-environment: ${{ github.event.repository.name }}
+        activate-environment: lock-tools
         channel-priority: strict
-        environment-file: ${{ env.BASE_ENV }}
+        conda-remove-defaults: true
 
     - name: Install conda-lock
-      run: |
-        conda install -c conda-forge conda-lock
+      run: conda install --yes --channel conda-forge conda-lock
 
-    - name: Generate lockfiles for all platforms
-      run: |
-        conda-lock -f ${{ env.BASE_ENV }} \
-        -p linux-64 -p osx-64 -p win-64 -p osx-arm64 \
-        -k env --filename-template "envs/{platform}.lock"
-
-        # Rename to .yaml extension
-        for file in envs/*.lock.yml; do
-          mv "$file" "${file%.yml}.yaml"
-        done
-    - name: Add SPDX headers to lock files
-      run: |
-        SPDX_HEADER="# SPDX-FileCopyrightText: PyPSA-Earth and PyPSA-Eur Authors\n#\n# SPDX-License-Identifier: CC0-1.0\n"
-
-        # Add header to all generated lock files
-        for file in envs/*.lock.yaml; do
-          echo "Adding header to $file"
-          echo -e "$SPDX_HEADER" | cat - "$file" > temp && mv temp "$file"
-        done
-
-    - name: Insert environment name in lock files
-      run: |
-        for file in envs/*.lock.yaml; do
-          if [ -f "$file" ]; then
-            echo "Processing $file"
-            if ! grep -q "name: pypsa-earth" "$file"; then
-              # Insert name: pypsa-earth before channels section
-              sed -i '7a name: pypsa-earth' "$file"
-            else
-              echo "name: pypsa-earth already exists in $file"
-            fi
-          fi
-        done
-
+    - name: Refresh Pixi and Conda lock files
+      run: make update-envs
 
     - name: Upload conda lockfile artifacts
       uses: actions/upload-artifact@v7
       with:
         name: lockfiles
         path: envs/*.lock.yaml
-
-    - name: Update pixi.lock
-      uses: prefix-dev/setup-pixi@v0.11.3
-      with:
-        pixi-version: latest
-        run-install: false
-
-    - name: Run pixi update
-      run: pixi update
 
     - name: Upload pixi lockfile artifact
       uses: actions/upload-artifact@v7

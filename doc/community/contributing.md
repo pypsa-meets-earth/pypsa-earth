@@ -46,6 +46,26 @@ To contribute a test:
 2. Add a new test config path to the `rule build_all_test` in the `Snakefile`.
 3. If your functionality should be tested in the CI for every pull request, add a respective code in `.github/workflows/ci-linux.yaml`. We test all functionalities only for Linux while providing a general test for windows and mac.
 
+### Updating locked environments
+
+If you made changes to the environment files, you need to update the locked environments.Under Unix systems, from the repository root, run `make update-envs` to refresh both sets of lock
+files. This is the command used by `.github/workflows/update-locked-env.yml`.
+
+```bash
+make update-envs        # Refresh pixi.lock and regenerate Conda files with conda-lock
+make update-pixi-env    # Refresh pixi.lock from pixi.toml
+make update-conda-lock  # Generate Conda files from envs/environment.yaml with conda-lock
+make update-conda-env   # Export Conda files from the existing pixi.lock (not used: alternative to conda-lock)
+```
+
+The full refresh requires GNU Make, Pixi, `conda-lock`, a Conda solver, and a
+POSIX shell with standard shell tools. Install `conda-lock` with
+`conda install -c conda-forge conda-lock` in your tooling environment.
+The full refresh updates `pixi.lock` first, then solves the Conda environment
+separately. The optional Pixi export requires Pixi with lockfile export support.
+Use `conda env update -n pypsa-earth -f envs/linux-64.lock.yaml` or
+`pixi install --locked` afterward to install the result on Ubuntu.
+
 ## Data
 
 A comprehensive set of the databundles has been created by a coordinated work of many people around the world. To improve accuracy and keep the model up-to-date, we highly encourage contribution of new datasets, in particular those which are tailored to the needs of particular regions. Examples of datasets which you can contribute:
