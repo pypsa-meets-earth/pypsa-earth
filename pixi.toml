@@ -103,9 +103,7 @@ mkdir -p .pixi && mkdir .pixi/lock-refresh && ( ( \
         --filename-template ".pixi/lock-refresh/{platform}.lock" \
         {% for target in platforms %} --platform {{ target }} {% endfor %} && \
     {% for target in platforms %} \
-    ( echo "# SPDX-FileCopyrightText: PyPSA-Earth and PyPSA-Eur Authors" && \
-      echo "#" && echo "# SPDX-License-Identifier: CC0-1.0" && \
-      echo "" && echo "name: pypsa-earth" && echo "" && \
+    ( echo "name: pypsa-earth" && echo "" && \
       cat .pixi/lock-refresh/{{ target }}.lock.yml \
     ) > .pixi/lock-refresh/{{ target }}.lock.yaml && \
     {% endfor %} \
