@@ -68,5 +68,4 @@ jobs:
           Pixi exported the base Conda environment from `pixi.toml`, refreshed `pixi.lock`, and exported the pinned Conda environments from the lockfile.
 
           Before merging, test the updated environments locally or confirm that CI used the pinned files.
-          The `Use base env file if it was changed` step reports which environment file CI used.
         commit-message: "Update locked environment files for all platforms"
