@@ -23,3 +23,5 @@ ZM,ZM_88kV_wolf,88,0.1828,0.3900,9.0000,0.470,50,,JICA REMP for Zambia (2008) Ta
 ZM,ZM_132kV_wolf,132,0.213270,0.412078,8.87848,0.470,50,,JICA REMP for Zambia (2008) Table 6-1 https://openjicareport.jica.go.jp/pdf/11871027_02.pdf; Nyoni et al. (2021) https://doi.org/10.3390/en14175330
 ZM,ZM_220kV_bison,220,0.055660,0.330088,11.18688,0.800,50,,JICA REMP for Zambia (2008) Table 6-1 https://openjicareport.jica.go.jp/pdf/11871027_02.pdf; Nyoni et al. (2021) https://doi.org/10.3390/en14175330
 ZM,ZM_330kV_bison_2bundle,330,0.043560,0.343035,10.83832,1.600,50,,JICA REMP for Zambia (2008) Table 6-1 https://openjicareport.jica.go.jp/pdf/11871027_02.pdf; Nyoni et al. (2021) https://doi.org/10.3390/en14175330
+EG,EG_500kV,500,0.025,0.3,12.60507149,2,50,,"https://de.scribd.com/document/990017399/Annex-1-Load-Flow-Analysis-juneand and https://openjicareport.jica.go.jp/pdf/12321873.pdf (see Excel file in PR)"
+EG,EG_220kV,220,0.04356,0.30008,11.83797097,1.2,50,,https://de.scribd.com/document/990017399/Annex-1-Load-Flow-Analysis-juneand and https://openjicareport.jica.go.jp/pdf/12321873.pdf (see Excel file in PR)
