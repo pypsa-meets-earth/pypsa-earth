@@ -386,7 +386,7 @@ renewable:
      # use the weather year for weather-dominated variations (installed capacity is changing slowly)
      # the technology-year for policy-determined changes (installed capacity is changing quickly)
       year: 2023 # Year of national generation statistics; defaults to the cutout weather year
-    multiplier: 1.1 # Legacy location; use normalization.multiplier to adjust the national generation target
+    correction_factor: 1.1 # correction_factor
     hydro_min_inflow_pu: 1.0 # [hour] A threshold of energy to power ratio to classify hydro powerplants as reservoirs in case type is missed
   csp:
     cutout: auto
