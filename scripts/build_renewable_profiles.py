@@ -473,7 +473,6 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, ref_year, q_ror, q_res
         reservoir_buses = plants.query(
             "technology not in ['Run-Of-River', 'Pumped Storage']"
         ).index  # Note: this implicitly induce the unknown hydro technologies to be considered as reservoirs
-        ror_buses = plants.index.intersection(reservoir_buses)
 
         mask_reservoirs = runoff["plant"].isin(reservoir_buses)
 
@@ -539,18 +538,20 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, ref_year, q_ror, q_res
         # ignore new plants when calculating the normalization factors
         new_plants_id = plants[plants.installed_hydro != True].index
 
-        # totals per country over the time horizon
+        # Estimate annual generation potential by country [MWh/a]
         ror_tot_c = (
-            runoff_ror.sum(dim=("time"), skipna=True)
+            runoff_ror.mean(dim=("time"), skipna=True)
             .drop_sel(plant=new_plants_id, errors="ignore")
             .groupby("country")
             .sum()
+            * 8760  # convert to MWh/a
         )
         res_tot_c = (
-            runoff_res.sum(dim=("time"), skipna=True)
+            runoff_res.mean(dim=("time"), skipna=True)
             .drop_sel(plant=new_plants_id, errors="ignore")
             .groupby("country")
             .sum()
+            * 8760  # convert to MWh/a
         )
 
         # compute required reservoir scaling factor per country
@@ -723,7 +724,7 @@ if __name__ == "__main__":
                 inflow = rescale_hydro(
                     resource["plants"],
                     inflow,
-                    normalize_using_yearly * multiplier,
+                    normalize_using_yearly * correction_factor,
                     norm_year,
                     q_ror,
                     q_reservoir,
