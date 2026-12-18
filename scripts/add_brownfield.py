@@ -46,6 +46,7 @@ Inputs
 - ``{RESDIR}/prenetworks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{sopts}_{planning_horizons}_{discountrate}_export.nc``: prenetwork file obtained prior to solving
 - ``solved_previous_horizon``: Network solved at previous time step
 - ``resources/{RDIR}/costs_{planning_horizons}_sec.csv``: Technology costs data
+- ``resources/{RDIR}/costs_{planning_horizons}_elec.csv``: Technology costs data (electricity-only), used to update marginal costs of carried-over generators
 - ``resources/{SECDIR}/cops/cop_soil_total_elec_s{simpl}_{clusters}_{planning_horizons}.nc``: Ground/soil source heat pump COP time series aligned to the network snapshots
 - ``resources/{SECDIR}/cops/cop_air_total_elec_s{simpl}_{clusters}_{planning_horizons}.nc``: Air source heat pump COP time series aligned to the network snapshots
 
@@ -66,6 +67,12 @@ import pandas as pd
 import pypsa
 from _helpers import sanitize_carriers, sanitize_locations
 from add_existing_baseyear import add_build_year_to_new_assets, remove_retired_assets
+from assign_costs import fixed_generator_marginal_cost
+from prepare_network import (
+    add_emission_prices,
+    parse_carrier_factors,
+    parse_emission_price,
+)
 
 # from pypsa.clustering.spatial import normed_or_uniform
 
@@ -182,6 +189,66 @@ def add_brownfield(
             )
             n.links.loc[new_pipes, "p_nom"] = 0.0
             n.links.loc[new_pipes, "p_nom_min"] = 0.0
+
+
+def update_brownfield_generator_costs(
+    n: pypsa.Network,
+    generators: pd.Index,
+    costs: pd.DataFrame,
+    opts: list,
+    default_co2_price: float,
+) -> None:
+    """
+    Update marginal costs of carried-over generators to the current horizon.
+
+    Fuel and VOM costs are taken from the current horizon, while the
+    generators keep their own (build-year) efficiency. The ``+m`` and ``Ep``
+    options are then applied, as ``prepare_network`` does for the other
+    generators.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+    generators : pd.Index
+        Generators carried over from the previous planning horizon.
+    costs : pd.DataFrame
+        Cost table of the current planning horizon.
+    opts : list of str
+        Options from the ``{opts}`` wildcard.
+    default_co2_price : float
+        CO2 price used by an ``Ep`` option without a value.
+
+    Returns
+    -------
+    None
+    """
+    updated = []
+    for carrier, gens in n.generators.loc[generators].groupby("carrier"):
+        cost_key = "offwind" if carrier.split("-", 2)[0] == "offwind" else carrier
+        if cost_key not in costs.index:
+            continue
+        n.generators.loc[gens.index, "marginal_cost"] = fixed_generator_marginal_cost(
+            costs, cost_key, gens.efficiency
+        )
+        updated.extend(gens.index)
+
+    updated = pd.Index(updated)
+    if updated.empty:
+        return
+
+    for carrier, attr, factor in parse_carrier_factors(opts, n.carriers.index):
+        if attr == "marginal_cost":
+            sel = updated[n.generators.loc[updated, "carrier"].str.contains(carrier)]
+            n.generators.loc[sel, attr] *= factor
+
+    co2_price = parse_emission_price(opts, default_co2_price)
+    if co2_price is not None:
+        add_emission_prices(n, co2_price, generators=updated)
+
+    logger.info(
+        f"Updated marginal costs of {len(updated)} carried-over generators "
+        "to the current planning horizon."
+    )
 
 
 def disable_grid_expansion_if_limit_hit(n: pypsa.Network) -> None:
@@ -339,9 +406,22 @@ if __name__ == "__main__":
         H2_retrofit = False
         H2_retrofit_capacity_per_CH4 = None
 
+    existing_generators = n.generators.index
+
     add_brownfield(
         n, n_p, year, threshold_capacity, H2_retrofit, H2_retrofit_capacity_per_CH4
     )
+
+    # In sector-coupled networks fuel costs sit on the fuel buses, so only
+    # electricity-only networks need their carried-over generators updated.
+    if not is_sector_coupled:
+        update_brownfield_generator_costs(
+            n,
+            n.generators.index.difference(existing_generators),
+            pd.read_csv(snakemake.input.tech_costs, index_col=0),
+            snakemake.wildcards.opts.split("-"),
+            snakemake.params.co2["emission_price"],
+        )
 
     disable_grid_expansion_if_limit_hit(n)
 

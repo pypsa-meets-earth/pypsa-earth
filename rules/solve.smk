@@ -153,9 +153,11 @@ if config["foresight"] == "myopic":
     rule add_brownfield_elec:
         params:
             threshold_capacity=config["existing_capacities"]["threshold_capacity"],
+            co2=config["co2"],
         input:
             network=rules.prepare_network.output.network,
             network_p=solved_previous_horizon_elec,  # solved network at previous time step
+            tech_costs="resources/" + RDIR + "costs_{planning_horizons}_elec.csv",
         output:
             network="networks/"
             + RDIR

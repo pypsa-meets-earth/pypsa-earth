@@ -170,14 +170,53 @@ def add_gaslimit(n, gaslimit, Nyears=1.0):
     )
 
 
-def add_emission_prices(n, co2_price=0.0):
+def add_emission_prices(n, co2_price=0.0, generators=None):
+    """
+    Add the CO2 price to the marginal cost of generators and storage units.
+
+    If ``generators`` is given, only those generators are updated.
+    """
     ep = (
         pd.Series({"co2_emissions": co2_price}) * n.carriers.filter(like="_emissions")
     ).sum(axis=1)
-    gen_ep = n.generators.carrier.map(ep) / n.generators.efficiency
-    n.generators["marginal_cost"] += gen_ep
+    gens = n.generators.index if generators is None else generators
+    gen_ep = (
+        n.generators.loc[gens, "carrier"].map(ep) / n.generators.loc[gens, "efficiency"]
+    )
+    n.generators.loc[gens, "marginal_cost"] += gen_ep.fillna(0.0)
+    if generators is not None:
+        return
     su_ep = n.storage_units.carrier.map(ep) / n.storage_units.efficiency_dispatch
     n.storage_units["marginal_cost"] += su_ep
+
+
+def parse_carrier_factors(opts, carriers):
+    """
+    Parse ``{carrier}+{attr}{factor}`` options, e.g. ``solar+c0.5``.
+
+    Returns a list of ``(carrier, attribute, factor)`` tuples.
+    """
+    attr_lookup = {"p": "p_nom_max", "c": "capital_cost", "m": "marginal_cost"}
+    suptechs = tuple(c.split("-", 2)[0] for c in carriers)
+    factors = []
+    for o in opts:
+        oo = o.split("+")
+        if suptechs and oo[0].startswith(suptechs):
+            factors.append((oo[0], attr_lookup[oo[1][0]], float(oo[1][1:])))
+    return factors
+
+
+def parse_emission_price(opts, default_price):
+    """
+    Return the CO2 price set by an ``Ep`` option, or None without one.
+
+    ``Ep<value>`` sets the price directly; ``Ep`` uses ``default_price``.
+    """
+    for o in opts:
+        if "Ep" in o:
+            m = re.findall(r"[0-9]*\.?[0-9]+$", o)
+            return float(m[0]) if len(m) > 0 else float(default_price)
+    return None
 
 
 def set_line_s_max_pu(n, s_max_pu):
@@ -382,37 +421,20 @@ if __name__ == "__main__":
                 add_gaslimit(n, snakemake.params.electricity.get("gaslimit"), Nyears)
                 logger.info("Setting gas usage limit according to config value.")
 
-    for o in opts:
-        oo = o.split("+")
-        suptechs = map(lambda c: c.split("-", 2)[0], n.carriers.index)
-        if oo[0].startswith(tuple(suptechs)):
-            carrier = oo[0]
-            # handles only p_nom_max as stores and lines have no potentials
-            attr_lookup = {
-                "p": "p_nom_max",
-                "c": "capital_cost",
-                "m": "marginal_cost",
-            }
-            attr = attr_lookup[oo[1][0]]
-            factor = float(oo[1][1:])
-            if carrier == "AC":  # lines do not have carrier
-                n.lines[attr] *= factor
-            else:
-                comps = {"Generator", "Link", "StorageUnit", "Store"}
-                for c in n.iterate_components(comps):
-                    sel = c.df.carrier.str.contains(carrier)
-                    c.df.loc[sel, attr] *= factor
+    for carrier, attr, factor in parse_carrier_factors(opts, n.carriers.index):
+        # handles only p_nom_max as stores and lines have no potentials
+        if carrier == "AC":  # lines do not have carrier
+            n.lines[attr] *= factor
+        else:
+            comps = {"Generator", "Link", "StorageUnit", "Store"}
+            for c in n.iterate_components(comps):
+                sel = c.df.carrier.str.contains(carrier)
+                c.df.loc[sel, attr] *= factor
 
-    for o in opts:
-        if "Ep" in o:
-            m = re.findall(r"[0-9]*\.?[0-9]+$", o)
-            if len(m) > 0:
-                logger.info("Setting emission prices according to wildcard value.")
-                add_emission_prices(n, float(m[0]))
-            else:
-                logger.info("Setting emission prices according to config value.")
-                add_emission_prices(n, snakemake.params.co2["emission_price"])
-            break
+    co2_price = parse_emission_price(opts, snakemake.params.co2["emission_price"])
+    if co2_price is not None:
+        logger.info(f"Setting emission prices to {co2_price}.")
+        add_emission_prices(n, co2_price)
 
     ll_type, factor = snakemake.wildcards.ll[0], snakemake.wildcards.ll[1:]
     lines = snakemake.params.lines
