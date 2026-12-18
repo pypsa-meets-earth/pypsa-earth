@@ -58,6 +58,12 @@ if __name__ == "__main__":
             "average fuel efficiency"
         ].round(3)
 
+        fallback = read_csv_nafix(
+            Path(BASE_DIR) / "data/temp_hard_coded/transport_data.csv"
+        ).set_index("country")
+
+        transport = transport.set_index("country").combine_first(fallback).reset_index()
+
         transport.to_csv(
             snakemake.output.transport_data_input,
             sep=",",
