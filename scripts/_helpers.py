@@ -848,7 +848,7 @@ def aggregate_p_nom(n: pypsa.Network) -> pd.Series:
 
 def aggregate_p(n: pypsa.Network) -> pd.Series:
     """
-    Aggregate dispatched power per carrier.
+    Aggregate dispatched energy per carrier using snapshot weightings.
 
     Parameters
     ----------
@@ -858,15 +858,28 @@ def aggregate_p(n: pypsa.Network) -> pd.Series:
     Returns
     -------
     pandas.Series
-        Total dispatched power of generators, storage units and stores, and the
+        Total dispatched energy of generators, storage units and stores, and the
         (negative) load, grouped by carrier.
     """
+    weights = n.snapshot_weightings
     return pd.concat(
         [
-            n.generators_t.p.sum().groupby(n.generators.carrier).sum(),
-            n.storage_units_t.p.sum().groupby(n.storage_units.carrier).sum(),
-            n.stores_t.p.sum().groupby(n.stores.carrier).sum(),
-            -n.loads_t.p.sum().groupby(n.loads.carrier).sum(),
+            n.generators_t.p.multiply(weights.generators, axis=0)
+            .sum()
+            .groupby(n.generators.carrier)
+            .sum(),
+            n.storage_units_t.p.multiply(weights.stores, axis=0)
+            .sum()
+            .groupby(n.storage_units.carrier)
+            .sum(),
+            n.stores_t.p.multiply(weights.stores, axis=0)
+            .sum()
+            .groupby(n.stores.carrier)
+            .sum(),
+            -n.loads_t.p.multiply(weights.generators, axis=0)
+            .sum()
+            .groupby(n.loads.carrier)
+            .sum(),
         ]
     )
 
@@ -937,7 +950,7 @@ def aggregate_costs(
     existing_only: bool = False,
 ) -> pd.Series:
     """
-    Aggregate capital and marginal system costs per component and carrier.
+    Aggregate capital and snapshot-weighted marginal costs per component and carrier.
 
     Parameters
     ----------
@@ -962,7 +975,7 @@ def aggregate_costs(
     components = dict(
         Link=("p_nom", "p0"),
         Generator=("p_nom", "p"),
-        StorageUnit=("p_nom", "p"),
+        StorageUnit=("p_nom", "p_dispatch"),
         Store=("e_nom", "p"),
         Line=("s_nom", None),
         Transformer=("s_nom", None),
@@ -980,12 +993,15 @@ def aggregate_costs(
             (c.df[p_nom] * c.df.capital_cost).groupby(c.df.carrier).sum()
         )
         if p_attr is not None:
-            p = c.pnl[p_attr].sum()
-            if c.name == "StorageUnit":
-                p = p.loc[p > 0]
-            costs[(c.list_name, "marginal")] = (
-                (p * c.df.marginal_cost).groupby(c.df.carrier).sum()
+            marginal_costs = (
+                c.pnl[p_attr]
+                .multiply(n.get_switchable_as_dense(c.name, "marginal_cost"))
+                .multiply(n.snapshot_weightings.objective, axis=0)
+                .sum()
             )
+            costs[(c.list_name, "marginal")] = marginal_costs.groupby(
+                c.df.carrier
+            ).sum()
     costs = pd.concat(costs)
 
     if flatten:
