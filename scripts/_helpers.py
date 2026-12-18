@@ -485,7 +485,6 @@ def resolve_weather_configuration(config: dict) -> dict:
     default_cutout = atlite_config["default"]
     cutouts = atlite_config["cutouts"]
     derive_cutout = "{year}" in default_cutout or "{module}" in default_cutout
-    legacy_definition = cutouts.get("cutout-{year}-era5")
 
     if derive_load_year or derive_cutout:
         start = pd.Timestamp(config["snapshots"]["start"])
@@ -555,8 +554,6 @@ def resolve_weather_configuration(config: dict) -> dict:
         cutout_name = default_cutout.format(
             year=snapshot_year, module=cutout_config["module"]
         )
-        if config.get("tutorial", False):
-            cutout_name += "-tutorial"
 
         # Explicit settings override the template while inheriting its defaults.
         cutouts[cutout_name] = cutout_config | cutouts.get(cutout_name, {})
@@ -564,15 +561,6 @@ def resolve_weather_configuration(config: dict) -> dict:
         for technology in config.get("renewable", {}).values():
             if technology.get("cutout") == default_cutout:
                 technology["cutout"] = cutout_name
-
-    # Older configurations may reference the former default by its explicit
-    # name without repeating the definition inherited from the defaults.
-    referenced_cutouts = {atlite_config["default"]} | {
-        tech.get("cutout") for tech in config.get("renewable", {}).values()
-    }
-    for legacy_name in ("cutout-2013-era5", "cutout-2013-era5-tutorial"):
-        if legacy_name in referenced_cutouts and legacy_definition is not None:
-            cutouts[legacy_name] = legacy_definition | cutouts.get(legacy_name, {})
 
     return config
 

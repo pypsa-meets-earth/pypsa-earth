@@ -10,6 +10,10 @@ atlite:
       # The cutout spatial extent [x,y] is automatically set by country selection. See `countries:` option above and 'build_cutout.py'.
       # x: [-12., 35.]  # set cutout range manual, instead of automatic by boundaries of country
       # y: [33., 72]    # manual set cutout range
+    cutout-2013-era5: # Preserve compatibility with explicit references to the former default
+      module: era5
+      dx: 0.3
+      dy: 0.3
     # my-custom-cutout: # Set atlite.default to this name to use a custom cutout.
     #   module: era5
     #   dx: 0.1
