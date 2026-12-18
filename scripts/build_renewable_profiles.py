@@ -194,7 +194,6 @@ node (`p_nom_max`): ``simple`` and ``conservative``:
 import functools
 import os
 import time
-from math import isnan
 
 import atlite
 import country_converter as coco
