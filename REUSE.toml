@@ -56,16 +56,16 @@ SPDX-FileCopyrightText = "The PyPSA-Earth and PyPSA-Eur Authors"
 SPDX-License-Identifier = "CC-BY-4.0"
 
 [[annotations]]
-path = "doc/tutorials/use-cases/figures/*.png"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "The PyPSA-Earth and PyPSA-Eur Authors"
-SPDX-License-Identifier = "CC-BY-4.0"
-
-[[annotations]]
 path = "doc/assets/scripts/**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "The PyPSA-Earth and PyPSA-Eur Authors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = "doc/user-guide/data/cutout_bundle_info.csv"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "The PyPSA-Earth Authors"
+SPDX-License-Identifier = "CC-BY-4.0"
 
 [[annotations]]
 path = "doc/tutorials/use-cases/snippets/custom_powerplants.KZ.csv"
@@ -78,3 +78,9 @@ path = "pixi.lock"
 precedence = "override"
 SPDX-FileCopyrightText = "The PyPSA-Earth and PyPSA-Eur Authors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = "doc/utilities/img/pypsa_earth_cli_menu.png"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "The PyPSA-Earth and PyPSA-Eur Authors"
+SPDX-License-Identifier = "CC-BY-4.0"

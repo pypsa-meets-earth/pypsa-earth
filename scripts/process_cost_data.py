@@ -42,6 +42,7 @@ Relevant Settings
     Documentation of the configuration file ``config.yaml`` at :ref:`costs_cf`,
     :ref:`electricity_cf`
 """
+
 import logging
 
 import pandas as pd
@@ -88,7 +89,7 @@ def annuity(n: float | pd.Series, r: float | pd.Series) -> float | pd.Series:
 
 # Single source for the currency reference year (aligned with `technology-data` output files / PyPSA-Earth input cost files).
 # Change this value to update the reference year everywhere.
-TECH_DATA_REFERENCE_YEAR = 2020
+TECH_DATA_REFERENCE_YEAR = 2025
 
 # Simple cache to avoid repeated computations and logging for same (currency, output_currency, year)
 _currency_conversion_cache = {}
@@ -170,7 +171,12 @@ def get_yearly_currency_exchange_rate(
     else:  # "reference": use module-level reference_year
         effective_year = TECH_DATA_REFERENCE_YEAR
         dates_to_use = [d for d in available_dates if d.year == effective_year]
-        if not dates_to_use and default_exchange_rate is not None:
+        if not dates_to_use:
+            if default_exchange_rate is None:
+                raise RuntimeError(
+                    f"No exchange rate data for {initial_currency}->{output_currency} "
+                    f"in {effective_year}."
+                )
             avg_rate = default_exchange_rate
         else:
             rates = [
@@ -250,7 +256,7 @@ def apply_currency_conversion(
     """
     Applies exchange rates from the cache to convert all cost values and units.
 
-    All rows are assumed to be in `*_reference_year` already (e.g. EUR_2020).
+    All rows are assumed to be in `*_reference_year` already (e.g. EUR_2025).
 
     Parameters
     ----------
@@ -656,4 +662,4 @@ if __name__ == "__main__":
             snakemake.params.storage_techs,
         )
 
-    costs.to_csv(snakemake.output[0])
+    costs.to_csv(snakemake.output.costs)

@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 !!! note
     This tutorial assumes you have completed [Part 1](1-baseline-model.md) and have a solved network file at
-    `results/KZ/networks/elec_s_10_ec_lcopt_6h.nc`.
+    `results/KZ/networks/elec_s_10_ec_lcopt_6h_2030.nc`.
 
 ## Introduction
 
@@ -25,7 +25,7 @@ All of the work here is done in a Jupyter notebook. No Snakemake, no configurati
 After a successful run the solved network lands at:
 
 ```
-results/KZ/networks/elec_s_10_ec_lcopt_6h.nc
+results/KZ/networks/elec_s_10_ec_lcopt_6h_2030.nc
 ```
 
 This single NetCDF file is the heart of everything. It contains the full network topology, all generator and line parameters, the optimised capacities, and 1460 snapshots of dispatch data. Think of it as a self-contained database of your model run.
@@ -60,7 +60,7 @@ import pypsa
 import pandas as pd
 import matplotlib.pyplot as plt
 
-n = pypsa.Network("results/KZ/networks/elec_s_10_ec_lcopt_6h.nc")
+n = pypsa.Network("results/KZ/networks/elec_s_10_ec_lcopt_6h_2030.nc")
 print(n)
 ```
 
@@ -136,7 +136,7 @@ ax.set_ylabel("MW")
 fig.tight_layout()
 ```
 
-![Kazakhstan annual load profile](figures/kz_demand_profile.png)
+![Kazakhstan annual load profile](https://raw.githubusercontent.com/pypsa-meets-earth/documentation/main/doc/img/kz_demand_profile.png)
 
 ---
 
@@ -241,7 +241,7 @@ offwind-dc     0.0 GW
 
 Note that this uses `p_nom_opt` which is optimal capacity after expansion, so solar and onwind reflect the new build from the table above, not just what was in the powerplant database.
 
-![Kazakhstan optimal installed capacity](figures/kz_optimal_installed_capacity.png)
+![Kazakhstan optimal installed capacity](https://raw.githubusercontent.com/pypsa-meets-earth/documentation/main/doc/img/kz_optimal_installed_capacity.png)
 
 ---
 
@@ -293,7 +293,7 @@ oil               0.0 TWh
 
 Together, `ror` and `hydro` supply about **3.6 TWh**.
 
-![Kazakhstan's annual generation](figures/kz_annual_generation.png)
+![Kazakhstan's annual generation](https://raw.githubusercontent.com/pypsa-meets-earth/documentation/main/doc/img/kz_annual_generation.png)
 
 You can cross-check this with `n.statistics()["Supply"]`, which computes the same thing internally. Note that it lists reservoir hydro under `StorageUnit` rather than grouping it with generators:
 
