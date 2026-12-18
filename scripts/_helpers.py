@@ -478,11 +478,10 @@ def resolve_weather_configuration(config: dict) -> dict:
     dict
         Updated configuration dictionary.
     """
-    automatic = "derive_from_snapshots"
     load_options = config["load_options"]
     atlite_config = config["atlite"]
     configured_year = load_options["weather_year"]
-    derive_load_year = configured_year == automatic
+    derive_load_year = configured_year == "derive_from_snapshots"
     default_cutout = atlite_config["default"]
     cutouts = atlite_config["cutouts"]
     derive_cutout = "{year}" in default_cutout or "{module}" in default_cutout
