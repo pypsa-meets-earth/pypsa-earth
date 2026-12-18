@@ -82,6 +82,7 @@ import datetime as dt
 import os
 import re
 import time
+from pathlib import Path
 from zipfile import ZipFile
 
 import geopandas as gpd
@@ -892,6 +893,7 @@ def get_best_bundles_in_snakemake(
     config: dict,
     include_categories: list | None = None,
     exclude_categories: list | None = None,
+    required_output: str | None = None,
 ) -> list:
     """
     Function to get the best bundles to download in snakemake, given the configuration file and the categories to include/exclude.
@@ -905,6 +907,9 @@ def get_best_bundles_in_snakemake(
     exclude_categories : list | None
         (Optional) Lists of config bundle categories to exclude; when empty
 
+    required_output : str, optional
+        Required output filename. Matching bundles must cover all selected countries.
+
     Returns
     -------
     list
@@ -916,6 +921,17 @@ def get_best_bundles_in_snakemake(
 
     config_bundles = load_databundle_config(config["databundles"])
 
+    if required_output is not None:
+        config_bundles = {
+            name: bundle
+            for name, bundle in config_bundles.items()
+            if set(countries).issubset(bundle["countries"])
+            and any(
+                Path(output).name == required_output
+                for output in bundle.get("output", [])
+            )
+        }
+
     bundles_to_download = get_best_bundles(
         countries,
         config_bundles,
@@ -924,6 +940,12 @@ def get_best_bundles_in_snakemake(
         include_categories=include_categories,
         exclude_categories=exclude_categories,
     )
+
+    if required_output is not None and not bundles_to_download:
+        raise ValueError(
+            f"No enabled bundle containing {required_output!r} "
+            "covers all selected countries."
+        )
 
     return bundles_to_download
 

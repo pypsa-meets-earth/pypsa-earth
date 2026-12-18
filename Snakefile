@@ -23,6 +23,8 @@ from _helpers import (
     get_last_commit_message,
     memory,
     migrate_config,
+    resolve_weather_configuration,
+    validate_cutout_configuration,
     update_cutout_config,
 )
 from build_demand_profiles import get_load_paths_gegis
@@ -46,6 +48,8 @@ check_config_version(config=config)
 
 config = migrate_config(config)
 
+config = resolve_weather_configuration(config)
+
 config.update({"git_commit": get_last_commit_message(".")})
 
 # convert country list according to the desired region
@@ -64,6 +68,7 @@ config["scenario"]["unc"] = [
 ]
 
 config = update_cutout_config(config)
+config = validate_cutout_configuration(config)
 
 run = config.get("run", {})
 RDIR = run["name"] + "/" if run.get("name") else ""
