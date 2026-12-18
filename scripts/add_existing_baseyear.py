@@ -63,6 +63,37 @@ def add_build_year_to_new_assets(n: pypsa.Network, baseyear: int):
             c.pnl[attr] = c.pnl[attr].rename(columns=rename)
 
 
+def remove_retired_assets(n: pypsa.Network, year: int) -> None:
+    """
+    Remove non-extendable assets whose build_year + lifetime is at or before year.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+    year : int
+        Planning horizon at which retirement is evaluated.
+
+    Returns
+    -------
+    None
+    """
+    for c in n.iterate_components(["Link", "Generator", "Store", "StorageUnit"]):
+        attr = "e" if c.name == "Store" else "p"
+        retired = c.df.index[
+            ~c.df[f"{attr}_nom_extendable"]
+            & (c.df.build_year > 0)
+            & (c.df.build_year + c.df.lifetime <= year)
+        ]
+        if retired.empty:
+            continue
+
+        logger.info(
+            f"Removing {len(retired)} retired {c.list_name} by {year} [MW or MWh]:\n"
+            f"{c.df.loc[retired].groupby('carrier')[f'{attr}_nom'].sum().round(1)}"
+        )
+        n.remove(c.name, retired)
+
+
 def add_heating_capacities_installed_before_baseyear(
     n,
     baseyear,
@@ -258,6 +289,8 @@ if __name__ == "__main__":
         spatial = define_spatial(n.buses[n.buses.carrier == "AC"].index, sector_options)
 
     add_build_year_to_new_assets(n, baseyear)
+
+    remove_retired_assets(n, baseyear)
 
     Nyears = n.snapshot_weightings.generators.sum() / 8760.0
 

@@ -65,7 +65,7 @@ import numpy as np
 import pandas as pd
 import pypsa
 from _helpers import sanitize_carriers, sanitize_locations
-from add_existing_baseyear import add_build_year_to_new_assets
+from add_existing_baseyear import add_build_year_to_new_assets, remove_retired_assets
 
 # from pypsa.clustering.spatial import normed_or_uniform
 
@@ -126,19 +126,8 @@ def add_brownfield(
         # Remove assets whose lifetime ends at or before the planning horizon
         n_p.remove(c.name, c.df.index[c.df.build_year + c.df.lifetime <= year])
 
-        # Remove assets that are not extendable since they already exist in n
-        n_p.remove(c.name, c.df.index[~c.df[f"{attr}_nom_extendable"]])
-
-        # Remove assets if their optimized nominal capacity is lower than a threshold
-        n_p.remove(
-            c.name,
-            c.df.index[
-                (
-                    c.df[f"{attr}_nom_extendable"]
-                    & (c.df[f"{attr}_nom_opt"] < threshold_capacity)
-                )
-            ],
-        )
+        # Remove assets with optimized capacity below the threshold
+        n_p.remove(c.name, c.df.index[c.df[f"{attr}_nom_opt"] < threshold_capacity])
 
         # Copy optimized assets from previous horizon to current and fix their capacity
         c.df[f"{attr}_nom"] = c.df[f"{attr}_nom_opt"]
@@ -335,6 +324,8 @@ if __name__ == "__main__":
     # adjust_renewable_profiles(n, snakemake.input, snakemake.params, year)
 
     add_build_year_to_new_assets(n, year)
+
+    remove_retired_assets(n, year)
 
     n_p = pypsa.Network(snakemake.input.network_p)
 
