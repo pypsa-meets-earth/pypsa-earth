@@ -201,6 +201,7 @@ plotting:
     co2: "#123456"
     co2 vent: "#654321"
     process emissions: "#222222"
+    non-energy product emissions: "#666666"
     process emissions CC: "gray"
     process emissions to stored: "#444444"
     process emissions to atmosphere: "#888888"
