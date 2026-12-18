@@ -96,7 +96,7 @@ def set_plot_style():
     plt.style.use(
         [
             "classic",
-            "seaborn-white",
+            "seaborn-v0_8-white",
             {
                 "axes.grid": False,
                 "grid.linestyle": "--",
@@ -275,7 +275,13 @@ def plot_total_energy_pie(n, ax=None):
 
     ax.set_title("Energy per technology", fontdict=dict(fontsize="medium"))
 
-    e_primary = aggregate_p(n).drop("load", errors="ignore").loc[lambda s: s > 0]
+    e_primary = (
+        aggregate_p(n)
+        .groupby(level=0)
+        .sum()
+        .drop("load", errors="ignore")
+        .loc[lambda s: s > 0]
+    )
 
     patches, texts, autotexts = ax.pie(
         e_primary,
@@ -299,10 +305,8 @@ def plot_total_cost_bar(n, ax=None):
     tech_colors = opts["tech_colors"]
 
     def split_costs(n):
-        costs = aggregate_costs(n).reset_index(level=0, drop=True)
-        costs_ex = aggregate_costs(n, existing_only=True).reset_index(
-            level=0, drop=True
-        )
+        costs = aggregate_costs(n).groupby(level=[1, 2]).sum()
+        costs_ex = aggregate_costs(n, existing_only=True).groupby(level=[1, 2]).sum()
         return (
             costs["capital"].add(costs["marginal"], fill_value=0.0),
             costs_ex["capital"],
