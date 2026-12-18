@@ -717,7 +717,6 @@ if __name__ == "__main__":
                 norm_year = normalization.get("year", int(inflow.time[0].dt.year))
                 q_ror = normalization["quantile_ror"]
                 q_reservoir = normalization["quantile_reservoir"]
-                multiplier = normalization["multiplier"]
                 if method == "hydro_capacities":
                     path_hydro_capacities = paths.hydro_capacities
                     normalize_using_yearly = (
