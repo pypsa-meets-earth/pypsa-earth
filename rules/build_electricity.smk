@@ -396,6 +396,7 @@ rule process_cost_data:
 
 rule add_electricity:
     params:
+        waste=config["sector"].get("waste", {}),
         countries=config["countries"],
         output_currency=config["costs"]["output_currency"],
         fill_values=config["costs"]["fill_values"],

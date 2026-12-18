@@ -3,3 +3,8 @@ biomass_transport,bool,"{true, false}",Add option for transporting solid biomass
 biomass_transport_default_cost,currency/km/MWh,,The cost of transporting one MWh of biomass per kilometer.
 solid_biomass_potential,TWh/a,,The solid biomass potential in the model per year and investment period.
 biogas_potential,TWh/a,,The biogas potential in the model per year and investment period.
+waste.potential,TWh_th/a,,Annual waste availability by country and optionally planning horizon. Required for waste-fired electricity generation.
+waste.fuel_cost,currency/MWh_th,,Marginal cost of waste supply.
+waste.co2_intensity,tCO2/MWh_th,,Fossil CO2 emission intensity for waste-fired electricity generation.
+waste.final_co2_intensity,tCO2/MWh_th,,Emission intensity of directly consumed waste. The default is an industrial waste proxy.
+waste.min_electricity_generation_twh,TWh_el/a,,Optional minimum annual waste electricity generation by country and planning horizon.

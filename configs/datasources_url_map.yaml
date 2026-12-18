@@ -531,10 +531,10 @@ source:
 - name: un_energy_balances_unsd
   long_name: Per-country energy balance dataset, UN
   output: resources/energy_totals_base.csv
-  description: UN Statistics Division per-country energy balance zip files (production, trade, transformation and consumption, in TJ).
+  description: UN Statistics Division energy statistics (production, trade, transformation and consumption), available as archived UNdata exports or country-specific SDMX API observations.
   tutorial: false
   countries: Earth
-  url: ""
+  url: https://data.un.org/legacy/ws/rest
   version: ""
   checksum: ""
   code_line: "[build_base_energy_totals](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/build_base_energy_totals.py#L389)"
