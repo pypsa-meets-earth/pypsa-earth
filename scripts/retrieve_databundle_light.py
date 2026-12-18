@@ -26,7 +26,7 @@ Each data bundle entry has the following structure:
 
   bundle_name:  # name of the bundle
     countries: [country code, region code or country list]  # list of countries represented in the databundle
-    [tutorial: true/false]  # (optional, default false) whether the bundle is a tutorial or not
+    [tutorial: "any"]  # optional: true for tutorials, false (default) for full runs, "any" for both
     category: common/resources/data/cutouts  # category of data contained in the bundle:
     destination: "."  # folder where to unzip the files with respect to the repository root (\"\" or \".\")
     urls:  # list of urls by source, e.g. zenodo or google
@@ -46,9 +46,9 @@ Each data bundle entry has the following structure:
 Depending on the country list that is asked to perform, all needed databundles are downloaded
 according to the following rules:
 
-- The databundle shall adhere to the tutorial configuration: when
-  the tutorial configuration is running, only the databundles having tutorial flag true
-  shall be downloaded
+- The bundle's ``tutorial`` field is used to match with the workflow's ``tutorial`` configuration parameter. The ``tutorial`` field is true for tutorial-only datasets,
+false for datasets recommended in full-scale runs only (usually due to their high size),
+"any" for datasets which work in any model, tutorial or full-scale. Omitted flags default to false.
 - For every data category, the most suitable bundles are downloaded by order of
   number of countries matched: for every bundles matching the category,
   the algorithm sorts the bundles by the number of countries that are matched and starts
@@ -82,6 +82,7 @@ import datetime as dt
 import os
 import re
 import time
+from pathlib import Path
 from zipfile import ZipFile
 
 import geopandas as gpd
@@ -743,7 +744,7 @@ def get_best_bundles_by_category(
     given category and tutorial characteristics.
 
     The selected bundles shall adhere to the following criteria:
-    - The bundles' tutorial parameter shall match the tutorial argument
+    - The bundles' tutorial parameter shall match the tutorial argument or be "any"
     - The bundles' category shall match the category of data to download
     - When multiple bundles are identified for the same set of users,
     the bundles matching more countries are first selected and more bundles
@@ -773,7 +774,7 @@ def get_best_bundles_by_category(
     for bname, bvalue in config_bundles.items():
         if (
             bvalue["category"] == category
-            and bvalue.get("tutorial", False) == tutorial
+            and bvalue.get("tutorial", False) in (tutorial, "any")
             and _check_disabled_by_opt(bvalue, config_enable) != ["all"]
         ):
             df_matches.loc[bname] = [
@@ -826,7 +827,7 @@ def get_best_bundles(
     the bundles that match the list of countries and tutorial configuration.
 
     Then, the bundles to be downloaded shall adhere to the following criteria:
-    - The bundles' tutorial parameter shall match the tutorial argument
+    - The bundles' tutorial parameter shall match the tutorial argument or be "any"
     - The bundles' category shall match the category of data to download
     - When multiple bundles are identified for the same set of users,
       the bundles matching more countries are first selected and more bundles
@@ -892,6 +893,7 @@ def get_best_bundles_in_snakemake(
     config: dict,
     include_categories: list | None = None,
     exclude_categories: list | None = None,
+    required_output: str | None = None,
 ) -> list:
     """
     Function to get the best bundles to download in snakemake, given the configuration file and the categories to include/exclude.
@@ -905,6 +907,9 @@ def get_best_bundles_in_snakemake(
     exclude_categories : list | None
         (Optional) Lists of config bundle categories to exclude; when empty
 
+    required_output : str, optional
+        Required output filename. Matching bundles must cover all selected countries.
+
     Returns
     -------
     list
@@ -916,6 +921,17 @@ def get_best_bundles_in_snakemake(
 
     config_bundles = load_databundle_config(config["databundles"])
 
+    if required_output is not None:
+        config_bundles = {
+            name: bundle
+            for name, bundle in config_bundles.items()
+            if set(countries).issubset(bundle["countries"])
+            and any(
+                Path(output).name == required_output
+                for output in bundle.get("output", [])
+            )
+        }
+
     bundles_to_download = get_best_bundles(
         countries,
         config_bundles,
@@ -924,6 +940,12 @@ def get_best_bundles_in_snakemake(
         include_categories=include_categories,
         exclude_categories=exclude_categories,
     )
+
+    if required_output is not None and not bundles_to_download:
+        raise ValueError(
+            f"No enabled bundle containing {required_output!r} "
+            "covers all selected countries."
+        )
 
     return bundles_to_download
 
@@ -993,7 +1015,7 @@ def normalise_hydrobasins(config_hydrobasin: dict) -> None:
     hydrobasins = gpd.read_file(basins_path)
     # In case africa-geoglows-catchment is used
     # column names and CRS must be adjusted accordingly
-    if config_hydrobasin.get("tutorial", False):
+    if config_hydrobasin.get("tutorial", False) is True:
         hydrobasins = hydrobasins.rename(
             columns={
                 "HydroID": "HYBAS_ID",
@@ -1070,7 +1092,7 @@ def retrieve_databundle(
         b_name for b_name in bundles_to_download if "hydrobasins" in b_name
     ]
     if len(hydrobasin_bundles) > 0:
-        if not config_bundles[hydrobasin_bundles[0]]["tutorial"]:
+        if config_bundles[hydrobasin_bundles[0]].get("tutorial", False) is not True:
             config_bundles[hydrobasin_bundles[0]]["level_code"] = hydrobasins_level
 
     # initialize downloaded and missing bundles
@@ -1125,7 +1147,7 @@ def retrieve_databundle(
             logger.error(f"Bundle {b_name} cannot be downloaded")
 
     if len(hydrobasin_bundles) > 0:
-        if not config_bundles[hydrobasin_bundles[0]]["tutorial"]:
+        if config_bundles[hydrobasin_bundles[0]].get("tutorial", False) is not True:
             logger.info("Merging regional hydrobasins files into a global shapefile")
             merge_hydrobasins_shape(
                 config_bundles[hydrobasin_bundles[0]], hydrobasins_level
