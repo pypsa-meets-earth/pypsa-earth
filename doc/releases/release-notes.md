@@ -12,6 +12,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
+* Add inventory-based industrial process emissions using EDGAR or national inventories, with industry-specific projections and optional historical ammonia reconciliation, preserving the legacy methodology as default [PR #2197](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2197)
+
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
 
 * Integrate `planning_horizon` wildcard into electricity-only networks. The cost year now follows `scenario.planning_horizons` and `costs.year` is removed (a deprecation warning is raised if it is still set) [PR #1859](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1859)
