@@ -127,6 +127,20 @@ if config["enable"].get("retrieve_cutout", False):
 
 if config["enable"].get("retrieve_cost_data", True):
 
+    checkpoint retrieve_technology_data_config:
+        input:
+            storage.http(
+                f"https://raw.githubusercontent.com/PyPSA/technology-data/{config['costs']['technology_data_version']}/config.yaml",
+                keep_local=True,
+            ),
+        output:
+            "resources/"
+            + RDIR
+            + f"technology_data_config_{config['costs']['technology_data_version']}.yaml",
+        run:
+            Path(output[0]).parent.mkdir(parents=True, exist_ok=True)
+            copyfile(input[0], output[0])
+
     rule retrieve_cost_data:
         params:
             version=config["costs"]["technology_data_version"],

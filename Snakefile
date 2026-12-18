@@ -26,6 +26,7 @@ from _helpers import (
     update_cutout_config,
 )
 from build_demand_profiles import get_load_paths_gegis
+from cost_year import read_available_cost_years, resolve_cost_year
 
 copy_default_files()
 
@@ -45,6 +46,17 @@ storage:
 check_config_version(config=config)
 
 config = migrate_config(config)
+
+if not config["enable"].get("retrieve_cost_data", True) and isinstance(
+    config["costs"].get("year_selection"), dict
+):
+    print(
+        "WARNING: costs.year_selection mapping is ignored when "
+        "enable.retrieve_cost_data is false; data/costs.csv is used "
+        "for all planning horizons.",
+        file=sys.stderr,
+    )
+
 
 config.update({"git_commit": get_last_commit_message(".")})
 
@@ -71,6 +83,38 @@ CDIR = RDIR if not run.get("shared_cutouts") else ""
 SECDIR = run["sector_name"] + "/" if run.get("sector_name") else ""
 SDIR = config["summary_dir"].strip("/") + f"/{SECDIR}"
 RESDIR = config["results_dir"].strip("/") + f"/{SECDIR}"
+
+
+def get_available_cost_years():
+    metadata = checkpoints.retrieve_technology_data_config.get().output[0]
+    return read_available_cost_years(metadata)
+
+
+def get_configured_cost_year(planning_horizon):
+    selection = config["costs"].get("year_selection", "closest")
+    retrieve_cost_data = config["enable"].get("retrieve_cost_data", True)
+
+    available_years = None
+
+    if selection == "closest" and retrieve_cost_data:
+        available_years = get_available_cost_years()
+
+    return resolve_cost_year(
+        planning_horizon,
+        costs=config["costs"],
+        retrieve_cost_data=retrieve_cost_data,
+        available_years=available_years,
+    )
+
+
+def get_raw_cost_file(wildcards):
+    if not config["enable"].get("retrieve_cost_data", True):
+        return "data/costs.csv"
+
+    year = get_configured_cost_year(wildcards.planning_horizons)
+
+    return f"resources/{RDIR}costs_{year}.csv"
+
 
 ATLITE_NPROCESSES = config["atlite"].get("nprocesses", 4)
 

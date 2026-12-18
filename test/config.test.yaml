@@ -7,3 +7,10 @@ run:
   sector_name: test
   base_config: config.tutorial.yaml  # base configuration file
   shared_cutouts: true
+
+# Verify closest available technology-data cost-year selection.
+scenario:
+  planning_horizons: [2029]
+
+costs:
+  year_selection: closest
