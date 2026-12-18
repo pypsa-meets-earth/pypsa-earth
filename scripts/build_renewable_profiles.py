@@ -569,6 +569,23 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, ref_year, q_ror, q_res
             )
             scale_c = scale_c.clip(min=0.0)
 
+        # if unmet generation target but no usable reservoir inflows (1MWh tolerance), warn user that the national hydro generation target cannot be met
+        unmet_target = (target_res_c > 1.0) & (res_tot_c <= 0)
+
+        if unmet_target.any():
+            unmet_countries = target_res_c.where(unmet_target, drop=True)
+            unmet_details = ", ".join(
+                f"{country}: {value:.1f} MWh/a"
+                for country, value in zip(
+                    unmet_countries.country.values, unmet_countries.values
+                )
+            )
+            logger.warning(
+                "National hydro generation targets cannot be met due to "
+                "insufficient RoR potential and no usable reservoir inflows. "
+                f"Unmet targets by country: {unmet_details}."
+            )
+
         runoff_final = runoff_ror + runoff_res * scale_c.sel(country=country_of_plant)
 
         return runoff_final.where(
