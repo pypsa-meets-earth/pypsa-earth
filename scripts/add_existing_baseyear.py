@@ -291,7 +291,11 @@ if __name__ == "__main__":
     # if options.get("cluster_heat_buses", False):
     #     cluster_heat_buses(n)
 
-    n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
+    n.meta = {
+        **n.meta,
+        **snakemake.config,
+        "wildcards": dict(snakemake.wildcards),
+    }
 
     sanitize_carriers(n, snakemake.config)
     sanitize_locations(n)
