@@ -32,6 +32,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Pass the gas settings into `prepare_GGIT_data` and `cluster_gas_network` in `prepare_gas_network`, so they can be called without the global `snakemake`, and use the `length_factor` passed to `cluster_gas_network` [PR #2206](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2206)
+
 * Avoid applying an unrelated fallback exchange rate when converting load shedding costs into the model currency. [PR #2232](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2232)
 
 * Pin `libgdal-core<3.13`, which falsely rejects valid WorldPop rasters ("Likely invalid strip byte count") and made `build_shapes` fail [PR #2154](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2154)
