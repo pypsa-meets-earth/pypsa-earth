@@ -55,6 +55,21 @@ config.update({"git_commit": get_last_commit_message(".")})
 # convert country list according to the desired region
 config["countries"] = create_country_list(config["countries"])
 
+# the tutorial data bundles are available only for a few countries
+if config["tutorial"]:
+    from retrieve_databundle_light import get_best_bundles_in_snakemake
+
+    try:
+        get_best_bundles_in_snakemake(
+            config, include_categories=["data"], raise_on_missing=True
+        )
+    except ValueError as e:
+        raise ValueError(
+            f"{e}. The tutorial supports only the countries covered by the "
+            "tutorial data bundles. Please select one of them or set "
+            "'tutorial: false' in the configuration file."
+        ) from e
+
 print(
     "The PyPSA meets Earth initiative also supports dedicated regional models. "
     "See the documentation at "
