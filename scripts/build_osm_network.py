@@ -19,8 +19,9 @@ from _helpers import (
     to_csv_nafix,
 )
 from scipy.spatial import cKDTree
+from shapely import line_merge
 from shapely.geometry import LineString, MultiLineString, Point
-from shapely.ops import linemerge, nearest_points, snap, split
+from shapely.ops import nearest_points, snap, split
 from sklearn.cluster import DBSCAN
 
 logger = create_logger(__name__)
@@ -154,11 +155,13 @@ def set_lines_ids(lines, buses, distance_crs):
         lines.loc[lines_sel.index, "bus0"] = buses_sel.bus_id.iloc[idx0].values
         lines.loc[lines_sel.index, "bus1"] = buses_sel.bus_id.iloc[idx1].values
 
-        # check if the line starts exactly in the bus0, otherwise modify the linestring
+        # Use the current endpoints because splitting can change the line geometry.
         bus0_linestring = (
             lines.loc[lines_sel.index]
             .apply(
-                lambda x: LineString([buses.geometry.loc[x["bus0"]], x["bus_0_coors"]]),
+                lambda x: LineString(
+                    [buses.geometry.loc[x["bus0"]], x.geometry.boundary.geoms[0]]
+                ),
                 axis=1,
             )
             .set_crs(crs=lines.crs)
@@ -166,7 +169,9 @@ def set_lines_ids(lines, buses, distance_crs):
         bus1_linestring = (
             lines.loc[lines_sel.index]
             .apply(
-                lambda x: LineString([x["bus_1_coors"], buses.geometry.loc[x["bus1"]]]),
+                lambda x: LineString(
+                    [x.geometry.boundary.geoms[1], buses.geometry.loc[x["bus1"]]]
+                ),
                 axis=1,
             )
             .set_crs(crs=lines.crs)
@@ -177,7 +182,7 @@ def set_lines_ids(lines, buses, distance_crs):
             lines.loc[lines_sel.index]
             .union(bus0_linestring)
             .union(bus1_linestring)
-            .apply(linemerge)
+            .apply(line_merge)
         )
 
     return lines, buses
