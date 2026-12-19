@@ -256,7 +256,6 @@ from _helpers import (
     locate_bus,
     mock_snakemake,
     read_csv_nafix,
-    safe_divide,
     sanitize_carriers,
     sanitize_locations,
 )
@@ -378,6 +377,25 @@ def H2_liquid_fossil_conversions(n: pypsa.Network, costs: pd.DataFrame) -> None:
         p_min_pu=options.get("min_part_load_fischer_tropsch", 0),
         lifetime=costs.at["Fischer-Tropsch", "lifetime"],
     )
+
+
+def validate_extendable_powerplant_links(carriers: list) -> None:
+    """Reject invalid carrier names in the powerplant expansion configuration."""
+    allowed = {"H2 Fuel Cell", "H2 turbine", "biomass EOP"}
+
+    if not isinstance(carriers, list) or not all(
+        isinstance(carrier, str) for carrier in carriers
+    ):
+        raise ValueError(
+            "sector.extendable_powerplant_links must be a list of strings."
+        )
+
+    unknown = set(carriers) - allowed
+    if unknown:
+        raise ValueError(
+            f"Unknown carriers in sector.extendable_powerplant_links: "
+            f"{sorted(unknown)}. Allowed carriers: {sorted(allowed)}."
+        )
 
 
 def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
@@ -687,7 +705,7 @@ def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
         spatial.nodes + " H2 Fuel Cell",
         bus0=spatial.nodes + " H2",
         bus1=spatial.nodes,
-        p_nom_extendable=True,
+        p_nom_extendable="H2 Fuel Cell" in options["extendable_powerplant_links"],
         carrier="H2 Fuel Cell",
         efficiency=costs.at["fuel cell", "efficiency"],
         # NB: fixed cost is per MWel
@@ -707,7 +725,7 @@ def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
             spatial.nodes + " H2 turbine",
             bus0=spatial.nodes + " H2",
             bus1=spatial.nodes,
-            p_nom_extendable=True,
+            p_nom_extendable="H2 turbine" in options["extendable_powerplant_links"],
             carrier="H2 turbine",
             efficiency=costs.at["OCGT", "efficiency"],
             capital_cost=costs.at["OCGT", "fixed"]
@@ -1231,7 +1249,7 @@ def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
         # NB: fixed cost is per MWel
         capital_cost=costs.at[biomass_gen, "efficiency"]
         * costs.at[biomass_gen, "fixed"],
-        p_nom_extendable=True,
+        p_nom_extendable="biomass EOP" in options["extendable_powerplant_links"],
         carrier=biomass_gen,
         efficiency=costs.at[biomass_gen, "efficiency"],
         # efficiency2=costs.at["solid biomass", "CO2 intensity"],
@@ -2715,23 +2733,44 @@ def add_heat(
                 )
 
         if name == "urban central":
-            heat_load = (
-                heat_demand.T.groupby(level=1)
+            central_loads = {
+                sector: heat_demand[[f"{sector} water", f"{sector} space"]]
+                .T.groupby(level=1)
                 .sum()
                 .T[h_nodes[name]]
-                .multiply(
-                    factor * (1 + options["district_heating"]["district_heating_loss"])
-                )
-            )
+                .multiply(factor)
+                for sector in sectors
+            }
 
-        n.add(
-            "Load",
-            h_nodes[name],
-            suffix=f" {name} heat",
-            bus=h_nodes[name] + f" {name} heat",
-            carrier=name + " heat",
-            p_set=heat_load.loc[n.snapshots],
-        )
+            central_loads["distribution losses"] = (
+                central_loads["residential"] + central_loads["services"]
+            ) * options["district_heating"]["district_heating_loss"]
+
+            for sector, demand in central_loads.items():
+                carrier = (
+                    "urban central heat distribution losses"
+                    if sector == "distribution losses"
+                    else f"{sector} urban central heat"
+                )
+
+                n.add("Carrier", carrier)
+                n.add(
+                    "Load",
+                    h_nodes[name],
+                    suffix=f" {carrier}",
+                    bus=h_nodes[name] + " urban central heat",
+                    carrier=carrier,
+                    p_set=demand.loc[n.snapshots],
+                )
+        else:
+            n.add(
+                "Load",
+                h_nodes[name],
+                suffix=f" {name} heat",
+                bus=h_nodes[name] + f" {name} heat",
+                carrier=name + " heat",
+                p_set=heat_load.loc[n.snapshots],
+            )
 
         ## Add heat pumps
 
@@ -3276,7 +3315,7 @@ def add_residential(
         .dropna(axis=1)
         .columns
     )
-    heat_shape_raw = normalize_by_country(n.loads_t.p_set[heat_ind])
+    heat_shape_raw = normalize_by_country(n.loads_t.p_set[heat_ind]).fillna(0.0)
     heat_shape = heat_shape_raw.rename(
         columns=n.loads.bus.map(n.buses.location), level=1
     )
@@ -3289,7 +3328,9 @@ def add_residential(
         - energy_totals["residential heat oil"]
         - energy_totals["residential heat gas"],
         level=0,
-    ).droplevel(level=0, axis=1).div(temporal_resolution, axis=0)
+    ).droplevel(level=0, axis=1).div(temporal_resolution, axis=0).reindex(
+        columns=heat_ind
+    )
 
     heat_oil_demand = p_set_from_scaling(
         "residential heat oil", heat_shape, energy_totals, temporal_resolution
@@ -3379,25 +3420,27 @@ def add_residential(
         p_set=-co2,
     )
 
-    for country in countries:
-        rem_heat_demand = (
-            energy_totals.loc[country, "total residential space"]
-            + energy_totals.loc[country, "total residential water"]
-            - energy_totals.loc[country, "residential heat biomass"]
-            - energy_totals.loc[country, "residential heat oil"]
-            - energy_totals.loc[country, "residential heat gas"]
-        )
+    # Recalculate district heating losses after residential demand scaling.
+    loss_ind = n.loads.index[
+        n.loads.carrier == "urban central heat distribution losses"
+    ]
 
-        heat_buses = (n.loads_t.p_set.filter(regex="heat").filter(like=country)).columns
-
-        safe_division = safe_divide(
-            n.loads_t.p_set.filter(like=country)[heat_buses],
-            n.loads_t.p_set.filter(like=country)[heat_buses].sum().sum(),
+    if len(loss_ind):
+        central_ind = n.loads.index[
+            n.loads.carrier.isin(
+                ["residential urban central heat", "services urban central heat"]
+            )
+        ]
+        central_demand = (
+            n.loads_t.p_set[central_ind]
+            .T.groupby(n.loads.loc[central_ind, "bus"])
+            .sum()
+            .T
         )
-        n.loads_t.p_set.loc[:, heat_buses] = np.where(
-            safe_division.notna(),
-            (safe_division * rem_heat_demand * 1e6).div(temporal_resolution, axis=0),
-            0.0,
+        loss_buses = n.loads.loc[loss_ind, "bus"]
+        n.loads_t.p_set[loss_ind] = (
+            central_demand.reindex(columns=loss_buses).set_axis(loss_ind, axis=1)
+            * options["district_heating"]["district_heating_loss"]
         )
 
     # Revise residential electricity demand
@@ -3898,6 +3941,7 @@ if __name__ == "__main__":
 
     # Load all sector wildcards
     options = snakemake.params.sector_options
+    validate_extendable_powerplant_links(options["extendable_powerplant_links"])
     enable = options["enable"]
 
     # Load input network

@@ -49,9 +49,8 @@ def get_cocode_from_coords(df):
                 tries += 1
                 if tries == 10:
                     logger.error(
-                        "Country code of location ({},{}) could not be geocoded after 10 tries.".format(
-                            latitude, longitude
-                        )
+                        "Country code for row %s could not be geocoded after 10 tries.",
+                        index,
                     )
 
         if location and location.raw.get("address", {}).get("country_code"):
