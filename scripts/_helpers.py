@@ -159,6 +159,7 @@ CONFIG_MIGRATIONS = [
     ("clean_osm_data_options", "osm.clean_osm_data"),
     ("build_osm_network", "osm.build_osm_network"),
     ("cluster_options", "clustering"),
+    ("renewable.hydro.multiplier", "renewable.hydro.correction_factor"),
 ]
 
 

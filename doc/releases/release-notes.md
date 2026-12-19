@@ -30,6 +30,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add option to fill missing hydro technologies [PR #1989](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1989)
 
+* Improve hydro scaling to ensure total inflows match by technology [PR #1707](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1707)
+
 **Minor Changes and bug-fixing**
 
 * Raise a clear error when the tutorial is used for countries not covered by the tutorial data bundles [PR #2144](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2144)
