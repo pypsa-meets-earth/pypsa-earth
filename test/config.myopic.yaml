@@ -5,6 +5,14 @@
 logging_level: INFO
 tutorial: true
 
+atlite:
+  default: "cutout-{year}-era5-tutorial"
+  cutouts:
+    "cutout-{year}-era5-tutorial":
+      module: era5
+      dx: 0.3
+      dy: 0.3
+
 results_dir: results/
 summary_dir: results/
 
