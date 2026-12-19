@@ -685,7 +685,10 @@ rule prepare_network:
         "../scripts/prepare_network.py"
 
 
-if config["monte_carlo"]["options"].get("add_to_snakefile", False) == True:
+if (
+    config["foresight"] != "myopic"
+    and config["monte_carlo"]["options"].get("add_to_snakefile", False) == True
+):
 
     rule monte_carlo:
         params:
