@@ -735,6 +735,7 @@ def get_best_bundles_by_category(
     config_bundles: dict,
     tutorial: bool,
     config_enable: dict,
+    raise_on_missing: bool = False,
 ) -> list:
     """
     get_best_bundles_by_category(country_list, category, config_bundles,
@@ -762,6 +763,9 @@ def get_best_bundles_by_category(
         Whether data for tutorial shall be downloaded
     config_enable : dict
         Dictionary of the enabled/disabled scripts
+    raise_on_missing : bool
+        (Optional) Raise an error when some countries are not covered
+        by any bundle of the category; default False
 
     Returns
     -------
@@ -789,10 +793,10 @@ def get_best_bundles_by_category(
     )
 
     returned_bundles = []
+    remaining_countries = set(country_list)
 
     if not df_matches.empty:
         current_matched_countries = []
-        remaining_countries = set(country_list)
 
         for bname in df_matches.index:
             cbundle_list = set(config_bundles[bname]["countries"])
@@ -806,6 +810,12 @@ def get_best_bundles_by_category(
 
                 returned_bundles.append(bname)
 
+    if raise_on_missing and remaining_countries:
+        raise ValueError(
+            f"No '{category}' bundle available for the countries: "
+            f"{sorted(remaining_countries)}"
+        )
+
     return returned_bundles
 
 
@@ -816,6 +826,7 @@ def get_best_bundles(
     config_enable: dict,
     include_categories: list | None = None,
     exclude_categories: list | None = None,
+    raise_on_missing: bool = False,
 ) -> list:
     """
     get_best_bundles(countries, category, config_bundles, tutorial)
@@ -847,6 +858,9 @@ def get_best_bundles(
         (Optional) Lists of config bundle categories to include; when empty
     exclude_categories : list | None
         (Optional) Lists of config bundle categories to exclude; when empty
+    raise_on_missing : bool
+        (Optional) Raise an error when some countries are not covered
+        by the bundles of a category; default False
 
     Returns
     -------
@@ -873,7 +887,7 @@ def get_best_bundles(
 
     for cat in categories:
         selection_bundles = get_best_bundles_by_category(
-            countries, cat, databudles, tutorial, config_enable
+            countries, cat, databudles, tutorial, config_enable, raise_on_missing
         )
 
         # check if non-empty dictionary
@@ -894,6 +908,7 @@ def get_best_bundles_in_snakemake(
     include_categories: list | None = None,
     exclude_categories: list | None = None,
     required_output: str | None = None,
+    raise_on_missing: bool = False,
 ) -> list:
     """
     Function to get the best bundles to download in snakemake, given the configuration file and the categories to include/exclude.
@@ -906,6 +921,9 @@ def get_best_bundles_in_snakemake(
         (Optional) Lists of config bundle categories to include; when empty
     exclude_categories : list | None
         (Optional) Lists of config bundle categories to exclude; when empty
+    raise_on_missing : bool
+        (Optional) Raise an error when some countries are not covered
+        by the bundles of a category; default False
 
     required_output : str, optional
         Required output filename. Matching bundles must cover all selected countries.
@@ -939,6 +957,7 @@ def get_best_bundles_in_snakemake(
         config_enable,
         include_categories=include_categories,
         exclude_categories=exclude_categories,
+        raise_on_missing=raise_on_missing,
     )
 
     if required_output is not None and not bundles_to_download:
