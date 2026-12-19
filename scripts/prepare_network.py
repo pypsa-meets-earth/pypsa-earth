@@ -174,9 +174,12 @@ def add_emission_prices(n, co2_price=0.0):
     ep = (
         pd.Series({"co2_emissions": co2_price}) * n.carriers.filter(like="_emissions")
     ).sum(axis=1)
-    gen_ep = n.generators.carrier.map(ep) / n.generators.efficiency
+    gen_ep = n.generators.carrier.map(ep).astype(float) / n.generators.efficiency
     n.generators["marginal_cost"] += gen_ep
-    su_ep = n.storage_units.carrier.map(ep) / n.storage_units.efficiency_dispatch
+    su_ep = (
+        n.storage_units.carrier.map(ep).astype(float)
+        / n.storage_units.efficiency_dispatch
+    )
     n.storage_units["marginal_cost"] += su_ep
 
 
@@ -190,9 +193,9 @@ def set_transmission_limit(n, ll_type, factor, costs, lines, links):
 
     _lines_s_nom = (
         np.sqrt(3)
-        * n.lines.type.map(n.line_types.i_nom)
+        * n.lines.type.map(n.line_types.i_nom).astype(float)
         * n.lines.num_parallel
-        * n.lines.bus0.map(n.buses.v_nom)
+        * n.lines.bus0.map(n.buses.v_nom).astype(float)
     )
     lines_s_nom = n.lines.s_nom.where(n.lines.type == "", _lines_s_nom)
 

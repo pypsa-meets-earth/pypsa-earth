@@ -389,7 +389,10 @@ def clean_frequency(df, default_frequency="50"):
 
     # TODO: default frequency may be by country
     df["tag_frequency"] = (
-        df["tag_frequency"].fillna(default_frequency).astype(str).replace(repl_freq)
+        df["tag_frequency"]
+        .astype("string")
+        .fillna(str(default_frequency))
+        .replace(repl_freq)
     )
 
     return df
@@ -448,7 +451,6 @@ def clean_circuits(df):
         "1.": "1",
     }
 
-    # note: no string conversion for all entries in clean_circuits! it is performed later on
     df["circuits"] = (
         df["circuits"]
         .replace(repl_circuits)
@@ -457,7 +459,7 @@ def clean_circuits(df):
 
     # Convert numbers in different dtypes to string while preserving NaN or other strings.
     is_numeric = ~pd.to_numeric(df["circuits"], errors="coerce").isna()
-    df["circuits"] = df["circuits"].mask(is_numeric, df["circuits"].astype(str))
+    df["circuits"] = df["circuits"].astype("string")
 
     # Report non-numeric and non-NaN values, which should be added to repl_circuits.
     if df.loc[~is_numeric, "circuits"].notna().any():
@@ -504,7 +506,7 @@ def clean_cables(df):
 
     # Convert numbers in different dtypes to string while preserving NaN or other strings.
     is_numeric = ~pd.to_numeric(df["cables"], errors="coerce").isna()
-    df["cables"] = df["cables"].mask(is_numeric, df["cables"].astype(str))
+    df["cables"] = df["cables"].astype("string")
 
     # Report non-numeric and non-NaN values, which should be added to repl_cables.
     if df.loc[~is_numeric, "cables"].notna().any():
@@ -642,7 +644,7 @@ def fill_circuits(df):
     # matching uses directly only the cables series
     df_match_by_cables = df[to_fill_direct][["tag_frequency", "cables"]].copy()
     df_match_by_cables["cables"] = (
-        df_match_by_cables["cables"].astype(str).str.split(";")
+        df_match_by_cables["cables"].astype("string").str.split(";")
     )
 
     def _filter_cables(row):
@@ -660,7 +662,7 @@ def fill_circuits(df):
     # length of cables elements is larger than frequency; the last cable data are merged to match
     df_merge_by_cables = df[to_fill_merge][["tag_frequency", "cables"]].copy()
     df_merge_by_cables["cables"] = (
-        df_merge_by_cables["cables"].astype(str).str.split(";")
+        df_merge_by_cables["cables"].astype("string").str.split(";")
     )
 
     def _parse_cables_to_len(row):
@@ -697,7 +699,7 @@ def fill_circuits(df):
         lambda x: ";".join([str(x["multiplier"] * v) for v in x["basic_cables"]]),
         axis=1,
     )
-    df["circuits"] = df["circuits"].astype(str)
+    df["circuits"] = df["circuits"].astype("string")
     df.loc[filled_values.index, "circuits"] = filled_values
 
     # otherwise assume a circuit per element
@@ -707,7 +709,7 @@ def fill_circuits(df):
     )
 
     # explode column
-    df["circuits"] = df["circuits"].astype(str).str.split(";")
+    df["circuits"] = df["circuits"].str.split(";")
 
     return df
 
@@ -829,7 +831,7 @@ def prepare_generators_df(df_all_generators):
     # convert electricity column from string to float value
     # TODO: this filtering can be improved
     df_all_generators = df_all_generators[
-        df_all_generators["power_output_MW"].astype(str).str.contains("MW")
+        df_all_generators["power_output_MW"].astype(str).str.contains("MW", na=False)
     ]
     df_all_generators["power_output_MW"] = (
         df_all_generators["power_output_MW"]

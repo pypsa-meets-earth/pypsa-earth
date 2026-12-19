@@ -254,7 +254,8 @@ def fill_efficiency(ppl: pd.DataFrame, costs: pd.DataFrame) -> pd.DataFrame:
     invalid = ~ppl["efficiency"].between(0, 1, inclusive="right") & ~missing
 
     fill = missing | invalid
-    ppl.loc[fill, "efficiency"] = ppl.loc[fill, "carrier"].map(costs["efficiency"])
+    if fill.any():
+        ppl.loc[fill, "efficiency"] = ppl.loc[fill, "carrier"].map(costs["efficiency"])
 
     logger.info(
         f"Using plant-specific efficiencies from powerplants.csv,"
@@ -798,9 +799,8 @@ def attach_conventional_generators(
                 # First map generator buses to countries; then map countries to p_max_pu
                 values = read_csv_nafix(values, index_col=0).iloc[:, 0]
                 bus_values = n.buses.country.map(values)
-                n.generators[attr].update(
-                    n.generators.loc[idx].bus.map(bus_values).dropna()
-                )
+                updates = n.generators.loc[idx, "bus"].map(bus_values).dropna()
+                n.generators.loc[updates.index, attr] = updates
             else:
                 # Single value affecting all generators of technology k indiscriminantely of country
                 n.generators.loc[idx, attr] = values
