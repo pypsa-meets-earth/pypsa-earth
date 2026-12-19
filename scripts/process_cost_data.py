@@ -47,6 +47,7 @@ import logging
 
 import pandas as pd
 import pypsa
+from _helpers import HYDRO_CARRIER_ALIASES
 from currency_converter import CurrencyConverter
 
 currency_converter = CurrencyConverter(
@@ -500,6 +501,13 @@ def load_costs(
             logger.info(
                 f"Overwriting {attr} of {overwrites.index} to {overwrites.values}"
             )
+
+    # Keep the original technology-data rows for the powerplant inventory
+    # and cost overrides, and expose the model's hydro carrier names.
+    hydro_costs = costs.loc[costs.index.intersection(HYDRO_CARRIER_ALIASES)].rename(
+        index=HYDRO_CARRIER_ALIASES
+    )
+    costs = pd.concat([costs, hydro_costs.loc[~hydro_costs.index.isin(costs.index)]])
 
     return costs
 

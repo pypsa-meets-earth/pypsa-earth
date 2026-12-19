@@ -529,6 +529,7 @@ def attach_wind_and_solar(
     -------
     None
     """
+    carriers = set(carriers) - {"hydro"}
     _add_missing_carriers_from_costs(n, costs, carriers)
 
     df = ppl.rename(columns={"country": "Country"}).copy()
@@ -540,9 +541,6 @@ def attach_wind_and_solar(
     countries = snakemake.params.countries
 
     for carrier in carriers:
-        if carrier == "hydro":
-            continue
-
         with xr.open_dataset(getattr(input_files, "profile_" + carrier)) as ds:
             if ds.indexes["bus"].empty:
                 continue
@@ -881,7 +879,7 @@ def attach_hydro(
     if "hydro" not in snakemake.params.renewable:
         return
     c = snakemake.params.renewable["hydro"]
-    carriers = c.get("carriers", ["ror", "PHS", "hydro"])
+    carriers = c.get("carriers", ["run_of_river", "PHS", "reservoir"])
 
     _add_missing_carriers_from_costs(n, costs, carriers)
 
@@ -894,16 +892,16 @@ def attach_hydro(
 
     # Map technology to carrier before aggregation
     tech_to_carrier = {
-        "Run-Of-River": "ror",
+        "Run-Of-River": "run_of_river",
         "Pumped Storage": "PHS",
-        "Reservoir": "hydro",
+        "Reservoir": "reservoir",
     }
     ppl["carrier"] = ppl["technology"].map(tech_to_carrier)
 
     # Only run-of-river, reservoir, and unclassified hydro plants require inflow.
     # Pumped-storage plants are retained even when no inflow profile is available.
     inflow_plants = ppl[
-        ppl["carrier"].isin(["ror", "hydro"]) | ppl["technology"].isna()
+        ppl["carrier"].isin(["run_of_river", "reservoir"]) | ppl["technology"].isna()
     ]
     inflow_t = pd.DataFrame()
 
@@ -945,9 +943,9 @@ def attach_hydro(
     # Aggregate only after plants without inflow have been removed.
     ppl_grouped = aggregate_ppl_by_bus_carrier_year(ppl)
 
-    ror = ppl_grouped[ppl_grouped["carrier"] == "ror"]
+    ror = ppl_grouped[ppl_grouped["carrier"] == "run_of_river"]
     phs = ppl_grouped[ppl_grouped["carrier"] == "PHS"]
-    hydro = ppl_grouped[ppl_grouped["carrier"] == "hydro"]
+    hydro = ppl_grouped[ppl_grouped["carrier"] == "reservoir"]
     tbd = ppl[ppl.technology.isna()]  # To be determined technologies
 
     if not inflow_t.empty:
@@ -964,8 +962,8 @@ def attach_hydro(
         to_be_ror = tbd[mask_ror].copy()
 
         # Aggregate to_be_ror and to_be_hydro by (bus, carrier, grouping_year)
-        to_be_hydro.loc[:, "carrier"] = "hydro"
-        to_be_ror.loc[:, "carrier"] = "ror"
+        to_be_hydro.loc[:, "carrier"] = "reservoir"
+        to_be_ror.loc[:, "carrier"] = "run_of_river"
         to_be_ror_grouped = aggregate_ppl_by_bus_carrier_year(to_be_ror)
         to_be_hydro_grouped = aggregate_ppl_by_bus_carrier_year(to_be_hydro)
         inflow_agg_ror = aggregate_inflow_by_group(
@@ -980,7 +978,9 @@ def attach_hydro(
         ror = aggregate_ppl_by_bus_carrier_year(
             pd.concat(
                 [
-                    ppl[ppl["carrier"] == "ror"],  # original ungrouped ror plants
+                    ppl[
+                        ppl["carrier"] == "run_of_river"
+                    ],  # original ungrouped ror plants
                     to_be_ror,  # ungrouped tbd reclassified as ror
                 ]
             )
@@ -988,7 +988,9 @@ def attach_hydro(
         hydro = aggregate_ppl_by_bus_carrier_year(
             pd.concat(
                 [
-                    ppl[ppl["carrier"] == "hydro"],  # original ungrouped hydro plants
+                    ppl[
+                        ppl["carrier"] == "reservoir"
+                    ],  # original ungrouped hydro plants
                     to_be_hydro,  # ungrouped tbd reclassified as hydro
                 ]
             )
@@ -1010,7 +1012,7 @@ def attach_hydro(
             f"Run-Of-River: {mask_ror.sum()}"
         )
 
-    if "ror" in carriers and not ror.empty:
+    if "run_of_river" in carriers and not ror.empty:
         n.add(
             "Generator",
             ror.index,
@@ -1019,7 +1021,7 @@ def attach_hydro(
             p_nom=ror["p_nom"],
             p_nom_extendable=False,
             efficiency=ror["efficiency"],
-            capital_cost=costs.at["ror", "capital_cost"],
+            capital_cost=costs.at["run_of_river", "capital_cost"],
             weight=ror["p_nom"],
             p_max_pu=(
                 inflow_agg[ror.index]
@@ -1031,7 +1033,7 @@ def attach_hydro(
         )
 
         logger.info(
-            f"Added {len(ror)} ror generators with {ror['p_nom'].sum() / 1e3:.2f} GW"
+            f"Added {len(ror)} run-of-river generators with {ror['p_nom'].sum() / 1e3:.2f} GW"
         )
 
     if "PHS" in carriers and not phs.empty:
@@ -1059,7 +1061,7 @@ def attach_hydro(
             f"Added {len(phs)} PHS storage units with {phs['p_nom'].sum() / 1e3:.2f} GW"
         )
 
-    if "hydro" in carriers and not hydro.empty:
+    if "reservoir" in carriers and not hydro.empty:
         hydro_max_hours = c.get("hydro_max_hours")
         hydro_stats = (
             read_csv_nafix(
@@ -1110,14 +1112,14 @@ def attach_hydro(
             p_nom_extendable=False,
             max_hours=hydro_max_hours,
             capital_cost=(
-                costs.at["hydro", "capital_cost"]
+                costs.at["reservoir", "capital_cost"]
                 if c.get("hydro_capital_cost")
                 else 0.0
             ),
-            marginal_cost=costs.at["hydro", "marginal_cost"],
+            marginal_cost=costs.at["reservoir", "marginal_cost"],
             p_max_pu=1.0,  # dispatch
             p_min_pu=0.0,  # store
-            efficiency_dispatch=costs.at["hydro", "efficiency"],
+            efficiency_dispatch=costs.at["reservoir", "efficiency"],
             efficiency_store=0.0,
             cyclic_state_of_charge=True,
             inflow=inflow_agg[hydro.index],

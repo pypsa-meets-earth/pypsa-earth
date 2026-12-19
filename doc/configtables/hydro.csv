@@ -4,7 +4,7 @@ resource,,,
 -- method,,,"Specifies the Atlite method to calculate renewable potential."
 -- hydrobasin,,,"Specifies the file location for hydrobasins. They are used to make the runoff calibration, defining a polygon to compute the available water surface using a surface integral."
 -- flowspeed,,,
-carriers,--,"Any subset of {'ror', 'PHS', 'hydro'}","Specifies the types of hydro power plants to build per-unit availability time series for. 'ror' stands for run-of-river plants, 'PHS' represents pumped-hydro storage, and 'hydro' stands for hydroelectric dams."
+carriers,--,"Any subset of {'run_of_river', 'PHS', 'reservoir'}","Specifies the types of hydro power plants to build per-unit availability time series for. 'run_of_river' stands for run-of-river plants, 'PHS' represents pumped-hydro storage, and 'reservoir' stands for hydroelectric dams."
 PHS_max_hours,h,float,"Maximum state of charge capacity of the pumped-hydro storage (PHS) in terms of hours at full output capacity ``p_nom``. Cf. `PyPSA documentation <https://pypsa.readthedocs.io/en/latest/components.html#storage-unit>`_."
 hydro_max_hours,--,"Any of {'energy_capacity_totals_by_country', 'estimate_by_large_installations'}","Method to estimate ``max_hours`` of hydro reservoirs without a reported duration from the ``hydro_capacities`` table. Reservoirs in countries missing from the table get ``hydro_max_hours_default``."
 hydro_max_hours_default,h,float,"(optional, default 6) Default value of max_hours for hydro plants with missing values"

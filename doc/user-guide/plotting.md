@@ -163,9 +163,9 @@ Key colors from the default configuration:
 | Offshore Wind (AC) | `offwind-ac` | `#6895dd` |
 | Offshore Wind (DC) | `offwind-dc` | `#74c6f2` |
 | Solar PV | `solar` | `#f9d002` |
-| Hydro | `hydro` | `#08ad97` |
+| Hydro | `reservoir` | `#08ad97` |
 | Pumped Hydro Storage | `PHS` | `#08ad97` |
-| Run of River | `ror` | `#4adbc8` |
+| Run of River | `run_of_river` | `#4adbc8` |
 | OCGT | `OCGT` | `#d35050` |
 | CCGT | `CCGT` | `#b80404` |
 | nuclear | `nuclear` | `#ff9000` |
@@ -201,7 +201,7 @@ plotting:
     - offwind-ac
     - offwind-dc
     - solar
-    - ror
+    - run_of_river
   conv_techs:
     - OCGT
     - CCGT
@@ -215,7 +215,7 @@ plotting:
     - H2
   renewable_storage_techs:
     - PHS
-    - hydro
+    - reservoir
 ```
 
 ## Jupyter Notebook Examples

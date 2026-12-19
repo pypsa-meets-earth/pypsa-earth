@@ -234,7 +234,7 @@ add_gen("solar", "hv", reg=True)
 add_gen("onwind", "hv")
 add_gen("offwind-ac", "hv")
 add_gen("offwind-dc", "hv")
-add_gen("ror", "hv")
+add_gen("run_of_river", "hv")
 
 add_conv("H2 export", "h2", 0, True)
 
@@ -257,7 +257,7 @@ add_store("EV battery storage", "hv")
 add_store("home battery", "hv")
 
 add_storage("PHS", "hv")  # TODO commented out because there is no storage untis
-add_storage("hydro", "hv")
+add_storage("reservoir", "hv")
 
 
 add_load("H2 for shipping", "h2")

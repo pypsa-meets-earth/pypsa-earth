@@ -77,7 +77,7 @@ def assign_carriers(n):
             n.loads.loc[n.loads.index.str.contains(carrier), "carrier"] = carrier
 
     n.storage_units["carrier"].replace(
-        {"hydro": "hydro+PHS", "PHS": "hydro+PHS"}, inplace=True
+        {"reservoir": "hydro+PHS", "PHS": "hydro+PHS"}, inplace=True
     )
 
     if "carrier" not in n.lines:

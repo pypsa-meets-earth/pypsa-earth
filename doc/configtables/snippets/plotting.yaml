@@ -21,7 +21,7 @@ plotting:
   - offwind-ac
   - offwind-dc
   - solar
-  - ror
+  - run_of_river
   conv_techs:
   - OCGT
   - CCGT
@@ -35,7 +35,7 @@ plotting:
   - H2
   renewable_storage_techs:
   - PHS
-  - hydro
+  - reservoir
   load_carriers:
   - AC load
   AC_carriers:
@@ -73,12 +73,12 @@ plotting:
     offshore wind dc: "#74c6f2"
     offshore wind (DC): "#74c6f2"
     wave: "#004444"
-    hydro: "#08ad97"
+    reservoir: "#08ad97"
     hydro+PHS: "#08ad97"
     PHS: "#08ad97"
     hydro reservoir: "#08ad97"
     hydroelectricity: "#08ad97"
-    ror: "#4adbc8"
+    run_of_river: "#4adbc8"
     run of river: "#4adbc8"
     solar: "#f9d002"
     solar PV: "#f9d002"
@@ -247,7 +247,7 @@ plotting:
     onwind: Onshore Wind
     solar: Solar
     PHS: Pumped Hydro Storage
-    hydro: Reservoir & Dam
+    reservoir: Reservoir & Dam
     battery: Battery Storage
     li-ion: Lithium-Ion Storage
     lfp: Lithium-Ion-LFP Storage
@@ -257,4 +257,4 @@ plotting:
     iron-air: Iron-Air Storage
     H2: H2
     lines: Transmission Lines
-    ror: Run of River
+    run_of_river: Run of River
