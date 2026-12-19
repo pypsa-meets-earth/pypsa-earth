@@ -285,20 +285,16 @@ def add_carrier_buses(n: pypsa.Network, carrier: str, nodes: list = None) -> Non
         nodes = vars(spatial)[carrier].nodes
     location = vars(spatial)[carrier].locations
 
+    # skip if carrier already exists
+    if carrier in n.carriers.index:
+        return
+
     if not isinstance(nodes, pd.Index):
         nodes = pd.Index(nodes)
 
-    if carrier not in n.carriers.index:
-        n.add("Carrier", carrier, co2_emissions=costs.at[carrier, "CO2 intensity"])
+    n.add("Carrier", carrier, co2_emissions=costs.at[carrier, "CO2 intensity"])
 
-    missing_nodes = nodes.difference(n.buses.index)
-    if missing_nodes.empty:
-        return
-
-    locations = pd.Series(location, index=nodes).loc[missing_nodes]
-    n.add("Bus", missing_nodes, location=locations, carrier=carrier)
-
-    nodes = missing_nodes
+    n.add("Bus", nodes, location=location, carrier=carrier)
 
     n.add(
         "Store",
@@ -2040,7 +2036,7 @@ def add_industry(
     )
 
     n.links.loc[spatial.coal.industry, "sector"] = "industry"
-    n.links.loc[spatial.coal.industry, "subsector"] = ""
+    # Subsector allocation requires detailed industrial demand (PR #2040).
 
     #################################################### CARRIER = HYDROGEN
 
@@ -3861,19 +3857,20 @@ def convert_conventional_generators_to_links(
         n.generators.carrier.isin(conventionals.keys())
     ].copy()
 
-    if conventional_generators.empty:
-        logger.info("No conventional generators found to convert")
-        return
-
     # Remove generators
-    logger.info(f"Removing {len(conventional_generators)} conventional generators")
-    n.remove("Generator", conventional_generators.index)
+    if not conventional_generators.empty:
+        logger.info(f"Removing {len(conventional_generators)} conventional generators")
+        n.remove("Generator", conventional_generators.index)
 
     # Remove carrier definitions for technology carriers (not fuel carriers)
     carriers_to_remove = pd.Index(conventionals.keys()).intersection(n.carriers.index)
     if not carriers_to_remove.empty:
         logger.info(f"Removing carrier definitions: {list(carriers_to_remove)}")
         n.carriers.drop(carriers_to_remove, inplace=True, errors="ignore")
+
+    if conventional_generators.empty:
+        logger.info("No conventional generators found to convert")
+        return
 
     # Convert generators to links for each carrier
     for carrier, fuel_carrier in conventionals.items():
