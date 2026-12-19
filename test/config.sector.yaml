@@ -4,6 +4,14 @@
 
 tutorial: true
 
+atlite:
+  default: "cutout-{year}-era5-tutorial"
+  cutouts:
+    "cutout-{year}-era5-tutorial":
+      module: era5
+      dx: 0.3
+      dy: 0.3
+
 enable:
   retrieve_databundle: true
   retrieve_databundle_sector: true
