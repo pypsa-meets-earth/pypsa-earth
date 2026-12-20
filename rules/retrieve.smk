@@ -100,16 +100,14 @@ if config["enable"].get("download_osm_data", True):
 
 if config["enable"].get("retrieve_cutout", False):
 
-    cutout_to_download = get_best_bundles_in_snakemake(
-        config, include_categories=["cutouts"]
-    )
-
-    print("Cutout to download: ", cutout_to_download)
-
     rule retrieve_cutout:
         params:
             tutorial=config["tutorial"],
-            bundles_to_download=cutout_to_download,
+            bundles_to_download=lambda w: get_best_bundles_in_snakemake(
+                config,
+                include_categories=["cutouts"],
+                required_output=f"{w.cutout}.nc",
+            ),
             hydrobasins_level=[],
         input:
             check=terminate_if_cutout_exists,
@@ -157,25 +155,6 @@ rule retrieve_potash_data:
         potash_files="data/potash_gis/PotashGIS/global_potash/Shapefiles/PotashTracts.shp",
     run:
         unpack_archive(str(input.potash_zip), output["potash_dir"])
-
-
-if config["co2"]["automatic_emission"]["enable"]:
-
-    rule retrieve_emissions:
-        input:
-            storage.http(
-                "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v60_GHG/CO2_excl_short-cycle_org_C/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
-                keep_local=True,
-            ),
-        output:
-            edgar_folder=directory("data/co2_emissions/"),
-            edgar_zip="data/co2_emissions/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
-            edgar_xlsx="data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls",
-        log:
-            "logs/" + RDIR + "retrieve_emissions.log",
-        run:
-            move(input[0], output.edgar_zip)
-            unpack_archive(output.edgar_zip, extract_dir=output.edgar_folder)
 
 
 rule retrieve_us_cities_dataset:
