@@ -323,16 +323,11 @@ def get_irena_annual_hydro_generation(fn, countries):
         )
         .assign(countries=df["ISO3 code"].replace(iso3_to_iso2))
         .groupby(["countries", "Year"])["Electricity Generation (GWh)"]
-        .sum()
+        .sum(min_count=1)
         .unstack("countries")
-        .fillna(0)
         .mul(1e3)
+        .reindex(columns=countries)
     )
-
-    missing_countries = set(countries) - set(df.columns)
-
-    for c in missing_countries:
-        df[c] = 0.0
 
     return df
 
@@ -558,6 +553,8 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, ref_year, q_ror, q_res
         scale_c = xr.where(
             res_tot_c > 0, target_res_c.sel(country=res_tot_c.country) / res_tot_c, 0.0
         )
+        # fill missing countries with 1.0 scaling factor
+        scale_c = scale_c.reindex(country=plants.countries.unique(), fill_value=1.0)
 
         if (target_res_c < 0).any():
             negative_countries = target_res_c.country.values[target_res_c < 0].tolist()
