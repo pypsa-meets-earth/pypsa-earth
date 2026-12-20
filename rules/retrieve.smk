@@ -198,12 +198,8 @@ rule retrieve_transport_data_input:
     params:
         url_n_vehicles_who=get_datasource_url("n_vehicles_who"),
         url_vehicles_per_capita_wiki=get_datasource_url("vehicles_per_capita_wiki"),
-        url_transport_emission_worldbank=get_datasource_url(
-            "transport_emission_worldbank"
-        ),
     output:
         n_vehicles_raw="data/n_vehicles_raw.csv",
-        transport_emissions_raw="data/transport_emissions_raw.csv",
     script:
         "../scripts/retrieve_transport_data_input.py"
 

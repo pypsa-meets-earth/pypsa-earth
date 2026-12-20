@@ -52,6 +52,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Fix hydro inflow filtering before plant aggregation [PR #2129](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2129)
 
+* Fix road transport energy-to-service conversion using configured technology efficiencies and scenario-specific vehicle shares, remove the obsolete World Bank efficiency proxy, and improve vehicle stock data retrieval and fallback coverage (incorporating PR #2007) [PR #2146](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2146)
 * Make capacity expansion of sector-coupled electricity generation technologies configurable through `sector.extendable_powerplant_links`, preserving existing default behaviour [PR #2175](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2175)
 
 * Fix country and carrier capacity limit constraints to use generators represented in the optimization model, exclude inactive generators from existing-capacity accounting, and fix the `include_existing` code path [PR #2110](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2110)
