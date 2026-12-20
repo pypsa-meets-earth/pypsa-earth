@@ -705,7 +705,7 @@ if __name__ == "__main__":
             ).to_netcdf(snakemake.output.profile)
         else:
             # otherwise perform the calculations
-            inflow = correction_factor * func(**resource)
+            inflow = func(**resource)
 
             if "clip_min_inflow" in config:
                 inflow = inflow.where(inflow >= config["clip_min_inflow"], 0)
@@ -749,6 +749,7 @@ if __name__ == "__main__":
                 )
             else:
                 logger.info("No hydro normalization")
+                inflow *= correction_factor
 
             # add zero values for out of hydrobasins elements
             if len(bus_notin_hydrobasins) > 0:
