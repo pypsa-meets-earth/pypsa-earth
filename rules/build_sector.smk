@@ -71,9 +71,11 @@ rule prepare_urban_percent:
 
 
 rule prepare_transport_data_input:
+    params:
+        countries=config["countries"],
     input:
         n_vehicles_raw=rules.retrieve_transport_data_input.output.n_vehicles_raw,
-        transport_emissions_raw=rules.retrieve_transport_data_input.output.transport_emissions_raw,
+        fallback="data/temp_hard_coded/transport_data.csv",
     output:
         transport_data_input="resources/" + SECDIR + "transport_data.csv",
     script:
