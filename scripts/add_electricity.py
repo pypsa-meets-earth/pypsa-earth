@@ -301,6 +301,7 @@ def attach_load(n, demand_profiles):
             demand_df.index.max(),
             len(demand_df.index),
         )
+        logger.error(msg)
         raise ValueError(msg)
 
     n.add("Load", demand_df.columns, bus=demand_df.columns, p_set=demand_df)
