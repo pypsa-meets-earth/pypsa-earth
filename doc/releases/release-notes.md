@@ -144,6 +144,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
 
+* Disable update of UNSD data to restore CI [PR #2244](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2244)
+
 # PyPSA-Earth 0.10.0
 
 **New Features and Major Changes**
