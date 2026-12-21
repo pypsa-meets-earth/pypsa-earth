@@ -556,7 +556,7 @@ def eez(
             lambda x: _simplify_polys(x, minarea=minarea, tolerance=tolerance)
         )
 
-        ret_df = ret_df.apply(lambda x: make_valid(x)).set_crs(geo_crs)
+        ret_df = ret_df.apply(make_valid).set_crs(geo_crs)
 
     # buffering in a geographic CRS triggers a warning, so only do it when needed
     if distance:
