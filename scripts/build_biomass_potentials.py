@@ -47,8 +47,23 @@ def extract_potentials(path, scenario):
                 values_only=True,
             )
         )
+        projected_iso3 = {
+            row[4]
+            for row in wb["FAO_Data_2025_2050"].iter_rows(
+                min_row=2, max_col=10, values_only=True
+            )
+            if isinstance(row[4], str)
+            and len(row[4]) == 3
+            and row[1] in {"Crop yield", "Harvested area"}
+            and row[9] in {2030, 2035, 2040, 2050}
+        }
     finally:
         wb.close()
+
+    country_codes = coco.CountryConverter().data
+    projected_countries = set(
+        country_codes.loc[country_codes["ISO3"].isin(projected_iso3), "ISO2"]
+    )
 
     records = []
 
@@ -81,16 +96,10 @@ def extract_potentials(path, scenario):
             for resource, offset in COLUMNS.items():
                 value = row[offset + i]
 
-                if (
-                    isinstance(value, (int, float))
-                    and np.isfinite(value)
-                    and value >= 0
-                ):
+                if isinstance(value, (int, float)) and np.isfinite(value):
                     record[resource] = float(value)
                 else:
                     record[resource] = np.nan
-
-            record["solid_biomass"] = record["crop_residues"] + record["forest_biomass"]
 
             records.append(record)
 
@@ -124,10 +133,78 @@ def extract_potentials(path, scenario):
     ):
         raise ValueError("Inconsistent LUT-Bioenergy resource totals.")
 
+    # Negative forest potentials originate from inconsistent apparent wood consumption.
+    # Validate the original totals before correcting the nonphysical values.
+    negative = df["forest_biomass"] < 0
+
+    if negative.any():
+        logger.warning(
+            "Setting negative LUT forest biomass potentials to zero in %s "
+            "for %s (%d country-year records).",
+            scenario,
+            ", ".join(sorted(df.loc[negative, "country_name"].unique())),
+            negative.sum(),
+        )
+        df.loc[negative, "forest_biomass"] = 0.0
+        df.loc[negative, "total"] = df.loc[negative, resources].sum(
+            axis=1, min_count=len(resources)
+        )
+
+    if df[resources + ["total"]].lt(0).any().any():
+        raise ValueError("Unexpected negative LUT-Bioenergy potentials.")
+
+    # Missing FAO projections are represented as zeros in the LUT workbooks.
+    historical = df.loc[df["year"].eq(2020)].set_index("country")["crop_residues"]
+    future = df["year"].gt(2020)
+    zero_projections = (
+        df.loc[future]
+        .groupby("country")["crop_residues"]
+        .agg(lambda values: values.eq(0).all())
+    )
+
+    candidates = historical.index[
+        historical.gt(0) & zero_projections.reindex(historical.index)
+    ]
+
+    missing = candidates.difference(projected_countries)
+    inconsistent = candidates.intersection(projected_countries)
+
+    if not inconsistent.empty:
+        logger.warning(
+            "Zero LUT crop residue potentials despite available FAO projections "
+            "in %s for %s. Retaining published values.",
+            scenario,
+            ", ".join(inconsistent),
+        )
+
+    fallback = future & df["country"].isin(missing)
+
+    if fallback.any():
+        logger.warning(
+            "Missing FAO crop projections in %s for %s. "
+            "Holding 2020 crop residue potentials constant.",
+            scenario,
+            ", ".join(missing),
+        )
+        df.loc[fallback, "crop_residues"] = df.loc[fallback, "country"].map(historical)
+        df.loc[fallback, "total"] = df.loc[fallback, resources].sum(
+            axis=1, min_count=len(resources)
+        )
+
+    df["solid_biomass"] = df["crop_residues"] + df["forest_biomass"]
+
     return df.sort_values(["country", "year"]).reset_index(drop=True)
 
 
 if __name__ == "__main__":
+    if "snakemake" not in globals():
+        from _helpers import mock_snakemake
+
+        snakemake = mock_snakemake(
+            "build_biomass_potentials",
+            biomass_scenario="BAU",
+        )
+
     df = extract_potentials(
         snakemake.input.workbook,
         snakemake.wildcards.biomass_scenario,

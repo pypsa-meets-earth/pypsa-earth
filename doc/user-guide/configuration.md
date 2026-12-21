@@ -563,70 +563,24 @@ Solar thermal collector settings live under ``sector.solar_thermal_collector`` (
 
 {{ read_csv('configtables/sector_biomass.csv') }}
 
-##### Biomass resource potentials
+The [LUT-Bioenergy dataset](https://doi.org/10.5281/zenodo.15273606)
+provides national sustainable biomass and biogas potentials for 2015–2050
+under the `BAU` (default) and `TSS` scenarios.
 
-Solid biomass and biogas availability is derived from the
-[LUT-Bioenergy dataset](https://doi.org/10.5281/zenodo.15273606),
-developed by Mensah, Oyewo and Breyer (2025).
+Potentials are interpolated to the planning horizon and distributed equally
+among nodes within each country. The `manual` scenario uses the configured
+potentials for the whole modelled area without retrieving LUT data.
+Missing national potentials use the corresponding share of these manual
+values, proportional to the number of nodes in the affected country.
 
-The dataset provides national sustainable bioenergy potentials from
-2015 to 2050 at five-year intervals under two scenarios:
+Where FAO crop projections are missing and LUT reports zero future crop
+residue potentials, positive 2020 values are held constant. Negative
+forest biomass potentials are set to zero. Both corrections are logged.
+Zero crop residue potentials despite available FAO projections are
+retained and reported as potential source data inconsistencies.
 
-- `BAU`: Business as Usual (default).
-- `TSS`: Towards Sustainability.
-
-The scenario is selected through `sector.biomass_potential_scenario`.
-The resource potentials are automatically selected according to the
-investment planning horizon, with linear interpolation between
-available reference years.
-
-Solid biomass combines agricultural crop residues and forest biomass.
-Biogas potentials represent the lower heating value of the methane
-content estimated from livestock manure, human excreta and organic
-food waste (Section 3.3, Equations 10–12 of the source publication).
-No additional methane-content conversion is applied.
-
-Municipal solid waste is excluded because its residual incineration
-potential may include non-biogenic materials. Organic food waste
-is already accounted for in the biogas category.
-
-The forestry category includes logging and processing residues,
-with wood fuel additionally considered in the BAU scenario.
-Historical forest product trade is already accounted for in the
-source methodology.
-
-National potentials are distributed uniformly among model nodes
-within each country. When spatial modelling of the corresponding
-resource carrier is disabled, national potentials are aggregated
-into a shared resource bus.
-
-Annual potentials are converted from TWh to MWh and scaled according
-to the weighted duration of the simulation. The resulting limits
-are enforced through the PyPSA `Generator.e_sum_max` attribute.
-For myopic optimisation, resource availability is recalculated at
-each planning horizon without accumulating previous resource limits.
-
-**Limitations:**
-
-- National potentials do not represent subnational resource availability.
-- Aggregated resource buses do not enforce individual national limits.
-- Biomass transport continues to follow the existing model topology.
-- Additional industrial residues, international biomass trade and
-  competing non-energy uses are not modelled separately.
-- Missing or invalid national resource potentials fall back to the former
-  model defaults of 40 TWh/a for solid biomass and 0.5 TWh/a for biogas,
-  applied independently to each affected country and resource, with a warning.
-  These fallback values are not country-specific resource estimates.
-- Planning horizons outside 2015–2050 are not supported.
-
-**Configuration migration:** Remove the former
-`sector.solid_biomass_potential` and `sector.biogas_potential` options.
-Manual resource potentials are no longer supported.
-
-Reference: Mensah, Oyewo and Breyer (2025),
-*The global sustainable bioenergy potential until 2050 in global-national
-resolution*, Applied Energy, 400, 126464.
-[Publication](https://doi.org/10.1016/j.apenergy.2025.126464).
+A warning is issued when total fixed solid biomass demand exceeds the
+available resource potential. The potential is not automatically increased.
 
 #### electricity distribution grid
 

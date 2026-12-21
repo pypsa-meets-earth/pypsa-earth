@@ -1,4 +1,6 @@
   # ------------------- Biomass sector -------------------
   biomass_transport: true # biomass transport between nodes
   biomass_transport_default_cost: 0.1 #EUR/km/MWh
-  biomass_potential_scenario: BAU # BAU (Business as Usual) or TSS (Towards Sustainability); see https://doi.org/10.1016/j.apenergy.2025.126464 (Section 3.7)
+  biomass_potential_scenario: BAU # BAU, TSS or manual
+  solid_biomass_potential: 40 # TWh/a, whole modelled area; manual and missing data
+  biogas_potential: 0.5 # TWh/a, whole modelled area; manual and missing data

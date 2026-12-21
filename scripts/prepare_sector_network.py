@@ -116,6 +116,8 @@ Relevant Settings
         biomass_transport:
         biomass_transport_default_cost:
         biomass_potential_scenario:
+        solid_biomass_potential:
+        biogas_potential:
 
         # ------------------- ELECTRICITY DISTRIBUTION GRID -------------------
 
@@ -1130,18 +1132,13 @@ def define_spatial(nodes: list, options: dict) -> SimpleNamespace:
 
 BIOMASS_POTENTIAL_CARRIERS = ["solid_biomass", "biogas"]
 
-# Legacy annual potentials in TWh/a, used only for missing national data.
-BIOMASS_FALLBACK_POTENTIALS = {
-    "solid_biomass": 40.0,
-    "biogas": 0.5,
-}
-
 
 def select_country_potentials(
     potentials: pd.DataFrame,
     countries: list[str],
     year: int,
     scenario: str,
+    fallback_potentials: pd.DataFrame,
 ) -> pd.DataFrame:
     """Select and interpolate annual national potentials in TWh/a."""
     if scenario not in {"BAU", "TSS"}:
@@ -1182,21 +1179,22 @@ def select_country_potentials(
         weight = (year - lower) / (upper - lower)
         selected = before * (1 - weight) + after * weight
 
-    for carrier, fallback in BIOMASS_FALLBACK_POTENTIALS.items():
+    for carrier in BIOMASS_POTENTIAL_CARRIERS:
         missing = selected[carrier].isna()
+        fallback = fallback_potentials[carrier]
 
         for country in selected.index[missing]:
             logger.warning(
                 "Missing or invalid LUT-Bioenergy %s potential for %s "
-                "(%s, %s). Using legacy fallback of %.2f TWh/a.",
+                "(%s, %s). Using configured fallback of %.2f TWh/a.",
                 carrier,
                 country,
                 scenario,
                 year,
-                fallback,
+                fallback.at[country],
             )
 
-        selected.loc[missing, carrier] = fallback
+        selected[carrier] = selected[carrier].fillna(fallback)
 
     return selected
 
@@ -1267,18 +1265,40 @@ def add_biomass(
 
     scenario = options["biomass_potential_scenario"]
 
-    potentials = read_csv_nafix(
-        snakemake.input.biomass_potentials,
-        keep_default_na=False,
-        na_values=[""],
-    )
+    if scenario not in {"BAU", "TSS", "manual"}:
+        raise ValueError("biomass_potential_scenario must be BAU, TSS or manual.")
 
-    national = select_country_potentials(
-        potentials,
-        countries,
-        investment_year,
-        scenario,
-    )
+    node_shares = node_countries.value_counts(normalize=True)
+
+    manual_potentials = {}
+
+    for carrier in BIOMASS_POTENTIAL_CARRIERS:
+        name = f"{carrier}_potential"
+        potential = float(options[name])
+
+        if np.isnan(potential) or potential < 0:
+            raise ValueError(f"{name} must be non-negative or infinite.")
+
+        manual_potentials[carrier] = node_shares * potential
+
+    manual_potentials = pd.DataFrame(manual_potentials)
+
+    if scenario == "manual":
+        national = manual_potentials
+    else:
+        potentials = read_csv_nafix(
+            snakemake.input.biomass_potentials,
+            keep_default_na=False,
+            na_values=[""],
+        )
+
+        national = select_country_potentials(
+            potentials,
+            node_shares.index,
+            investment_year,
+            scenario,
+            manual_potentials,
+        )
 
     biomass_pot_spatial = (
         allocate_country_potential(
@@ -1301,7 +1321,7 @@ def add_biomass(
     )
 
     logger.info(
-        "LUT-Bioenergy %s potentials for %s [TWh/a]:\n%s",
+        "Biomass %s potentials for %s [TWh/a]:\n%s",
         scenario,
         investment_year,
         national.to_string(),
@@ -1528,6 +1548,30 @@ def add_biomass(
                 * costs.at["biomass CHP capture", "capture_rate"],
                 lifetime=costs.at[key, "lifetime"],
             )
+
+
+def warn_biomass_demand_shortfall(n: pypsa.Network) -> None:
+    """Warn when fixed biomass demand exceeds the modeled resource potential."""
+    biomass_buses = pd.Index(spatial.biomass.nodes).union(spatial.biomass.industry)
+    loads = n.loads.index[n.loads.bus.isin(biomass_buses)]
+
+    if loads.empty:
+        return
+
+    demand = (
+        n.get_switchable_as_dense("Load", "p_set", inds=loads)
+        .mul(n.snapshot_weightings.generators, axis=0)
+        .sum()
+    )
+    supply = n.generators.loc[n.generators.carrier.eq("solid biomass"), "e_sum_max"]
+
+    if demand.sum() > supply.sum():
+        logger.warning(
+            "Fixed solid biomass demand (%.2f TWh) exceeds the modeled "
+            "resource potential (%.2f TWh).",
+            demand.sum() / 1e6,
+            supply.sum() / 1e6,
+        )
 
 
 def add_co2(n: pypsa.Network, costs: pd.DataFrame, co2_network: bool) -> None:
@@ -4265,6 +4309,9 @@ if __name__ == "__main__":
 
     if snakemake.params.water_costs:
         add_custom_water_cost(n)
+
+    if enable["biomass"]:
+        warn_biomass_demand_shortfall(n)
 
     sanitize_carriers(n, snakemake.config)
     sanitize_locations(n)

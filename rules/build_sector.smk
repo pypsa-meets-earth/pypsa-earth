@@ -627,17 +627,6 @@ HEAT = {
 }
 
 
-if sector_enable["biomass"]:
-    if config["sector"]["biomass_potential_scenario"] not in {"BAU", "TSS"}:
-        raise ValueError("biomass_potential_scenario must be BAU or TSS.")
-
-    if {"solid_biomass_potential", "biogas_potential"} & config["sector"].keys():
-        raise ValueError(
-            "Manual biomass potentials are no longer supported. "
-            "Remove the deprecated options and select a LUT-Bioenergy scenario."
-        )
-
-
 rule prepare_sector_network:
     params:
         electricity=config["electricity"],
@@ -676,7 +665,8 @@ rule prepare_sector_network:
             },
         ),
         **branch(
-            sector_enable["biomass"],
+            sector_enable["biomass"]
+            and config["sector"]["biomass_potential_scenario"] in {"BAU", "TSS"},
             {
                 "biomass_potentials": "data/biomass/lut_bioenergy_"
                 + config["sector"]["biomass_potential_scenario"]
