@@ -159,7 +159,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add option tutorial "any" in bundle configs to retrieve all cutouts and databundles [PR #2126](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2126)
 
-* Disable update of UNSD data to restore CI [PR #2244](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2244)
+* Update UNSD data to use legacy API [PR #2244](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2244)
 
 # PyPSA-Earth 0.10.0
 
