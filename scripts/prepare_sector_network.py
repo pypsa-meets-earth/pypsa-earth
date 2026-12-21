@@ -87,14 +87,11 @@ Relevant Settings
 
         # ------------------- LAND TRANSPORT SECTOR -------------------
 
-        bev_plug_to_wheel_efficiency:
         bev_charge_efficiency:
         transport_heating_deadband_upper:
         transport_heating_deadband_lower:
         ICE_lower_degree_factor:
         ICE_upper_degree_factor:
-        EV_lower_degree_factor:
-        EV_upper_degree_factor:
         bev_avail_max:
         bev_avail_mean:
         bev_dsm_restriction_value:
@@ -377,6 +374,25 @@ def H2_liquid_fossil_conversions(n: pypsa.Network, costs: pd.DataFrame) -> None:
         p_min_pu=options.get("min_part_load_fischer_tropsch", 0),
         lifetime=costs.at["Fischer-Tropsch", "lifetime"],
     )
+
+
+def validate_extendable_powerplant_links(carriers: list) -> None:
+    """Reject invalid carrier names in the powerplant expansion configuration."""
+    allowed = {"H2 Fuel Cell", "H2 turbine", "biomass EOP"}
+
+    if not isinstance(carriers, list) or not all(
+        isinstance(carrier, str) for carrier in carriers
+    ):
+        raise ValueError(
+            "sector.extendable_powerplant_links must be a list of strings."
+        )
+
+    unknown = set(carriers) - allowed
+    if unknown:
+        raise ValueError(
+            f"Unknown carriers in sector.extendable_powerplant_links: "
+            f"{sorted(unknown)}. Allowed carriers: {sorted(allowed)}."
+        )
 
 
 def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
@@ -686,7 +702,7 @@ def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
         spatial.nodes + " H2 Fuel Cell",
         bus0=spatial.nodes + " H2",
         bus1=spatial.nodes,
-        p_nom_extendable=True,
+        p_nom_extendable="H2 Fuel Cell" in options["extendable_powerplant_links"],
         carrier="H2 Fuel Cell",
         efficiency=costs.at["fuel cell", "efficiency"],
         # NB: fixed cost is per MWel
@@ -706,7 +722,7 @@ def add_hydrogen(n: pypsa.Network, costs: pd.DataFrame) -> None:
             spatial.nodes + " H2 turbine",
             bus0=spatial.nodes + " H2",
             bus1=spatial.nodes,
-            p_nom_extendable=True,
+            p_nom_extendable="H2 turbine" in options["extendable_powerplant_links"],
             carrier="H2 turbine",
             efficiency=costs.at["OCGT", "efficiency"],
             capital_cost=costs.at["OCGT", "fixed"]
@@ -1230,7 +1246,7 @@ def add_biomass(n: pypsa.Network, costs: pd.DataFrame) -> None:
         # NB: fixed cost is per MWel
         capital_cost=costs.at[biomass_gen, "efficiency"]
         * costs.at[biomass_gen, "fixed"],
-        p_nom_extendable=True,
+        p_nom_extendable="biomass EOP" in options["extendable_powerplant_links"],
         carrier=biomass_gen,
         efficiency=costs.at[biomass_gen, "efficiency"],
         # efficiency2=costs.at["solid biomass", "CO2 intensity"],
@@ -2287,6 +2303,34 @@ def align_temporal_profile(
     return aligned.reindex(snapshots)
 
 
+def road_transport_service_factor(ice_share, electric_share, fuel_cell_share, options):
+    """Convert projected final road energy into equivalent transport demand."""
+    shares = np.array([ice_share, electric_share, fuel_cell_share])
+    efficiencies = np.array(
+        [
+            options["transport_internal_combustion_efficiency"],
+            options["bev_charge_efficiency"],
+            options["transport_fuel_cell_efficiency"],
+        ]
+    )
+
+    if (
+        not np.isfinite(shares).all()
+        or (shares < 0).any()
+        or not np.isclose(shares.sum(), 1.0)
+    ):
+        raise ValueError("Invalid land transport technology shares.")
+
+    if (
+        not np.isfinite(efficiencies).all()
+        or (efficiencies <= 0).any()
+        or (efficiencies > 1).any()
+    ):
+        raise ValueError("Land transport efficiencies must be in (0, 1].")
+
+    return 1.0 / (shares / efficiencies).sum()
+
+
 def add_land_transport(
     n: pypsa.Network,
     costs: pd.DataFrame,
@@ -2389,6 +2433,16 @@ def add_land_transport(
     logger.info("ICEV share: {}".format(ice_share))
 
     assert ice_share >= 0, "Error, more FCEV and EV share than 1."
+
+    # Replace the ICE reference conversion with the scenario fleet efficiency.
+    # Custom transport demand is already expressed as equivalent service demand.
+    if not snakemake.config["custom_data"]["transport_demand"]:
+        fleet_efficiency = road_transport_service_factor(
+            ice_share, electric_share, fuel_cell_share, options
+        )
+        transport *= (
+            fleet_efficiency / options["transport_internal_combustion_efficiency"]
+        )
 
     # Nodes are already defined, remove it from here
     # nodes = pop_layout.index
@@ -3920,6 +3974,7 @@ if __name__ == "__main__":
 
     # Load all sector wildcards
     options = snakemake.params.sector_options
+    validate_extendable_powerplant_links(options["extendable_powerplant_links"])
     enable = options["enable"]
 
     # Load input network
