@@ -14,6 +14,11 @@ custom_data:
     export_ports:
 ```
 
+Inputs
+------
+
+- ``data/ports/UpdatedPub150.csv``: World Port Index, retrieved as part of the data bundle.
+
 Outputs
 -------
 
@@ -27,7 +32,7 @@ Outputs
 Description
 -----------
 
-Downloads the World Port Index, drops entries that could not be matched to
+Reads the World Port Index, drops entries that could not be matched to
 an ISO2 country code (e.g. small islands), and weights each port by harbor
 size as 3 (large), 2 (medium) or 1 (small). The ``fraction`` column is that
 weight divided by the sum of the weights of all ports in the same country, so
@@ -47,13 +52,10 @@ References
   (https://www.nga.mil/resources/Privacy_Policy.html).
 """
 
-import logging
-import os
 import shutil
 from pathlib import Path
 
 import country_converter as coco
-import numpy as np
 import pandas as pd
 from _helpers import BASE_DIR, read_csv_nafix
 
@@ -61,26 +63,6 @@ from _helpers import BASE_DIR, read_csv_nafix
 
 
 # logger = logging.getLogger(__name__)
-
-
-def download_ports() -> pd.DataFrame:
-    """
-    Download the World Port Index as a csv file.
-
-    The csv format is used rather than a shapefile or other format because the
-    publication is updated monthly. The table is fetched live, so the number of
-    ports it contains changes as the upstream publication is updated. See the
-    module-level References section for the data source.
-
-    Returns
-    -------
-    pd.DataFrame
-        World Port Index, one row per port.
-    """
-    fn = "https://msi.nga.mil/api/publications/download?type=view&key=16920959/SFH00000/UpdatedPub150.csv"
-    wpi_csv = read_csv_nafix(fn, index_col=0)
-
-    return wpi_csv
 
 
 def filter_ports(dataframe: pd.DataFrame) -> pd.DataFrame:
@@ -144,7 +126,7 @@ if __name__ == "__main__":
     # store_path_data = Path.joinpath(Path().cwd(), "data")
     # country_list = country_list_to_geofk(snakemake.config["countries"])'
 
-    df = download_ports().copy()
+    df = read_csv_nafix(snakemake.input.ports, index_col=0, compression="gzip")
 
     # Add ISO2 country code for each country
     df = df.rename(
@@ -193,8 +175,7 @@ if __name__ == "__main__":
     ports.loc[ports["Harbor Size"].isin(["Large"]), "Harbor_size_nr"] = 3
 
     df1 = ports.copy()
-    df1 = df1.groupby(["country_full_name"]).sum("Harbor_size_nr")
-    df1 = df1[["Harbor_size_nr"]]
+    df1 = df1.groupby("country_full_name")[["Harbor_size_nr"]].sum()
     df1 = df1.rename(columns={"Harbor_size_nr": "Total_Harbor_size_nr"})
 
     ports = ports.set_index("country_full_name").join(df1, how="left")

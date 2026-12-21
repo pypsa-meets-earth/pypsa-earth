@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: CC0-1.0
 
-version: 0.9.0
+version: 0.10.0
 tutorial: true
 
 
@@ -41,7 +41,12 @@ co2:
 
 
 atlite:
-  default: cutout-2013-era5-tutorial
+  default: "cutout-{year}-era5-tutorial"
+  cutouts:
+    "cutout-{year}-era5-tutorial":
+      module: era5
+      dx: 0.3
+      dy: 0.3
 
 renewable:
   hydro:
@@ -51,6 +56,9 @@ renewable:
       method: hydro
       hydrobasins: data/hydrobasins_hydroshare/africa-geoglows-atlite.shp
 
+
+sector:
+  extendable_powerplant_links: [H2 Fuel Cell, H2 turbine, biomass EOP]
 
 solving:
   solver:

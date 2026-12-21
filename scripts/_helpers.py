@@ -14,7 +14,9 @@ rule. It is not meant to be run as a standalone Snakemake rule. The helpers are
 grouped roughly as follows:
 
 - **Configuration and logging**: ``check_config_version``,
-  ``update_cutout_config``, ``copy_default_files``, ``create_logger``,
+  ``migrate_config``, ``resolve_weather_configuration``,
+  ``validate_cutout_configuration``,  ``update_cutout_config``,
+  ``copy_default_files``, ``create_logger``,
   ``configure_logging``, ``handle_exception``, ``read_osm_config``,
   ``update_config_dictionary``.
 - **Network aggregation**: ``update_p_nom_max``, ``aggregate_p_nom``,
@@ -32,7 +34,6 @@ grouped roughly as follows:
   ``rename_techs``, ``safe_divide``.
 """
 
-import calendar
 import io
 import logging
 import os
@@ -44,7 +45,6 @@ import time
 import warnings
 import zipfile
 from collections.abc import Callable, Iterable, Sequence
-from datetime import datetime, timedelta
 from pathlib import Path
 from types import TracebackType
 from typing import Any
@@ -58,6 +58,8 @@ import requests
 import yaml
 from currency_converter import CurrencyConverter
 from fake_useragent import UserAgent
+
+PYPSA_V1 = bool(re.match(r"^1\.\d", pypsa.__version__))
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +81,34 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 
 # absolute path to config.default.yaml
 CONFIG_DEFAULT_PATH = os.path.join(BASE_DIR, "config.default.yaml")
+
+# absolute path to configs/datasources_url_map.yaml
+YAML_INVENTORY_PATH = os.path.join(BASE_DIR, "configs", "datasources_url_map.yaml")
+
+
+def get_datasource_url(dataset_name: str, yaml_path: str = YAML_INVENTORY_PATH) -> str:
+    """
+    Map a dataset dataset_name into a corersponding URL.
+
+    Parameters
+    ----------
+    dataset_name : str
+        The dataset's "name" key in the yaml inventory.
+    yaml_path : str
+        Path to the yaml inventory.
+
+    Returns
+    -------
+    str
+        A url string for a requested dataset.
+    """
+    with open(yaml_path) as f:
+        dataset_url = {s["name"]: s["url"] for s in yaml.safe_load(f)["source"]}
+
+    if dataset_name not in dataset_url:
+        raise KeyError(f"No entry named '{dataset_name}' found in {yaml_path}")
+
+    return dataset_url[dataset_name]
 
 
 def check_config_version(config: dict, fp_config: str = CONFIG_DEFAULT_PATH) -> None:
@@ -301,6 +331,22 @@ def _migrate_solar_thermal_enable(
     warn("sector.solar_thermal", "sector.solar_thermal_collector.enable")
 
 
+def _migrate_costs_year(
+    config: dict[str, Any], warn: Callable[[str, str], None]
+) -> None:
+    """Drop the removed ``costs.year``.
+
+    The cost year now follows ``scenario.planning_horizons``, so a ``costs.year``
+    left in a user config would otherwise be silently ignored.
+    """
+    costs = config.get("costs")
+    if not isinstance(costs, dict) or "year" not in costs:
+        return
+
+    costs.pop("year")
+    warn("costs.year", "scenario.planning_horizons")
+
+
 def _migrate_line_type_mappings(
     config: dict[str, Any],
     warn: Callable[[str, str], None],
@@ -335,6 +381,33 @@ def _migrate_line_type_mappings(
         warn(f"lines.{key}", f"lines.{key}.default")
 
 
+def _migrate_custom_powerplants_method(
+    config: dict[str, Any], warn: Callable[[str, str], None]
+) -> None:
+    """Move a legacy scalar ``electricity.custom_powerplants`` under ``method``.
+
+    The option used to be a single value (``false``, ``merge`` or ``replace``).
+    It is now a dict with ``filepaths`` and ``method``, so the old value is moved
+    to ``method`` and ``filepaths`` is set to ``data/custom_powerplants.csv``.
+    """
+    electricity = config.get("electricity")
+    if not isinstance(electricity, dict):
+        return
+
+    method = electricity.get("custom_powerplants")
+    if isinstance(method, dict) or "custom_powerplants" not in electricity:
+        return
+
+    electricity["custom_powerplants"] = {
+        "filepaths": ["data/custom_powerplants.csv"],
+        "method": method,
+    }
+    warn(
+        "electricity.custom_powerplants: " + str(method),
+        "electricity.custom_powerplants.method: " + str(method),
+    )
+
+
 def migrate_config(
     config: dict[str, Any],
     migrations: Sequence[tuple[str, str]] | None = None,
@@ -351,7 +424,10 @@ def migrate_config(
     a legacy bool flag and the former ``{demand}`` / ``{h2export}`` wildcards
     (``scenario.demand`` → ``demand_data.scenario``, list ``export.h2export`` →
     scalar), and legacy ``lines.ac_types`` and ``lines.dc_types`` voltage
-    mappings, which are moved under their respective ``default`` keys.
+    mappings, which are moved under their respective ``default`` keys. A legacy
+    scalar ``electricity.custom_powerplants`` becomes its ``method``. The removed
+    ``costs.year`` is dropped with a warning, as the cost year now follows
+    ``scenario.planning_horizons``.
 
     Parameters
     ----------
@@ -374,6 +450,8 @@ def migrate_config(
         )
 
     _migrate_line_type_mappings(config, _warn)
+    _migrate_custom_powerplants_method(config, _warn)
+    _migrate_costs_year(config, _warn)
     _migrate_solar_thermal_enable(config, _warn)
     _migrate_co2_budget_base_value(config, _warn)
     _migrate_demand_and_h2export(config, _warn)
@@ -382,13 +460,165 @@ def migrate_config(
     return config
 
 
+def resolve_weather_configuration(config: dict) -> dict:
+    """
+    Resolve demand weather year and optional automatic cutout naming.
+
+    Snapshot dates are preserved. The demand weather year and default
+    cutout can independently be derived from snapshots. Explicit cutout
+    names and definitions are preserved.
+
+    Parameters
+    ----------
+    config : dict
+        Workflow configuration dictionary.
+
+    Returns
+    -------
+    dict
+        Updated configuration dictionary.
+    """
+    load_options = config["load_options"]
+    atlite_config = config["atlite"]
+    configured_year = load_options["weather_year"]
+    derive_load_year = configured_year == "derive_from_snapshots"
+    default_cutout = atlite_config["default"]
+    cutouts = atlite_config["cutouts"]
+    derive_cutout = "{year}" in default_cutout or "{module}" in default_cutout
+
+    if derive_load_year or derive_cutout:
+        start = pd.Timestamp(config["snapshots"]["start"])
+        end = pd.Timestamp(config["snapshots"]["end"])
+
+        snapshot_year = start.year
+        next_year = pd.Timestamp(year=snapshot_year + 1, month=1, day=1, tz=start.tz)
+        if end > next_year or (
+            end == next_year
+            and config["snapshots"].get("inclusive", "left") in ("both", "right")
+        ):
+            raise ValueError(
+                "Automatic weather-year selection requires snapshots within a single "
+                "calendar year. January 1 of the following year is allowed "
+                "only as an exclusive end boundary."
+            )
+
+    load_source = load_options["source"]
+    if load_source == "ssp":
+        warnings.warn(
+            "Load source 'ssp' is deprecated; use 'gegis' instead.",
+            FutureWarning,
+            stacklevel=2,
+        )
+        load_source = load_options["source"] = "gegis"
+
+    if derive_load_year:
+        weather_year = snapshot_year
+    elif isinstance(configured_year, int) and not isinstance(configured_year, bool):
+        weather_year = configured_year
+    elif load_source == "gegis" and isinstance(configured_year, str):
+        if re.fullmatch(r"[0-9]{4}", configured_year):
+            weather_year = int(configured_year)
+        elif re.fullmatch(r"[^/\\]+_custom", configured_year):
+            weather_year = configured_year
+        else:
+            raise ValueError(f"Invalid GEGIS weather year {configured_year!r}.")
+    else:
+        raise TypeError(
+            "`load_options.weather_year` must be an integer or "
+            f"'derive_from_snapshots', received {configured_year!r}."
+        )
+
+    if load_source == "gegis":
+        if isinstance(weather_year, int) and weather_year not in {2011, 2013, 2018}:
+            raise ValueError(
+                f"Weather year {weather_year} is not available for the GEGIS "
+                "load source. Supported bundled years are 2011, 2013, and 2018. "
+                "Use a custom demand folder with a '_custom' suffix for other data."
+            )
+    elif load_source == "demcast":
+        if not 2000 <= weather_year <= 2025:
+            raise ValueError(
+                f"Weather year {weather_year} is not available for the "
+                "DemandCast load source. Supported years range from 2000 to 2025 "
+                "(2025 is available for 91 countries)."
+            )
+    else:
+        raise ValueError(
+            f"Unknown load source {load_source!r}. Expected `gegis` or `demcast`."
+        )
+
+    load_options["weather_year"] = weather_year
+
+    if derive_cutout:
+        cutout_config = cutouts.pop(default_cutout)
+        cutout_name = default_cutout.format(
+            year=snapshot_year, module=cutout_config["module"]
+        )
+
+        # Explicit settings override the template while inheriting its defaults.
+        cutouts[cutout_name] = cutout_config | cutouts.get(cutout_name, {})
+        atlite_config["default"] = cutout_name
+        for technology in config.get("renewable", {}).values():
+            if technology.get("cutout") == default_cutout:
+                technology["cutout"] = cutout_name
+
+    return config
+
+
+def validate_cutout_configuration(config: dict) -> dict:
+    """
+    Validate how the resolved weather cutout is obtained.
+
+    Log when a renewable technology uses a cutout that is also available
+    for retrieval. The retrieval rule validates the requested name and
+    geographic coverage when it is actually needed.
+
+    Parameters
+    ----------
+    config : dict
+        Workflow configuration dictionary.
+
+    Returns
+    -------
+    dict
+        Unchanged configuration dictionary.
+    """
+    if not config["enable"].get("build_cutout", False):
+        return config
+
+    prebuilt_cutouts = {
+        Path(output).stem
+        for bundle in config["databundles"].values()
+        if bundle.get("category") == "cutouts"
+        and bundle.get("tutorial", False) == config.get("tutorial", False)
+        for output in bundle.get("output", [])
+        if Path(output).suffix == ".nc"
+    }
+    for cutout_name in sorted(
+        {tech["cutout"] for tech in config["renewable"].values()} & prebuilt_cutouts
+    ):
+        logger.info(
+            "The requested cutout %s is also available for retrieval; "
+            "building it locally is enabled.",
+            cutout_name,
+        )
+
+    return config
+
+
 def update_cutout_config(config: dict) -> dict:
     """
-    Update renewable cutout settings in the configuration.
+    Replace ``cutout: auto`` entries with the resolved default cutout.
 
-    This function replaces any `"auto"` cutout entries in the
-    `config["renewable"]` section with the default cutout specified in
-    `config["atlite"]["default"]`.
+    Parameters
+    ----------
+    config : dict
+        Workflow configuration dictionary.
+
+    Returns
+    -------
+    dict
+        Updated configuration dictionary.
     """
     cutout_default = config["atlite"]["default"]
 
@@ -451,13 +681,10 @@ def copy_default_files() -> None:
 
 def create_logger(logger_name: str, level: int = logging.INFO) -> logging.Logger:
     """
-    Create a logger for a module and adds a handler needed to capture in logs
+    Create a logger for a module and adds a hook needed to capture in logs
     traceback from exceptions emerging during the workflow.
     """
     logger = logging.getLogger(logger_name)
-    logger.setLevel(level)
-    handler = logging.StreamHandler(stream=sys.stdout)
-    logger.addHandler(handler)
     sys.excepthook = handle_exception
     return logger
 
@@ -916,8 +1143,8 @@ def get_aggregation_strategies(aggregation_strategies: dict) -> tuple[dict, dict
 def mock_snakemake(
     rulename: str,
     root_dir: str | Path | None = None,
+    configfiles: str | list | None = None,
     submodule_dir: str | None = None,
-    configfile: str | None = None,
     **wildcards,
 ):
     """
@@ -931,21 +1158,39 @@ def mock_snakemake(
     ----------
     rulename: str
         name of the rule for which the snakemake object should be generated
-    configfile: str
-        path to config file to be used in mock_snakemake
-    wildcards:
+    root_dir: str/path-like
+        path to the root directory of the snakemake project
+    configfiles: list, str
+        list of configfiles to be used to update the config
+    submodule_dir: str, Path
+        in case PyPSA-Earth is used as a submodule, submodule_dir is
+        the path of pypsa-earth relative to the project directory.
+    **wildcards:
         keyword arguments fixing the wildcards. Only necessary if wildcards are
         needed.
     """
     import os
 
-    import snakemake as sm
+    # Avoid silently treating the former ``configfile`` argument as a wildcard
+    if "configfile" in wildcards:
+        raise TypeError("mock_snakemake(): 'configfile' was renamed to 'configfiles'.")
 
-    try:
-        from pypsa.descriptors import Dict
-    except:
-        from pypsa.definitions.structures import Dict  # from pypsa version v0.31
+    import snakemake as sm
+    from packaging import version
+    from pypsa.definitions.structures import Dict
+    from snakemake import __version__ as sm_version
+    from snakemake.api import Workflow
+    from snakemake.common import SNAKEFILE_CHOICES
+    from snakemake.logging import LoggerManager
     from snakemake.script import Snakemake
+    from snakemake.settings.types import (
+        ConfigSettings,
+        DAGSettings,
+        OutputSettings,
+        ResourceSettings,
+        StorageSettings,
+        WorkflowSettings,
+    )
 
     script_dir = Path(__file__).parent.resolve()
     if root_dir is None:
@@ -953,6 +1198,7 @@ def mock_snakemake(
     else:
         root_dir = Path(root_dir).resolve()
 
+    workdir = None
     user_in_script_dir = Path.cwd().resolve() == script_dir
     if str(submodule_dir) in __file__:
         # the submodule_dir path is only need to locate the project dir
@@ -960,44 +1206,67 @@ def mock_snakemake(
     elif user_in_script_dir:
         os.chdir(root_dir)
     elif Path.cwd().resolve() != root_dir:
-        raise RuntimeError(
-            "mock_snakemake has to be run from the repository root"
-            f" {root_dir} or scripts directory {script_dir}"
+        logger.info(
+            "Not in scripts or root directory, will assume this is a separate workdir"
         )
+        workdir = Path.cwd()
+
     try:
-        for p in sm.SNAKEFILE_CHOICES:
+        for p in SNAKEFILE_CHOICES:
+            p = root_dir / p
             if os.path.exists(p):
                 snakefile = p
                 break
+        if configfiles is None:
+            configfiles = []
+        elif isinstance(configfiles, str):
+            configfiles = [configfiles]
 
-        if isinstance(configfile, str):
-            with open(configfile, "r") as file:
-                configfile = yaml.safe_load(file)
+        resource_settings = ResourceSettings()
+        config_settings = ConfigSettings(configfiles=map(Path, configfiles))
+        workflow_settings = WorkflowSettings()
+        storage_settings = StorageSettings()
+        dag_settings = DAGSettings(rerun_triggers=[])
 
-        workflow = sm.Workflow(
-            snakefile,
-            overwrite_configfiles=[],
-            rerun_triggers=[],
-            overwrite_config=configfile,
+        workflow_kwargs = dict(
+            config_settings=config_settings,
+            resource_settings=resource_settings,
+            workflow_settings=workflow_settings,
+            storage_settings=storage_settings,
+            dag_settings=dag_settings,
+            storage_provider_settings=dict(),
+            overwrite_workdir=workdir,
         )
-        workflow.include(snakefile)
-        workflow.global_resources = {}
-        try:
-            rule = workflow.get_rule(rulename)
-        except Exception as exception:
-            print(
-                exception,
-                f"The {rulename} might be a conditional rule in the Snakefile.\n"
-                f"Did you enable {rulename} in the config?",
+
+        # Snakemake version-dependent logger handling. Pass Snakemake its own
+        # logger: handing over this module's logger lets Snakemake attach its
+        # formatter to it, which drops message arguments and tracebacks.
+        if version.parse(sm_version) >= version.parse("9.14.6"):
+            from snakemake.logging import logger as sm_logger
+
+            output_settings = OutputSettings()
+            workflow_kwargs["logger_manager"] = LoggerManager(
+                logger=sm_logger, settings=output_settings
             )
-            raise
+
+        workflow = Workflow(**workflow_kwargs)
+        workflow.include(snakefile)
+
+        if configfiles:
+            for f in configfiles:
+                if not os.path.exists(f):
+                    raise FileNotFoundError(f"Config file {f} does not exist.")
+                workflow.configfile(f)
+
+        workflow.global_resources = {}
+        rule = workflow.get_rule(rulename)
         dag = sm.dag.DAG(workflow, rules=[rule])
         wc = Dict(wildcards)
         job = sm.jobs.Job(rule, dag, wc)
 
         def make_accessable(*ios):
             for io in ios:
-                for i in range(len(io)):
+                for i, _ in enumerate(io):
                     io[i] = os.path.abspath(io[i])
 
         make_accessable(job.input, job.output, job.log)
@@ -1013,6 +1282,7 @@ def mock_snakemake(
             job.rule.name,
             None,
         )
+        # Not set by the Snakemake constructor; used e.g. by make_statistics
         snakemake.benchmark = job.benchmark
 
         # create log and output dir if not existent
@@ -1096,16 +1366,8 @@ def convert_country_codes(
         ("SN-GM", "ISO3"): "SEN-GMB",
     }
 
-    unique_codes = (
-        set(country_codes)
-        if isinstance(country_codes, list)
-        else set(country_codes.unique())
-    )
-
-    if isinstance(country_codes, pd.Series):
-        unique_codes = list(set(country_codes))
-    elif isinstance(country_codes, list):
-        unique_codes = list(set(country_codes))
+    if isinstance(country_codes, (pd.Series, list)):
+        unique_codes = set(country_codes)
     else:
         raise ValueError(
             "Input must be a pandas Series or list containing country codes."
@@ -2303,6 +2565,25 @@ def get_base_carrier(carrier: str) -> str:
     return carrier
 
 
+def get_aggregate_carriers(
+    network: pypsa.Network,
+    exclude_carriers: Iterable[str],
+) -> set[str]:
+    """
+    Return carrier variants that should be aggregated.
+
+    Exclusions are matched against the base carrier so that, for example,
+    excluding ``coal`` also excludes internally year-tagged carriers such as
+    ``coal-2020``.
+    """
+    excluded_carriers = set(exclude_carriers)
+    return {
+        carrier
+        for carrier in network.generators.carrier.unique()
+        if get_base_carrier(carrier) not in excluded_carriers
+    }
+
+
 def restore_base_carrier_names(n: pypsa.Network) -> None:
     """
     Restore carrier names from carrier_gy format (e.g., "solar-2020") to base carrier (e.g., "solar").
@@ -2475,3 +2756,80 @@ def get_linetype_by_voltage_and_country(
         key=lambda candidate: abs(float(candidate) - float(v_nom)),
     )
     return mapping[voltage]
+
+
+def cutout_overwrite_guard(cutout_dir: str, tutorial: bool) -> Callable:
+    """
+    Return a Snakemake input function that protects existing cutouts.
+
+    The returned function checks whether the requested cutout file already
+    exists. If it does, execution is terminated to avoid overwriting it.
+    Tutorial cutouts are exempt and should be removed once no longer needed.
+
+    Parameters
+    ----------
+    cutout_dir : str
+        Cutout subdirectory relative to ``cutouts/`` (``CDIR`` in the Snakefile).
+    tutorial : bool
+        Whether the workflow runs in tutorial mode.
+
+    Returns
+    -------
+    Callable
+        Input function taking the rule wildcards and returning an empty list.
+    """
+
+    def _terminate_if_cutout_exists(w):
+        cutout_fl = "cutouts/" + cutout_dir + f"{w.cutout}.nc"
+
+        if os.path.exists(cutout_fl) and not tutorial:
+            raise Exception(
+                f"The requested cutout '{cutout_fl}' already exists. "
+                "Disable `build_cutout` and `retrieve_cutout` to reuse it. "
+                "To replace it, remove or rename the existing file before rerunning "
+                "the workflow."
+            )
+
+        return []
+
+    return _terminate_if_cutout_exists
+
+
+def memory(w) -> int:
+    """
+    Estimate the memory (MB) required to solve a network from its wildcards.
+
+    The estimate scales with the number of clusters and is reduced by temporal
+    aggregation (``<N>h``) or segmentation (``<N>seg``) in the ``opts`` wildcard.
+
+    Parameters
+    ----------
+    w : snakemake.io.Wildcards
+        Rule wildcards; requires ``opts`` and ``clusters``.
+
+    Returns
+    -------
+    int
+        Estimated memory in MB.
+    """
+    factor = 3.0
+    for o in w.opts.split("-"):
+        m = re.match(r"^(\d+)h$", o, re.IGNORECASE)
+        if m is not None:
+            factor /= int(m.group(1))
+            break
+    for o in w.opts.split("-"):
+        m = re.match(r"^(\d+)seg$", o, re.IGNORECASE)
+        if m is not None:
+            factor *= int(m.group(1)) / 8760
+            break
+    if w.clusters.endswith("m"):
+        return int(factor * (18000 + 180 * int(w.clusters[:-1])))
+    elif w.clusters.endswith("flex"):
+        return int(factor * (18000 + 180 * int(w.clusters[:-4])))
+    elif w.clusters == "all":
+        return int(factor * (18000 + 180 * 4000))
+    elif w.clusters == "min":
+        return int(factor * (18000 + 180 * 20))
+    else:
+        return int(factor * (10000 + 195 * int(w.clusters)))

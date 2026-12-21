@@ -40,6 +40,7 @@ It creates the load paths for GEGIS outputs by combining the input parameters of
 Then with a function that takes in the PyPSA network "base.nc", region and gadm shape data, the countries of interest, a scale factor, and the snapshots,
 it returns a csv file called "demand_profiles.csv", that allocates the load to the buses of the network according to GDP and population.
 """
+
 import os
 import os.path
 from itertools import product
@@ -56,7 +57,6 @@ from _helpers import (
     add_transform_iso3,
     configure_logging,
     create_logger,
-    progress_retrieve,
     read_csv_nafix,
     read_osm_config,
 )
@@ -114,7 +114,7 @@ def get_load_paths_gegis(ssp_parentfolder, config):
     """
     countries = config.get("countries")
     region_load = get_gegis_regions(countries)
-    weather_year = config.get("load_options")["weather_year"]
+    weather_year = config["load_options"]["weather_year"]
     prediction_year = config.get("load_options")["prediction_year"]
     # legacy option
     ssp = "ssp2-2.6"
@@ -155,6 +155,8 @@ def shapes_to_shapes(orig, dest):
     """
     Adopted from vresutils.transfer.Shapes2Shapes()
     """
+    orig = list(orig)
+    dest = list(dest)
     orig_prepped = list(map(prep, orig))
     transfer = sparse.lil_matrix((len(dest), len(orig)), dtype=float)
 
@@ -251,19 +253,22 @@ def read_demcast_load(
     "DemandCast: Global hourly electricity demand forecasting"
     https://arxiv.org/abs/2510.08000
     """
-    demcast_full_load = pd.read_parquet(load_paths)
+    countries_iso3 = coco.convert(names=countries, to="ISO3")
+    if isinstance(countries_iso3, str):
+        countries_iso3 = [countries_iso3]
+
+    # Filter by country while reading to avoid loading the whole dataset
+    demcast_full_load = pd.read_parquet(
+        load_paths,
+        columns=["Time (UTC)", "Entity code", "Forecast load (MW)"],
+        filters=[("Entity code", "in", countries_iso3)],
+    )
 
     demcast_full_load["time"] = pd.to_datetime(demcast_full_load["Time (UTC)"])
     demcast_load = demcast_full_load[demcast_full_load["time"].dt.year == weather_year]
     demcast_load = demcast_load.rename(
         columns={"Forecast load (MW)": "Electricity demand"}
     )
-
-    countries_iso3 = coco.convert(names=countries, to="ISO3")
-    if isinstance(countries_iso3, str):
-        countries_iso3 = [countries_iso3]
-
-    demcast_load = demcast_load.loc[demcast_load["Entity code"].isin(countries_iso3)]
 
     demcast_load = add_transform_iso3(
         demcast_load,
@@ -287,6 +292,65 @@ def read_demcast_load(
     return demcast_load
 
 
+def align_demand_to_snapshots(
+    demand_profiles: pd.DataFrame,
+    weather_year: int | str,
+    snapshots: pd.DatetimeIndex,
+) -> pd.DataFrame:
+    """
+    Map demand by calendar date and hour, without preserving weekdays.
+
+    Use February 28 demand for February 29 snapshots if the source year
+    is not a leap year. Named custom profiles retain their original timestamps.
+    """
+    if snapshots.empty:
+        raise ValueError("The configured demand snapshot range is empty.")
+
+    profiles = demand_profiles.copy()
+    profiles.index = pd.DatetimeIndex(pd.to_datetime(profiles.index))
+    if profiles.index.hasnans or not profiles.index.is_unique:
+        raise ValueError("Demand timestamps must be valid and unique.")
+
+    if isinstance(weather_year, str):
+        # A custom folder name identifies a dataset, not necessarily a year.
+        source_times = snapshots
+        leap_days = np.zeros(len(snapshots), dtype=bool)
+    else:
+        source_is_leap = pd.Timestamp(year=weather_year, month=1, day=1).is_leap_year
+        leap_days = (
+            (snapshots.month == 2) & (snapshots.day == 29) & (not source_is_leap)
+        )
+        source_times = pd.DatetimeIndex(
+            [
+                timestamp.replace(
+                    year=weather_year, day=28 if fallback else timestamp.day
+                )
+                for timestamp, fallback in zip(snapshots, leap_days)
+            ]
+        )
+    missing = source_times.difference(profiles.index)
+    if not missing.empty:
+        raise ValueError(
+            f"Demand data for weather year {weather_year} do not cover "
+            f"{len(missing)} required timestamps; first missing: {missing[0]}."
+        )
+
+    aligned = profiles.reindex(source_times)
+    aligned.index = snapshots.rename(profiles.index.name)
+    if aligned.isna().any().any():
+        raise ValueError(
+            "Demand data contain missing values for the requested snapshots."
+        )
+
+    if leap_days.any():
+        logger.info(
+            "Demand year %s has no February 29; using February 28 demand "
+            "for February 29 snapshots.",
+            weather_year,
+        )
+    return aligned
+
+
 def build_demand_profiles(
     n,
     load_source,
@@ -296,8 +360,6 @@ def build_demand_profiles(
     countries,
     scale,
     weather_year,
-    start_date,
-    end_date,
     out_path,
 ):
     """
@@ -318,10 +380,6 @@ def build_demand_profiles(
         List of countries that is config input
     scale : float
         The scale factor is multiplied with the load (1.3 = 30% more load)
-    start_date: parameter
-        The start_date is the first hour of the first day of the snapshots
-    end_date: parameter
-        The end_date is the last hour of the last day of the snapshots
 
     Returns
     -------
@@ -414,9 +472,9 @@ def build_demand_profiles(
         axis=1,
     )
 
-    start_date = pd.to_datetime(start_date)
-    end_date = pd.to_datetime(end_date) - pd.Timedelta(hours=1)
-    demand_profiles = demand_profiles.loc[start_date:end_date]
+    demand_profiles = align_demand_to_snapshots(
+        demand_profiles, weather_year, n.snapshots
+    )
     demand_profiles.to_csv(out_path, header=True)
 
     logger.info(f"Demand_profiles csv file created for the corresponding snapshots.")
@@ -438,9 +496,7 @@ if __name__ == "__main__":
     countries = snakemake.params.countries
     admin_shapes = snakemake.input.gadm_shapes
     scale = snakemake.params.load_options.get("scale", 1.0)
-    start_date = snakemake.params.snapshots["start"]
-    end_date = snakemake.params.snapshots["end"]
-    out_path = snakemake.output[0]
+    out_path = snakemake.output.demand_profiles
 
     load_source = snakemake.params.load_options.get("source", "gegis")
     weather_year = snakemake.params.load_options["weather_year"]
@@ -459,7 +515,5 @@ if __name__ == "__main__":
         countries,
         scale,
         weather_year,
-        start_date,
-        end_date,
         out_path,
     )

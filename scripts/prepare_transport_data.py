@@ -14,14 +14,13 @@ custom_data:
     transport_demand:
 
 sector:
-    bev_plug_to_wheel_efficiency:
-    bev_charge_efficiency:
+    enable:
+        rail_transport:
     transport_heating_deadband_upper:
     transport_heating_deadband_lower:
     ICE_lower_degree_factor:
     ICE_upper_degree_factor:
-    EV_lower_degree_factor:
-    EV_upper_degree_factor:
+    transport_internal_combustion_efficiency:
     bev_avail_max:
     bev_avail_mean:
     bev_dsm_restriction_value:
@@ -29,10 +28,9 @@ sector:
 ```
 
 The remaining keys of the ``sector`` land transport block in
-``config.default.yaml`` (``v2g``, ``bev_dsm``, ``bev_energy``,
-``bev_availability``, ``transport_fuel_cell_efficiency`` and
-``transport_internal_combustion_efficiency``) are not read here; they are
-consumed by ``prepare_sector_network``.
+``config.default.yaml`` (``bev_charge_efficiency``, ``v2g``, ``bev_dsm``,
+``bev_energy``, ``bev_availability`` and ``transport_fuel_cell_efficiency``)
+are not read here; they are consumed by ``prepare_sector_network``.
 
 Inputs
 ------
@@ -41,7 +39,7 @@ Inputs
 - ``resources/energy_totals_{planning_horizons}.csv``: yearly energy totals per country, including road and rail transport demand.
 - ``data/emobility/KFZ__count``: weekly traffic count profile for all motor vehicles, used to shape the overall transport demand time series.
 - ``data/emobility/Pkw__count``: weekly traffic count profile for cars (Pkw), used to derive the BEV plugged-in availability profile.
-- ``resources/transport_data.csv``: number of registered cars and average fuel efficiency per country.
+- ``resources/transport_data.csv``: number of registered cars per country, from :mod:`prepare_transport_data_input`.
 - ``resources/population_shares/pop_layout_elec_s{simpl}_{clusters}_{planning_horizons}.csv``: clustered population layout per node.
 - ``resources/temperatures/temp_air_total_elec_s{simpl}_{clusters}_{planning_horizons}.nc``: nodal air temperature time series, used to correct demand for vehicle heating/cooling.
 
@@ -51,7 +49,7 @@ Outputs
 - ``resources/demand/transport_s{simpl}_{clusters}_{planning_horizons}.csv``: hourly land transport energy demand per node, in MWh.
 - ``resources/pattern_profiles/avail_profile_s{simpl}_{clusters}_{planning_horizons}.csv``: share of the battery electric vehicle (BEV) fleet available to the grid, per node and timestep.
 - ``resources/pattern_profiles/dsm_profile_s{simpl}_{clusters}_{planning_horizons}.csv``: restrictions on the state of charge of BEVs for demand-side management (DSM).
-- ``resources/demand/nodal_transport_data_s{simpl}_{clusters}_{planning_horizons}.csv``: nodal data on number of cars and average fuel efficiency.
+- ``resources/demand/nodal_transport_data_s{simpl}_{clusters}_{planning_horizons}.csv``: number of cars per node, split from the country totals by population share.
 
 Description
 -----------
@@ -60,10 +58,15 @@ The rule :mod:`prepare_transport_data` combines population layout, traffic
 count profiles and country-level energy totals into nodal time series for
 the land transport sector. It:
 
-- shapes the yearly road (and rail) transport demand into an hourly profile using the weekly traffic count pattern,
-- corrects the demand for the extra heating/cooling energy required by internal combustion engine (ICE) and battery electric vehicles (BEV) based on nodal air temperature,
+- shapes the yearly road transport demand into an hourly profile using the weekly traffic count pattern, normalised with the snapshot weightings. If ``sector.enable.rail_transport`` is disabled, the non-electric rail demand is added to the road demand,
+- converts the final road energy into useful transport energy using ``transport_internal_combustion_efficiency``, assuming an ICE-dominated reference fleet,
+- corrects the demand for the extra heating/cooling energy required by internal combustion engine (ICE) vehicles based on nodal air temperature, normalised so the annual demand is preserved,
 - derives the share of the BEV fleet plugged in and available to the grid at each timestep, and
 - derives the demand-side management (DSM) restriction profile that constrains when BEVs must be charged.
+
+If ``custom_data.transport_demand`` is enabled, the road energy totals are only
+shaped by the traffic profile, without efficiency conversion or temperature
+correction.
 """
 
 import numpy as np
@@ -71,7 +74,7 @@ import pandas as pd
 import pypsa
 import pytz
 import xarray as xr
-from _helpers import BASE_DIR, read_csv_nafix
+from _helpers import read_csv_nafix
 
 
 def transport_degree_factor(
@@ -200,7 +203,8 @@ def prepare_transport_data(
     dsm_profile : pd.DataFrame
         DSM restriction profile, per node and timestep.
     nodal_transport_data : pd.DataFrame
-        Nodal data on number of cars and average fuel efficiency.
+        Number of cars per node, split from the country totals by
+        population share.
     """
 
     energy_totals = read_csv_nafix(
@@ -255,21 +259,8 @@ def prepare_transport_data(
     nodal_transport_data["number cars"] = (
         pop_layout["fraction"] * nodal_transport_data["number cars"]
     )
-    nodal_transport_data.loc[
-        nodal_transport_data["average fuel efficiency"] == 0.0,
-        "average fuel efficiency",
-    ] = transport_data["average fuel efficiency"].mean()
-
-    # electric motors are more efficient, so alter transport demand
-
-    plug_to_wheels_eta = options.get("bev_plug_to_wheel_efficiency", 0.2)
-    battery_to_wheels_eta = plug_to_wheels_eta * options.get(
-        "bev_charge_efficiency", 0.9
-    )
-
-    efficiency_gain = (
-        nodal_transport_data["average fuel efficiency"] / battery_to_wheels_eta
-    )
+    # The input's "average fuel efficiency" is not a physical
+    # powertrain efficiency and must not be used to scale road demand.
 
     # get heating demand for correction to demand time series
     temperature = xr.open_dataarray(snakemake.input.temp_air_total).to_pandas()
@@ -283,16 +274,8 @@ def prepare_transport_data(
         options["ICE_upper_degree_factor"],
     )
 
-    dd_EV = transport_degree_factor(
-        temperature,
-        options["transport_heating_deadband_lower"],
-        options["transport_heating_deadband_upper"],
-        options["EV_lower_degree_factor"],
-        options["EV_upper_degree_factor"],
-    )
-
-    # divide out the heating/cooling demand from ICE totals
-    # and multiply back in the heating/cooling demand for EVs
+    # Use ICE temperature corrections for the reference road profile.
+    # Normalize the profile to preserve annual final energy demand.
     weighted_transport_shape = transport_shape.mul(snapshot_weights, axis=0)
 
     ice_correction = (
@@ -304,16 +287,25 @@ def prepare_transport_data(
 
         transport = transport_shape.multiply(energy_totals_transport) * 1e6 * Nyears
     else:
-        energy_totals_transport = (
-            nodal_energy_totals["total road"]
-            + nodal_energy_totals["total rail"]
-            - nodal_energy_totals["electricity rail"]
-        )
-        transport = (
-            (transport_shape.multiply(energy_totals_transport) * 1e6 * Nyears)
-            .divide(efficiency_gain * ice_correction)
-            .multiply(1 + dd_EV)
-        )
+        energy_totals_transport = nodal_energy_totals["total road"]
+        if not snakemake.params.rail_transport:
+            energy_totals_transport = (
+                energy_totals_transport
+                + nodal_energy_totals["total rail"]
+                - nodal_energy_totals["electricity rail"]
+            )
+        # Convert final road energy to equivalent useful transport energy.
+        # The reference fleet is assumed to be ICE-dominated.
+        ice_efficiency = float(options["transport_internal_combustion_efficiency"])
+
+        if not np.isfinite(ice_efficiency) or not 0 < ice_efficiency <= 1:
+            raise ValueError(
+                "transport_internal_combustion_efficiency must be in (0, 1]."
+            )
+
+        transport = transport_shape.multiply(
+            energy_totals_transport * 1e6 * Nyears * ice_efficiency / ice_correction
+        ).multiply(1 + dd_ICE)
 
     # derive plugged-in availability for PKW's (cars)
 

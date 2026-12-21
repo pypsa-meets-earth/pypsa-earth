@@ -6,6 +6,11 @@
 Prepares the urban population share per country, used to split population-
 dependent demand between urban and rural nodes.
 
+Inputs
+------
+
+- ``data/urban_percent_raw.csv``: UNCTAD "Total and urban population, annual" dataset, retrieved by the ``retrieve_urban_percent`` rule.
+
 Outputs
 -------
 
@@ -14,7 +19,7 @@ Outputs
 Description
 -----------
 
-Downloads the UNCTAD "Total and urban population, annual" dataset, keeps years
+Reads the UNCTAD "Total and urban population, annual" dataset, keeps years
 from 2020 onwards, maps country/economy names to ISO2 codes, and averages the
 urban percentage where multiple entries map to the same country and year.
 
@@ -28,12 +33,8 @@ References
   (https://unctadstat.unctad.org/EN/About.html#TERMS_OF_USE).
 """
 
-import os
-
 import country_converter as coco
 import pandas as pd
-import py7zr
-import requests
 from _helpers import read_csv_nafix
 
 # from _helpers import configure_logging
@@ -42,75 +43,13 @@ from _helpers import read_csv_nafix
 # logger = logging.getLogger(__name__)
 
 
-def download_urban_percent() -> pd.DataFrame:
-    """
-    Downloads the UNCTAD "Total and urban population, annual" .7z File and
-    extracts it as csv File.
-
-    The dataset is UNCTADstat series ``US.PopTotal``, browsable at
-    https://unctadstat.unctad.org/datacentre/ and retrieved here through the
-    bulk download endpoint, which serves it as ``US_PopTotal.csv.7z``. It
-    covers urban percent for most countries from 1950 with projections to
-    2050; this script keeps 2020 onwards. See the module-level References
-    section for the citation requested by UNCTAD.
-
-    Returns
-    -------
-    pd.DataFrame
-        Total and urban population per country and year, as published by
-        UNCTAD.
-    """
-    url = "https://unctadstat-api.unctad.org/bulkdownload/US.PopTotal/US_PopTotal"
-
-    # Make a GET request to the URL
-    response = requests.get(url)
-
-    # Check if the request was successful (status code 200)
-    if response.status_code == 200:
-        # Extract the filename from the Content-Disposition header
-        content_disposition = response.headers.get("Content-Disposition")
-        if content_disposition:
-            filename = content_disposition.split("filename=")[1].strip('"')
-        else:
-            filename = "downloaded_file.csv.7z"  # Provide a default filename if Content-Disposition header is not present
-
-        # Write the content of the response to a file
-        with open(filename, "wb") as f:
-            f.write(response.content)
-
-        print(f"Urban percent downloaded successfully as {filename}")
-
-        # Extract the downloaded .7z file
-        with py7zr.SevenZipFile(filename, "r") as archive:
-            archive.extractall()
-
-        print(f"Urban percent extracted successfully")
-
-        # Read the extracted CSV file
-        csv_filename = os.path.splitext(filename)[
-            0
-        ]  # Remove the .7z extension to get the CSV filename
-        urban_percent_orig = read_csv_nafix(csv_filename)
-
-        print("Urban percent CSV file read successfully:")
-
-        # Remove the downloaded .7z and .csv files
-        os.remove(filename)
-        os.remove(csv_filename)
-
-    else:
-        print(f"Failed to download file: Status code {response.status_code}")
-
-    return urban_percent_orig
-
-
 if __name__ == "__main__":
     if "snakemake" not in globals():
         from _helpers import mock_snakemake
 
         snakemake = mock_snakemake("prepare_urban_percent")
 
-    df = download_urban_percent().copy()
+    df = read_csv_nafix(snakemake.input.urban_percent_raw).copy()
 
     # Select the columns that we need to keep
     df = df[

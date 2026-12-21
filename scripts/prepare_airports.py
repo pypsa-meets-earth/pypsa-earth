@@ -16,6 +16,12 @@ sector:
     airport_sizing_factor:
 ```
 
+Inputs
+------
+
+- ``data/airports_raw.csv``: world airports from OurAirports, retrieved by the ``retrieve_airports`` rule.
+- ``data/runways_raw.csv``: world runways from OurAirports, retrieved by the ``retrieve_airports`` rule.
+
 Outputs
 -------
 
@@ -28,8 +34,8 @@ Description
 
 If ``custom_data.airports`` is enabled, the user-provided
 ``data/custom/airports.csv`` is copied to the output path. Otherwise, the
-global OurAirports dataset is downloaded, filtered to commercial airports
-with a scheduled service, and combined with runway information. Each
+retrieved OurAirports airport table is combined with runway information and
+filtered to commercial airports with a scheduled service. Each
 airport is assigned a size weight of 1 if medium and
 ``sector.airport_sizing_factor`` if large. The ``fraction`` column is that
 weight divided by the sum of the weights of all airports in the same
@@ -41,14 +47,13 @@ References
 ----------
 
 - OurAirports, maintained by David Megginson: global airport and runway database,
-  released to the public domain (https://ourairports.com/data/). Downloaded from
+  released to the public domain (https://ourairports.com/data/). Retrieved from
   the mirror at https://davidmegginson.github.io/ourairports-data/.
 """
 
 import shutil
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 from _helpers import BASE_DIR, read_csv_nafix
 
@@ -58,36 +63,6 @@ from _helpers import BASE_DIR, read_csv_nafix
 # logger = logging.getLogger(__name__)
 
 
-def download_airports() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    Download the global airport and runway tables from OurAirports.
-
-    The tables are fetched live from the OurAirports mirror, so the number of
-    airports and runways they contain changes as the upstream dataset is
-    updated. See the module-level References section for the data source.
-
-    Returns
-    -------
-    airports_csv : pd.DataFrame
-        World airports, one row per airport.
-    runways_csv : pd.DataFrame
-        World runways, one row per runway.
-    """
-    fn = "https://davidmegginson.github.io/ourairports-data/airports.csv"
-    storage_options = {"User-Agent": "Mozilla/5.0"}
-    airports_csv = read_csv_nafix(
-        fn, index_col=0, storage_options=storage_options, encoding="utf8"
-    )
-
-    fn = "https://davidmegginson.github.io/ourairports-data/runways.csv"
-    storage_options = {"User-Agent": "Mozilla/5.0"}
-    runways_csv = read_csv_nafix(
-        fn, index_col=0, storage_options=storage_options, encoding="utf8"
-    )
-
-    return (airports_csv, runways_csv)
-
-
 def preprocess_airports(df: pd.DataFrame) -> pd.DataFrame:
     """
     Preprocess the airports data.
@@ -95,7 +70,7 @@ def preprocess_airports(df: pd.DataFrame) -> pd.DataFrame:
     Parameters
     ----------
     df : pd.DataFrame
-        Merged airports and runways data, as returned by :func:`download_airports`.
+        Airports data merged with runway information.
 
     Returns
     -------
@@ -157,12 +132,13 @@ if __name__ == "__main__":
 
     if snakemake.params.airport_custom_data:
         custom_airports = Path(BASE_DIR).joinpath("data", "custom", "airports.csv")
-        shutil.copy(custom_airports, snakemake.output[0])
+        shutil.copy(custom_airports, snakemake.output.airports)
     else:
         # Prepare downloaded data
-        download_data = download_airports()
+        airports_csv = read_csv_nafix(snakemake.input.airports_raw, index_col=0)
+        runways_csv = read_csv_nafix(snakemake.input.runways_raw, index_col=0)
 
-        airports_csv = download_data[0].copy()
+        airports_csv = airports_csv.copy()
         airports_csv = airports_csv[
             [
                 "ident",
@@ -183,7 +159,7 @@ if __name__ == "__main__":
         airports_csv = airports_csv.rename(columns={"latitude_deg": "y"})
         airports_csv = airports_csv.rename(columns={"longitude_deg": "x"})
 
-        runways_csv = download_data[1].copy()
+        runways_csv = runways_csv.copy()
         runways_csv = runways_csv[
             ["airport_ident", "length_ft", "width_ft", "surface", "lighted", "closed"]
         ]
@@ -203,4 +179,6 @@ if __name__ == "__main__":
         airports = preprocess_airports(df)
 
         # Save
-        airports.to_csv(snakemake.output[0], sep=",", encoding="utf-8", header="true")
+        airports.to_csv(
+            snakemake.output.airports, sep=",", encoding="utf-8", header="true"
+        )
