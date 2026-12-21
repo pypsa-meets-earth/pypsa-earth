@@ -46,6 +46,16 @@ To contribute a test:
 2. Add a new test config path to the `rule build_all_test` in the `Snakefile`.
 3. If your functionality should be tested in the CI for every pull request, add a respective code in `.github/workflows/ci-linux.yaml`. We test all functionalities only for Linux while providing a general test for windows and mac.
 
+### Updating locked environments
+
+After changing dependencies in `pixi.toml`, run the same Pixi task as the GitHub Actions workflow from the repository root. It refreshes `pixi.lock`, exports the unpinned `envs/environment.yaml` from the manifest, and exports the pinned Conda files for all supported platforms. The workflow uses Pixi v0.69.0.
+
+```bash
+pixi run --as-is update-envs
+```
+
+Run `pixi run --as-is update-pixi-env` to refresh only `pixi.lock`, or `pixi run --as-is update-conda-env` to export the base YAML and the pinned files using the existing lockfile. Pass a platform such as `linux-64` after `update-conda-env` to export only that platform's pinned file. The `--as-is` flag lets the task run without installing the model environment and leaves lockfile updates to the task itself.
+
 ## Data
 
 A comprehensive set of the databundles has been created by a coordinated work of many people around the world. To improve accuracy and keep the model up-to-date, we highly encourage contribution of new datasets, in particular those which are tailored to the needs of particular regions. Examples of datasets which you can contribute:
