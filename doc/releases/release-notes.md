@@ -34,6 +34,12 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Preserve zero-valued StorageUnit time series during network clustering by removing an obsolete PyPSA compatibility workaround [PR #2103](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2103)
 
+* Round solver results before converting cluster allocations to integers to preserve the requested number of clusters. [PR #2246](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2246)
+
+* Add a detailed error message in case of indices mismatch for demand. [PR #2236](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2236)
+
+* Fix industrial coal accounting by explicitly representing coal consumption through fuel-specific Loads and Links [PR #2139](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2139)
+
 * Raise a clear error when the tutorial is used for countries not covered by the tutorial data bundles [PR #2144](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2144)
 
 * Avoid applying an unrelated fallback exchange rate when converting load shedding costs into the model currency. [PR #2232](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2232)
@@ -54,6 +60,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Fix hydro inflow filtering before plant aggregation [PR #2129](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2129)
 
+* Fix road transport energy-to-service conversion using configured technology efficiencies and scenario-specific vehicle shares, remove the obsolete World Bank efficiency proxy, and improve vehicle stock data retrieval and fallback coverage (incorporating PR #2007) [PR #2146](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2146)
 * Make capacity expansion of sector-coupled electricity generation technologies configurable through `sector.extendable_powerplant_links`, preserving existing default behaviour [PR #2175](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2175)
 
 * Fix country and carrier capacity limit constraints to use generators represented in the optimization model, exclude inactive generators from existing-capacity accounting, and fix the `include_existing` code path [PR #2110](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2110)
@@ -157,6 +164,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
 
 * Add option tutorial "any" in bundle configs to retrieve all cutouts and databundles [PR #2126](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2126)
+
+* Update UNSD data to use legacy API [PR #2244](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2244)
 
 # PyPSA-Earth 0.10.0
 
