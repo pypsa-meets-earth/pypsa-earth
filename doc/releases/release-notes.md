@@ -10,9 +10,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
-* Introduce a reusable geographic transport topology based on spherical Gabriel graphs, independent of the electricity network and suitable for global modelling [PR #2215](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2215)
-
-* Align solid biomass transport with PyPSA-Eur using geographic corridors, configurable offshore distance restrictions and fixed transport capacity [PR #2216](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2216)
+* Align solid biomass transport with PyPSA-Eur using a globally applicable spherical geographic topology independent of the electricity grid and fixed transport capacity. Default sector-coupled results change due to the revised transport routes and capacities [PR #2216](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2216)
 
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 

@@ -1151,21 +1151,11 @@ def add_biomass_transport(n: pypsa.Network) -> None:
     settings = snakemake.params.sector_options.get("transport_corridors", {}).get(
         "biomass", {}
     )
-    max_offshore_distance = settings.get("max_offshore_distance", np.inf)
-
-    offshore_shapes = (
-        gpd.read_file(snakemake.input.offshore_shapes).geometry
-        if np.isfinite(max_offshore_distance)
-        else None
-    )
-
     biomass_transport = build_biomass_transport_corridors(
         n.buses.loc[biomass_bus_map.index, ["x", "y"]],
         regions,
         length_factor=snakemake.config["lines"]["length_factor"],
         min_degree=settings.get("min_degree", 1),
-        max_offshore_distance=max_offshore_distance,
-        offshore_shapes=offshore_shapes,
     )
     if biomass_transport.empty:
         return
