@@ -112,16 +112,37 @@ def set_plot_style():
     )
 
 
-def plot_map(n, ax=None, attribute="p_nom", opts={}):
+def plot_map(
+    n: pypsa.Network,
+    ax=None,
+    attribute: str = "p_nom",
+    opts: dict | None = None,
+) -> None:
+    """
+    Plot the network map with bus capacities and transmission line/link widths.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved PyPSA network to visualize.
+    ax : matplotlib.axes.Axes | None, default None
+        Target matplotlib axes; uses ``plt.gca()`` when ``None``.
+    attribute : str, default "p_nom"
+        Capacity attribute to plot (e.g., ``"p_nom"``).
+    opts : dict | None, default None
+        Plotting configuration dictionary (e.g., ``tech_colors``, ``map``).
+    """
     if ax is None:
         ax = plt.gca()
+    if opts is None:
+        opts = {}
 
     # DATA
     line_colors = {
         "cur": "purple",
         "exp": mpl.colors.rgb2hex(to_rgba("red", 0.7), True),
     }
-    tech_colors = opts["tech_colors"]
+    tech_colors = opts.get("tech_colors", {})
 
     if attribute == "p_nom":
         # bus_sizes = n.generators_t.p.sum().loc[n.generators.carrier == "load"].groupby(n.generators.bus).sum()
