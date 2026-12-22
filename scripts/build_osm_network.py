@@ -19,7 +19,6 @@ from _helpers import (
     to_csv_nafix,
 )
 from scipy.spatial import cKDTree
-from shapely import line_merge
 from shapely.geometry import LineString, MultiLineString, Point
 from shapely.ops import nearest_points, snap, split
 from sklearn.cluster import DBSCAN
@@ -182,7 +181,7 @@ def set_lines_ids(lines, buses, distance_crs):
             lines.loc[lines_sel.index]
             .union(bus0_linestring)
             .union(bus1_linestring)
-            .apply(line_merge)
+            .line_merge()
         )
 
     return lines, buses
