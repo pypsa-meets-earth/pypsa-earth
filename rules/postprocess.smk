@@ -145,26 +145,18 @@ rule plot_sector_network:
         "../scripts/plot_network.py"
 
 
+sector_summary_dimensions = {
+    key: config["scenario"][key]
+    for key in ["simpl", "clusters", "ll", "opts", "sopts", "planning_horizons"]
+}
+sector_summary_dimensions["discountrate"] = config["costs"]["discountrate"]
+
+
 rule make_sector_summary:
     params:
-        planning_horizons=config["scenario"]["planning_horizons"],
-        results_dir=config["results_dir"],
-        summary_dir=config["summary_dir"],
-        run=run["name"],
-        scenario_config=config["scenario"],
-        costs_config=config["costs"],
-        h2export_qty=config["export"]["h2export"],
-        foresight=config["foresight"],
+        scenario_config=sector_summary_dimensions,
     input:
-        networks=expand(sector_postnetwork, **config["scenario"], **config["costs"]),
-        costs=rules.process_cost_data.output.costs.format(
-            planning_horizons="{planning_horizons}", scope="sec"
-        ),
-        plots=expand(
-            rules.plot_sector_network.output.map,
-            **config["scenario"],
-            **config["costs"],
-        ),
+        networks=expand(sector_postnetwork, **sector_summary_dimensions),
     output:
         nodal_costs=SDIR + "csvs/nodal_costs.csv",
         nodal_capacities=SDIR + "csvs/nodal_capacities.csv",
@@ -191,6 +183,8 @@ rule make_sector_summary:
 
 
 rule plot_sector_summary:
+    params:
+        header=list(range(len(sector_summary_dimensions))),
     input:
         costs=rules.make_sector_summary.output.costs,
         energy=rules.make_sector_summary.output.energy,

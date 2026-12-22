@@ -54,6 +54,7 @@ from typing import Any
 import matplotlib.pyplot as plt
 import pandas as pd
 from _helpers import configure_logging, create_logger, read_csv_nafix
+from matplotlib.backends.backend_pdf import PdfPages
 
 logger = create_logger(__name__)
 
@@ -109,6 +110,22 @@ preferred_order = pd.Index(
 )
 
 
+def read_summary(infn, index_levels, header, sector=False):
+    df = read_csv_nafix(infn, index_col=list(range(index_levels)), header=header)
+    if sector:
+        # Empty simpl wildcards are read by pandas as "Unnamed" headers.
+        df.columns = pd.MultiIndex.from_tuples(
+            [
+                tuple(
+                    "" if str(value).startswith("Unnamed:") else value for value in col
+                )
+                for col in df.columns
+            ],
+            names=df.columns.names,
+        )
+    return df
+
+
 def plot_costs(
     infn: str | os.PathLike, snmk: Any, fn: str | os.PathLike | None = None
 ) -> None:
@@ -124,17 +141,21 @@ def plot_costs(
     fn : str | os.PathLike | None, default None
         Path to the output figure file. If None, figure is displayed instead of saved.
     """
-    cost_df = read_csv_nafix(infn, index_col=list(range(3)), header=[1, 2, 3, 4])
+    sector = getattr(snmk, "rule", None) == "plot_sector_summary"
+    header = snmk.params.header if sector else [1, 2, 3, 4]
+    cost_df = read_summary(infn, 3, header, sector)
 
     df = cost_df.groupby(cost_df.index.get_level_values(2)).sum()
 
     # convert to billions
     df = df / 1e9
 
-    df = df.groupby(df.index.map(rename_techs)).sum()
+    if not sector:
+        df = df.groupby(df.index.map(rename_techs)).sum()
 
     costs_threshold = snmk.config["plotting"].get("costs_threshold", 0.0)
-    to_drop = df.index[df.max(axis=1) < costs_threshold]
+    magnitudes = df.abs() if sector else df
+    to_drop = df.index[magnitudes.max(axis=1) < costs_threshold]
 
     if not to_drop.empty:
         logger.info(
@@ -159,12 +180,17 @@ def plot_costs(
 
     if new_index_costs.empty:
         logger.error(
-            f"No costs data to plot for country {snmk.wildcards.country}, no valid plot is generated"
+            f"No costs data to plot for country {getattr(snmk.wildcards, 'country', 'all')}, no valid plot is generated"
         )
         # create empty file to avoid issues with snakemake
         if fn is not None:
-            with open(fn, "w") as fp:
-                pass
+            if sector:
+                ax.text(0.5, 0.5, "No costs above plotting threshold", ha="center")
+                ax.set_axis_off()
+                fig_costs.savefig(fn)
+            else:
+                with open(fn, "w") as fp:
+                    pass
         plt.close(fig_costs)
         return
 
@@ -184,7 +210,8 @@ def plot_costs(
     labels.reverse()
 
     costs_max = snmk.config["plotting"].get("costs_max")
-    if costs_max is not None:
+    # Sector totals may exceed the default electricity plotting range.
+    if costs_max is not None and not sector:
         ax.set_ylim([0, costs_max])
 
     output_currency = snmk.config.get("costs", {}).get("output_currency", "EUR")
@@ -218,14 +245,17 @@ def plot_energy(
     fn : str | os.PathLike | None, default None
         Path to the output figure file. If None, figure is displayed instead of saved.
     """
-    energy_df = read_csv_nafix(infn, index_col=list(range(2)), header=[1, 2, 3, 4])
+    sector = getattr(snmk, "rule", None) == "plot_sector_summary"
+    header = snmk.params.header if sector else [1, 2, 3, 4]
+    energy_df = read_summary(infn, 2, header, sector)
 
     df = energy_df.groupby(energy_df.index.get_level_values(1)).sum()
 
     # convert MWh to TWh
     df = df / 1e6
 
-    df = df.groupby(df.index.map(rename_techs)).sum()
+    if not sector:
+        df = df.groupby(df.index.map(rename_techs)).sum()
 
     energy_threshold = snmk.config["plotting"].get("energy_threshold", 0.0)
     to_drop = df.index[df.abs().max(axis=1) < energy_threshold]
@@ -253,12 +283,17 @@ def plot_energy(
 
     if new_index_energy.empty:
         logger.error(
-            f"No energy data to plot for country {snmk.wildcards.country}, no valid plot is generated"
+            f"No energy data to plot for country {getattr(snmk.wildcards, 'country', 'all')}, no valid plot is generated"
         )
         # create empty file to avoid issues with snakemake
         if fn is not None:
-            with open(fn, "w") as fp:
-                pass
+            if sector:
+                ax.text(0.5, 0.5, "No energy above plotting threshold", ha="center")
+                ax.set_axis_off()
+                fig_energy.savefig(fn)
+            else:
+                with open(fn, "w") as fp:
+                    pass
         plt.close(fig_energy)
         return
 
@@ -279,7 +314,7 @@ def plot_energy(
 
     energy_min = snmk.config["plotting"].get("energy_min")
     energy_max = snmk.config["plotting"].get("energy_max")
-    if energy_min is not None and energy_max is not None:
+    if energy_min is not None and energy_max is not None and not sector:
         ax.set_ylim([energy_min, energy_max])
 
     ax.set_ylabel("Energy [TWh/a]")
@@ -295,6 +330,43 @@ def plot_energy(
     if fn is not None:
         fig_energy.savefig(fn, transparent=True)
     plt.close(fig_energy)
+
+
+def plot_balances(infn, snmk, fn):
+    """Plot separate signed energy or carbon balances for each bus carrier."""
+    balances = read_summary(infn, 3, snmk.params.header, sector=True)
+    carbon_carriers = {"co2", "co2 stored", "process emissions"}
+    colors = snmk.config["plotting"].get("tech_colors", {})
+    with PdfPages(fn) as pdf:
+        for carrier, frame in balances.groupby(level=0):
+            # Keep branch ports separate to show consumption and production.
+            df = frame.droplevel(0).fillna(0.0) / 1e6
+            df = df.loc[df.abs().max(axis=1) > 0]
+            if df.empty:
+                continue
+            labels = df.index.get_level_values(1)
+            palette = [
+                colors.get(label.split(" (port ")[0], "#7f7f7f") for label in labels
+            ]
+            df.index = labels
+            fig, ax = plt.subplots(figsize=(12, 8))
+            df.T.plot(kind="bar", stacked=True, color=palette, ax=ax)
+            ax.set_title(carrier)
+            ax.set_ylabel(
+                "Carbon [MtCO2/a]" if carrier in carbon_carriers else "Energy [TWh/a]"
+            )
+            ax.set_xlabel("")
+            ax.axhline(0, color="black", linewidth=0.8)
+            ax.legend(loc="upper left", bbox_to_anchor=(1, 1))
+            fig.tight_layout()
+            pdf.savefig(fig, bbox_inches="tight")
+            plt.close(fig)
+        if pdf.get_pagecount() == 0:
+            fig, ax = plt.subplots()
+            ax.text(0.5, 0.5, "No non-zero balances", ha="center")
+            ax.set_axis_off()
+            pdf.savefig(fig)
+            plt.close(fig)
 
 
 if __name__ == "__main__":
@@ -315,17 +387,22 @@ if __name__ == "__main__":
         )
     configure_logging(snakemake)
 
-    summary = snakemake.wildcards.summary
-    try:
-        func = globals()[f"plot_{summary}"]
-    except KeyError as exc:
-        logger.error(f"Plotting function for '{summary}' has not been defined")
-        raise ValueError(
-            f"Unsupported summary wildcard '{summary}'. Expected 'costs' or 'energy'."
-        ) from exc
+    if snakemake.rule == "plot_sector_summary":
+        plot_costs(snakemake.input.costs, snakemake, snakemake.output.costs)
+        plot_energy(snakemake.input.energy, snakemake, snakemake.output.energy)
+        plot_balances(snakemake.input.balances, snakemake, snakemake.output.balances)
+    else:
+        summary = snakemake.wildcards.summary
+        try:
+            func = globals()[f"plot_{summary}"]
+        except KeyError as exc:
+            logger.error(f"Plotting function for '{summary}' has not been defined")
+            raise ValueError(
+                f"Unsupported summary wildcard '{summary}'. Expected 'costs' or 'energy'."
+            ) from exc
 
-    func(
-        os.path.join(snakemake.input[0], f"{summary}.csv"),
-        snakemake,
-        snakemake.output[0],
-    )
+        func(
+            os.path.join(snakemake.input[0], f"{summary}.csv"),
+            snakemake,
+            snakemake.output[0],
+        )
