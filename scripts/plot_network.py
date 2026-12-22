@@ -987,7 +987,7 @@ nice_names = {
     "lines": "Transmission lines",
     "AC line": "AC lines",
     "AC-AC": "DC lines",
-    "ror": "Run of river",
+    "run_of_river": "Run of river",
 }
 
 nice_names_n = {
@@ -997,7 +997,7 @@ nice_names_n = {
     "H2": "Hydrogen\nstorage",
     "OCGT marginal": "Gas (marginal)",
     "lines": "transmission\nlines",
-    "ror": "run of river",
+    "run_of_river": "run of river",
 }
 
 

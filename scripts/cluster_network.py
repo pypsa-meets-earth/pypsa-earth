@@ -163,7 +163,7 @@ def normed(x):
 
 
 def weighting_for_country(n, x):
-    conv_carriers = {"OCGT", "CCGT", "PHS", "hydro"}
+    conv_carriers = {"OCGT", "CCGT", "PHS", "reservoir"}
     conv_carriers_pattern = "|".join(conv_carriers)
     gen = n.generators.loc[
         n.generators.carrier.str.contains(conv_carriers_pattern)

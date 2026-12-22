@@ -2,7 +2,7 @@ Parameter,Unit,Values,Description
 hydrogen,  ,  ,"  "
 -- temporal_matching,--,"One of {'hour', 'month', 'year', 'no_temporal_matching'}",Specifies the temporal matching method for hydrogen production.
 -- spatial_matching,bool,"{true, false}","Indicates whether spatial matching is applied for hydrogen production. Currently, only 'false' is supported."
--- temporal_matching_carriers,--,"Any subset of {'csp', 'solar', 'onwind', 'offwind-ac', 'offwind-dc', 'ror', 'hydro'}",Defines a list of renewable energy carriers considered for temporal matching of hydrogen production.
+-- temporal_matching_carriers,--,"Any subset of {'csp', 'solar', 'onwind', 'offwind-ac', 'offwind-dc', 'run_of_river', 'reservoir'}",Defines a list of renewable energy carriers considered for temporal matching of hydrogen production.
 -- matching_technologies,--,"Any subset of {'H2 Electrolysis', 'Alkaline electrolyzer large', 'Alkaline electrolyzer medium', 'Alkaline electrolyzer small', 'PEM electrolyzer', 'SOEC'}",Defines a list of hydrogen production technologies considered for matching.
 -- additionality,bool,"{true, false}","If true, ensures renewable electricity is equal to the amount required for additional hydrogen export compared to the reference case without hydrogen export. Currently, only 'false' is supported."
 -- allowed_excess,p.u.,float,Defines the allowable excess renewable energy for hydrogen production.

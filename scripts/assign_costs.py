@@ -510,7 +510,7 @@ def update_storage_unit_costs(
 
     - **PHS** — efficiencies from the ``PHS`` cost row (sqrt split); capital
       cost only if extendable.
-    - **hydro** — marginal cost for all; capital cost only if extendable and
+    - **reservoir** — marginal cost for all; capital cost only if extendable and
       ``hydro_capital_cost`` is enabled.
 
     For carriers added via ``attach_storageunits`` (e.g. ``battery``, ``H2``),
@@ -547,18 +547,20 @@ def update_storage_unit_costs(
     )
 
     # Hydro reservoir — marginal_cost for all; capital_cost/efficiency extendable only
-    is_hydro = n.storage_units.carrier == "hydro"
+    is_hydro = n.storage_units.carrier == "reservoir"
     is_hydro_ext = is_hydro & n.storage_units.p_nom_extendable
     _assign_component_attrs(
         n.storage_units,
         is_hydro,
-        marginal_cost=costs.at["hydro", "marginal_cost"],
+        marginal_cost=costs.at["reservoir", "marginal_cost"],
     )
     _assign_component_attrs(
         n.storage_units,
         is_hydro_ext,
-        capital_cost=(costs.at["hydro", "capital_cost"] if hydro_capital_cost else 0.0),
-        efficiency_dispatch=costs.at["hydro", "efficiency"],
+        capital_cost=(
+            costs.at["reservoir", "capital_cost"] if hydro_capital_cost else 0.0
+        ),
+        efficiency_dispatch=costs.at["reservoir", "efficiency"],
     )
 
     # Configurable StorageUnit carriers from storage_techs (battery, H2, …)

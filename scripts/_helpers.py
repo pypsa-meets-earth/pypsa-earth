@@ -162,6 +162,11 @@ CONFIG_MIGRATIONS = [
 ]
 
 
+# Legacy network carrier names, also used to alias source technology costs.
+# "hydro" remains the umbrella renewable technology outside carrier selections.
+HYDRO_CARRIER_ALIASES = {"ror": "run_of_river", "hydro": "reservoir"}
+
+
 def _parse_config_path(path: str) -> list[str]:
     """Return a dot-separated config key path as a list of nested keys."""
     return path.split(".")
@@ -408,6 +413,60 @@ def _migrate_custom_powerplants_method(
     )
 
 
+def _migrate_hydro_carriers(
+    config: dict[str, Any], warn: Callable[[str, str], None]
+) -> None:
+    """Migrate carrier selections without renaming the umbrella hydro technology."""
+    for path in (
+        "renewable.hydro.carriers",
+        "policy_config.hydrogen.temporal_matching_carriers",
+        "clustering.simplify_network.exclude_carriers",
+        "clustering.cluster_network.exclude_carriers",
+        "plotting.vre_techs",
+        "plotting.renewable_storage_techs",
+        "plotting.storage_techs",
+    ):
+        carriers = _get_nested(config, path)
+        if isinstance(carriers, list):
+            migrated = [
+                HYDRO_CARRIER_ALIASES.get(carrier, carrier) for carrier in carriers
+            ]
+            if migrated != carriers:
+                migrated = list(dict.fromkeys(migrated))
+                _set_nested(config, path, migrated)
+                warn(f"{path}: {carriers}", f"{path}: {migrated}")
+
+    # The merged config already contains canonical defaults, so legacy user
+    # overrides take precedence, as with other config migrations.
+    for path in ("plotting.tech_colors", "plotting.nice_names"):
+        mapping = _get_nested(config, path)
+        if isinstance(mapping, dict):
+            for old, new in HYDRO_CARRIER_ALIASES.items():
+                if old in mapping:
+                    mapping[new] = mapping.pop(old)
+                    warn(f"{path}.{old}", f"{path}.{new}")
+
+    for path in (
+        "clustering.simplify_network.feature",
+        "clustering.cluster_network.feature",
+    ):
+        feature = _get_nested(config, path)
+        if isinstance(feature, str):
+            carriers, sep, mode = feature.rpartition("-")
+            if sep:
+                migrated = (
+                    "+".join(
+                        HYDRO_CARRIER_ALIASES.get(carrier, carrier)
+                        for carrier in carriers.split("+")
+                    )
+                    + sep
+                    + mode
+                )
+                if migrated != feature:
+                    _set_nested(config, path, migrated)
+                    warn(f"{path}: {feature}", f"{path}: {migrated}")
+
+
 def migrate_config(
     config: dict[str, Any],
     migrations: Sequence[tuple[str, str]] | None = None,
@@ -427,7 +486,8 @@ def migrate_config(
     mappings, which are moved under their respective ``default`` keys. A legacy
     scalar ``electricity.custom_powerplants`` becomes its ``method``. The removed
     ``costs.year`` is dropped with a warning, as the cost year now follows
-    ``scenario.planning_horizons``.
+    ``scenario.planning_horizons``. Legacy hydropower carrier names are migrated
+    in carrier selections, clustering features and plotting settings.
 
     Parameters
     ----------
@@ -456,6 +516,8 @@ def migrate_config(
     _migrate_co2_budget_base_value(config, _warn)
     _migrate_demand_and_h2export(config, _warn)
     _migrate_simple_keys(config, migrations or CONFIG_MIGRATIONS, _warn)
+
+    _migrate_hydro_carriers(config, _warn)
 
     return config
 
@@ -2505,8 +2567,8 @@ def rename_techs(label: str) -> str:
         "offwind-ac": "offshore wind (AC)",
         "offwind-dc": "offshore wind (DC)",
         "onwind": "onshore wind",
-        "ror": "hydroelectricity",
-        "hydro": "hydroelectricity",
+        "run_of_river": "hydroelectricity",
+        "reservoir": "hydroelectricity",
         "PHS": "hydroelectricity",
         "co2 Store": "DAC",
         "co2 stored": "CO2 sequestration",
