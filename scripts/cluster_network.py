@@ -364,7 +364,7 @@ def distribute_clusters(
         )
         solver_name = "scip"
     m.solve(solver_name=solver_name)
-    return m.solution["n"].to_series().astype(int)
+    return m.solution["n"].to_series().round().astype(int)
 
 
 def busmap_for_gadm_clusters(inputs, n, gadm_layer_id, geo_crs, country_list):
