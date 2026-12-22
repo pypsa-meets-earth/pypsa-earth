@@ -12,11 +12,11 @@ dependencies:
 - pip
 - setuptools<81
 
-- pypsa>=0.33
+- pypsa>=1.2.4,<2
 - atlite>=0.8.0
 - dask
 - powerplantmatching>=0.8
-- earth-osm>=3.1.0
+- earth-osm>=3.2.0
 
 # Dependencies of the workflow itself
 - xlrd

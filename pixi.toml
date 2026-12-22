@@ -11,12 +11,12 @@ platforms = ["linux-64", "osx-64", "osx-arm64", "win-64"]
 python = ">=3.11,<3.14"
 pip = "*"
 
-pypsa = ">=0.33"
+pypsa = ">=1.2.4,<2"
 linopy = ">=0.6.5,<0.9"
 atlite = ">=0.8.0"
 dask = "*"
 powerplantmatching = ">=0.8"
-earth-osm = ">=3.1.0"
+earth-osm = ">=3.2.0"
 
 # Dependencies of the workflow itself
 xlrd = "*"
