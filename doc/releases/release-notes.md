@@ -165,6 +165,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Update UNSD data to use legacy API [PR #2244](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2244)
 
+* Use line_merge instead of linemerge and stregthen set_line_ids in build_osm_network [PR #2251](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2251)
+
 # PyPSA-Earth 0.10.0
 
 **New Features and Major Changes**
