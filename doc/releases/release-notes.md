@@ -32,6 +32,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Add module level docstrings and typehints to transport scripts [PR #1981](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1981)
+
 * Add a detailed error message in case of indices mismatch for demand. [PR #2236](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2236)
 
 * Fix industrial coal accounting by explicitly representing coal consumption through fuel-specific Loads and Links [PR #2139](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2139)

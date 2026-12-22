@@ -2,6 +2,54 @@
 # SPDX-FileCopyrightText:  PyPSA-Earth and PyPSA-Eur Authors
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
+"""
+Prepares airport location and size data used for the aviation sector.
+
+Relevant Settings
+-----------------
+
+```yaml
+custom_data:
+    airports:
+
+sector:
+    airport_sizing_factor:
+```
+
+Inputs
+------
+
+- ``data/airports_raw.csv``: world airports from OurAirports, retrieved by the ``retrieve_airports`` rule.
+- ``data/runways_raw.csv``: world runways from OurAirports, retrieved by the ``retrieve_airports`` rule.
+
+Outputs
+-------
+
+- ``resources/airports.csv``: medium and large scheduled airports per country. The
+  ``fraction`` column gives each airport's share of its country's aviation demand,
+  derived from the size weights set by ``airport_sizing_factor``.
+
+Description
+-----------
+
+If ``custom_data.airports`` is enabled, the user-provided
+``data/custom/airports.csv`` is copied to the output path. Otherwise, the
+retrieved OurAirports airport table is combined with runway information and
+filtered to commercial airports with a scheduled service. Each
+airport is assigned a size weight of 1 if medium and
+``sector.airport_sizing_factor`` if large. The ``fraction`` column is that
+weight divided by the sum of the weights of all airports in the same
+country, so the fractions within a country sum to one. Downstream,
+``prepare_sector_network`` multiplies this fraction by the national aviation
+demand to obtain the demand served by each airport.
+
+References
+----------
+
+- OurAirports, maintained by David Megginson: global airport and runway database,
+  released to the public domain (https://ourairports.com/data/). Retrieved from
+  the mirror at https://davidmegginson.github.io/ourairports-data/.
+"""
 
 import shutil
 from pathlib import Path
@@ -15,9 +63,22 @@ from _helpers import BASE_DIR, read_csv_nafix
 # logger = logging.getLogger(__name__)
 
 
-def preprocess_airports(df):
+def preprocess_airports(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Preprocess the airports data
+    Preprocess the airports data.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Airports data merged with runway information.
+
+    Returns
+    -------
+    pd.DataFrame
+        Medium and large scheduled, commercial airports. The ``fraction``
+        column holds each airport's size weight divided by the total weight
+        of all airports in the same country, and ``iso_country`` is renamed
+        to ``country``.
     """
 
     # Keep only airports that are of type medium and large
