@@ -992,7 +992,7 @@ def aggregate_costs(
         assert opts is not None
         conv_techs = opts["conv_techs"]
 
-        costs = costs.reset_index(level=0, drop=True)
+        costs = costs.groupby(level=[1, 2]).sum()
         costs = costs["capital"].add(
             costs["marginal"].rename({t: t + " marginal" for t in conv_techs}),
             fill_value=0.0,

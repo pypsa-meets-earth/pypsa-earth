@@ -32,6 +32,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Fix electricity and sector network plotting compatibility with recent Matplotlib and PyPSA versions, aggregate generation and costs across components sharing the same carrier, and handle missing sector plot colors and obsolete SMR configuration. [PR #2234](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2234)
+
 * Add a detailed error message in case of indices mismatch for demand. [PR #2236](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2236)
 
 * Fix industrial coal accounting by explicitly representing coal consumption through fuel-specific Loads and Links [PR #2139](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2139)
