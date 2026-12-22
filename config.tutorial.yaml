@@ -41,7 +41,12 @@ co2:
 
 
 atlite:
-  default: cutout-2013-era5-tutorial
+  default: "cutout-{year}-era5-tutorial"
+  cutouts:
+    "cutout-{year}-era5-tutorial":
+      module: era5
+      dx: 0.3
+      dy: 0.3
 
 renewable:
   hydro:
@@ -58,6 +63,9 @@ osm_data:
     pbf: "data/custom/osm/pbf"  # Path to pbf files (required if source: "custom")
     power: "data/custom/osm/power"  # Path to power files (optional)
   target_date: # e.g., "2020-01-01" (used when source: "historical")
+
+sector:
+  extendable_powerplant_links: [H2 Fuel Cell, H2 turbine, biomass EOP]
 
 solving:
   solver:

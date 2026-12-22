@@ -289,7 +289,9 @@ Specifies the options to estimate future electricity demand (load). Different ye
 
 {{ read_csv('configtables/load_options.csv') }}
 
-The snapshots date range (`snapshots\start` - `snapshots\end`) must be in the `weather_year`.
+`load_options.weather_year` accepts an integer, `derive_from_snapshots`, or a custom GEGIS dataset identifier ending in `_custom`. The value `derive_from_snapshots` infers the demand year from `snapshots.start`; an integer selects it independently. None of these options changes the configured snapshots. Demand is aligned by month, day, and hour, without preserving weekdays across years. February 29 uses February 28 when absent from the demand year. The selected demand year must be supported by the load source. Custom GEGIS profiles instead retain their original timestamps and must cover the requested snapshots.
+
+A template such as `atlite.default: "cutout-{year}-era5"` independently enables automatic cutout naming. Use the same template as a key under `atlite.cutouts`; `{year}` is replaced by the snapshot year. The optional `{module}` placeholder is replaced by the configured module. An explicit name preserves the selected cutout and its configuration. Deriving a year requires snapshots within one calendar year, allowing January 1 of the following year as an exclusive end boundary. See [basic setup](customization/basic-setup.md) for examples.
 
 ### electricity
 
