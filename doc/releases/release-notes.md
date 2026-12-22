@@ -32,7 +32,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Restore sector network summaries and plots for overnight and myopic scenarios, including nodal statistics, costs, and carrier-specific energy and carbon balances.
+* Restore sector network summaries and plots for overnight and myopic scenarios, including nodal statistics, costs, and carrier-specific energy and carbon balances. [PR #2248](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2248)
 
 * Add a detailed error message in case of indices mismatch for demand. [PR #2236](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2236)
 
