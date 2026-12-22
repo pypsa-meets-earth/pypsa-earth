@@ -32,7 +32,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-* Fix workflow statistics collection by passing the planning horizon and preserving the configuration of the current run.
+* Fix workflow statistics collection by passing the planning horizon and preserving the configuration of the current run. [PR #2247](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2247)
 
 * Add a detailed error message in case of indices mismatch for demand. [PR #2236](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2236)
 
