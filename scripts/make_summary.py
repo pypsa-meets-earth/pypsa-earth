@@ -47,12 +47,15 @@ Replacing *summaries* with *plots* creates nice colored maps of the results.
 """
 
 import os
+from itertools import product
 
+import numpy as np
 import pandas as pd
 import pypsa
 from _helpers import configure_logging
 from add_electricity import create_logger
 from assign_costs import update_transmission_costs
+from pypsa.descriptors import get_switchable_as_dense
 
 idx = pd.IndexSlice
 
@@ -96,20 +99,53 @@ def assign_carriers(n):
         n.stores.loc["EU gas Store", "carrier"] = "gas Store"
 
 
-def calculate_costs(n, label, costs):
+def _store_summary(summary, label, values, *prefix):
+    """Insert a grouped series into one scenario column."""
+    if values.empty:
+        return summary
+    values = pd.concat([values], keys=[prefix]) if prefix else values
+    summary = summary.reindex(summary.index.union(values.index))
+    summary.loc[values.index, label] = values
+    return summary
+
+
+def _component_location(n, c):
+    """Allocate one-port assets to their bus and branches to their origin."""
+    bus = c.df.bus if "bus" in c.df else c.df.bus0
+    return bus.map(n.buses.location.replace("", np.nan)).fillna(bus)
+
+
+def calculate_costs(n, label, costs, nodal=False):
     for c in n.iterate_components(
         n.branch_components | n.controllable_one_port_components ^ {"Load"}
     ):
+        groupers = [_component_location(n, c), c.df.carrier] if nodal else c.df.carrier
         capital_costs = c.df.capital_cost * c.df[opt_name.get(c.name, "p") + "_nom_opt"]
-        capital_costs_grouped = capital_costs.groupby(c.df.carrier).sum()
-
-        # Index tuple(s) indicating the newly to-be-added row(s)
-        raw_index = tuple(
-            [[c.list_name], ["capital"], list(capital_costs_grouped.index)]
+        costs = _store_summary(
+            costs, label, capital_costs.groupby(groupers).sum(), c.list_name, "capital"
         )
-        costs = _add_indexed_rows(costs, raw_index)
 
-        costs.loc[idx[raw_index], label] = capital_costs_grouped.values
+        if nodal:
+            if c.name in n.passive_branch_components:
+                continue
+            dispatch = (
+                c.pnl.p0
+                if c.name == "Link"
+                else c.pnl.p_dispatch if c.name == "StorageUnit" else c.pnl.p
+            )
+            marginal_costs = (
+                (dispatch * get_switchable_as_dense(n, c.name, "marginal_cost"))
+                .multiply(n.snapshot_weightings.objective, axis=0)
+                .sum()
+            )
+            costs = _store_summary(
+                costs,
+                label,
+                marginal_costs.groupby(groupers).sum(),
+                c.list_name,
+                "marginal",
+            )
+            continue
 
         if c.name == "Link":
             p = c.pnl.p0.multiply(n.snapshot_weightings.generators, axis=0).sum()
@@ -123,27 +159,25 @@ def calculate_costs(n, label, costs):
             p = c.pnl.p.multiply(n.snapshot_weightings.generators, axis=0).sum()
 
         marginal_costs = p * c.df.marginal_cost
-
-        marginal_costs_grouped = marginal_costs.groupby(c.df.carrier).sum()
-
-        costs = costs.reindex(
-            costs.index.union(
-                pd.MultiIndex.from_product(
-                    [[c.list_name], ["marginal"], marginal_costs_grouped.index]
-                )
-            )
+        costs = _store_summary(
+            costs,
+            label,
+            marginal_costs.groupby(groupers).sum(),
+            c.list_name,
+            "marginal",
         )
-
-        costs.loc[
-            idx[c.list_name, "marginal", list(marginal_costs_grouped.index)], label
-        ] = marginal_costs_grouped.values
 
     return costs
 
 
-def calculate_curtailment(n, label, curtailment):
+def calculate_curtailment(n, label, curtailment, sector=False):
+    p_max_pu = (
+        get_switchable_as_dense(n, "Generator", "p_max_pu")
+        if sector
+        else n.generators_t.p_max_pu
+    )
     avail = (
-        n.generators_t.p_max_pu.multiply(n.generators.p_nom_opt)
+        p_max_pu.multiply(n.generators.p_nom_opt)
         .multiply(n.snapshot_weightings.generators, axis=0)
         .sum()
         .groupby(n.generators.carrier)
@@ -156,6 +190,9 @@ def calculate_curtailment(n, label, curtailment):
         .sum()
     )
 
+    if sector:
+        values = (((avail - used) / avail.replace(0.0, np.nan)) * 100).round(3)
+        return _store_summary(curtailment, label, values)
     curtailment[label] = (((avail - used) / avail) * 100).round(3)
 
     return curtailment
@@ -498,6 +535,201 @@ def calculate_weighted_prices(n, label, weighted_prices):
     return weighted_prices
 
 
+# Carbon flows have mass units, not energy units.
+carbon_carriers = {"co2", "co2 stored", "process emissions"}
+
+
+def calculate_sector_capacities(n, label, dfs):
+    """Report nominal capacities and capacity-weighted utilisation by location.
+
+    For stores, utilisation is mean stored energy divided by energy capacity.
+    For other components, it is mean absolute dispatch divided by capacity.
+    """
+    for c in n.iterate_components(
+        n.branch_components | n.controllable_one_port_components ^ {"Load"}
+    ):
+        capacity = c.df[opt_name.get(c.name, "p") + "_nom_opt"]
+        operation = (
+            c.pnl.e
+            if c.name == "Store"
+            else c.pnl.p0 if c.name in n.branch_components else c.pnl.p
+        )
+        weights = (
+            n.snapshot_weightings.stores
+            if c.name in {"Store", "StorageUnit"}
+            else n.snapshot_weightings.generators
+        )
+        mean_operation = operation.abs().multiply(weights, axis=0).sum() / weights.sum()
+
+        for suffix, groupers in [
+            ("", c.df.carrier),
+            ("nodal_", [_component_location(n, c), c.df.carrier]),
+        ]:
+            grouped_capacity = capacity.groupby(groupers).sum()
+            grouped_operation = mean_operation.groupby(groupers).sum()
+            utilisation = grouped_operation / grouped_capacity.replace(0.0, np.nan)
+            for key, values in [
+                (suffix + "capacities", grouped_capacity),
+                (suffix + "cfs", utilisation),
+            ]:
+                dfs[key] = _store_summary(dfs[key], label, values, c.list_name)
+
+
+def calculate_sector_flows(n, label, dfs):
+    """Collect signed injections at all connected ports, grouped by bus carrier.
+
+    Use a common snapshot weighting for the bus balances. Carbon flows remain
+    in the carrier-specific balances but are excluded from the energy totals.
+    Weighted prices use gross withdrawals; market values use positive AC
+    injections from generators and links. Unavailable dual prices remain NaN.
+    """
+    load = pd.Series(dtype=float)
+    expenditure = pd.Series(dtype=float)
+    weights = n.snapshot_weightings.generators
+    bus_prices = n.buses_t.marginal_price.reindex(columns=n.buses.index)
+    market_revenue = pd.Series(dtype=float)
+    market_energy = pd.Series(dtype=float)
+
+    for c in n.iterate_components(n.one_port_components | n.branch_components):
+        if c.name in n.one_port_components:
+            ports = [("bus", c.pnl.p.multiply(c.df.sign))]
+        else:
+            ports = (
+                (column, -c.pnl["p" + column[3:]])
+                for column in c.df.columns
+                if column.startswith("bus") and column[3:].isdigit()
+            )
+        component_energy = pd.Series(0.0, index=c.df.carrier.unique())
+
+        for port, dispatch in ports:
+            buses = c.df[port]
+            items = dispatch.columns.intersection(
+                buses.index[buses.isin(n.buses.index)]
+            )
+            dispatch = dispatch[items]
+            buses = buses[items]
+            if dispatch.empty:
+                continue
+            carriers = c.df.loc[items, "carrier"]
+            bus_carriers = buses.map(n.buses.carrier)
+            energy = dispatch.multiply(weights, axis=0).sum()
+
+            # Peak magnitude retains the sign of the largest absolute injection.
+            peak = dispatch.max()
+            minimum = dispatch.min()
+            peak = peak.where(peak.abs() >= minimum.abs(), minimum)
+            for key, values in [("supply", peak), ("supply_energy", energy)]:
+                # Keep branch ports distinct, including those beyond bus1.
+                port_carriers = (
+                    carriers + " (port " + port[3:] + ")"
+                    if c.name in n.branch_components
+                    else carriers
+                )
+                grouped = values.groupby([bus_carriers, port_carriers]).sum()
+                grouped.index = pd.MultiIndex.from_tuples(
+                    [
+                        (bus_carrier, c.list_name, carrier)
+                        for bus_carrier, carrier in grouped.index
+                    ]
+                )
+                dfs[key] = _store_summary(dfs[key], label, grouped)
+
+            energy_items = ~bus_carriers.isin(carbon_carriers)
+            component_energy = component_energy.add(
+                energy[energy_items].groupby(carriers[energy_items]).sum(),
+                fill_value=0.0,
+            )
+
+            # Weight bus prices by gross withdrawals, including conversion inputs.
+            withdrawal = -dispatch.clip(upper=0.0).multiply(weights, axis=0)
+            prices = bus_prices[buses].set_axis(items, axis=1)
+            withdrawal = withdrawal.where(prices.notna())
+            load = load.add(
+                withdrawal.sum(min_count=1).groupby(bus_carriers).sum(min_count=1),
+                fill_value=0.0,
+            )
+            expenditure = expenditure.add(
+                (withdrawal * prices)
+                .sum(min_count=1)
+                .groupby(bus_carriers)
+                .sum(min_count=1),
+                fill_value=0.0,
+            )
+
+            # Market values refer to positive injections at electricity buses.
+            if c.name in {"Generator", "Link"}:
+                ac = bus_carriers.index[bus_carriers == "AC"]
+                injection = dispatch[ac].clip(lower=0.0).multiply(weights, axis=0)
+                injection = injection.where(prices[ac].notna())
+                market_revenue = market_revenue.add(
+                    (injection * prices[ac])
+                    .sum(min_count=1)
+                    .groupby(carriers[ac])
+                    .sum(min_count=1),
+                    fill_value=0.0,
+                )
+                market_energy = market_energy.add(
+                    injection.sum(min_count=1).groupby(carriers[ac]).sum(min_count=1),
+                    fill_value=0.0,
+                )
+
+        dfs["energy"] = _store_summary(
+            dfs["energy"], label, component_energy, c.list_name
+        )
+
+    prices = bus_prices
+    average_prices = prices.multiply(weights, axis=0).sum(min_count=1) / (
+        prices.notna().multiply(weights, axis=0).sum().replace(0.0, np.nan)
+    )
+    dfs["prices"] = _store_summary(
+        dfs["prices"], label, average_prices.groupby(n.buses.carrier).mean()
+    )
+    dfs["weighted_prices"] = _store_summary(
+        dfs["weighted_prices"], label, expenditure / load.replace(0.0, np.nan)
+    )
+    dfs["market_values"] = _store_summary(
+        dfs["market_values"], label, market_revenue / market_energy.replace(0.0, np.nan)
+    )
+
+    ac_prices = prices.loc[:, n.buses.carrier == "AC"]
+    mean = ac_prices.mean(axis=1).dot(weights) / weights.sum()
+    statistics = pd.Series(
+        {
+            "zero_hours": ac_prices.lt(0.1)
+            .where(ac_prices.notna())
+            .mean(axis=1)
+            .dot(weights)
+            / weights.sum(),
+            "mean": mean,
+            "standard_deviation": np.sqrt(
+                ((ac_prices - mean) ** 2).mean(axis=1).dot(weights) / weights.sum()
+            ),
+        }
+    )
+    dfs["price_statistics"] = _store_summary(dfs["price_statistics"], label, statistics)
+
+
+def make_sector_summaries(networks, dimensions, output_names):
+    """Summarise solved sector networks using their stored costs and dispatch."""
+    columns = pd.MultiIndex.from_tuples(
+        list(product(*dimensions.values())), names=list(dimensions)
+    )
+    dfs = {key: pd.DataFrame(columns=columns, dtype=float) for key in output_names}
+
+    for label, filename in zip(columns, networks, strict=True):
+        n = pypsa.Network(filename)
+        dfs["nodal_costs"] = calculate_costs(n, label, dfs["nodal_costs"], nodal=True)
+        dfs["curtailment"] = calculate_curtailment(
+            n, label, dfs["curtailment"], sector=True
+        )
+        dfs["metrics"] = calculate_metrics(n, label, dfs["metrics"])
+        calculate_sector_capacities(n, label, dfs)
+        calculate_sector_flows(n, label, dfs)
+
+    dfs["costs"] = dfs["nodal_costs"].groupby(level=[0, 1, 3]).sum(min_count=1)
+    return dfs
+
+
 outputs = [
     "costs",
     "curtailment",
@@ -571,44 +803,56 @@ if __name__ == "__main__":
     else:
         network_dir = "."
 
-    scenario_name = snakemake.config.get("run", {}).get("name", "")
-    if scenario_name:
-        network_dir = os.path.join(network_dir, "results", scenario_name, "networks")
-    else:
-        network_dir = os.path.join(network_dir, "results", "networks")
-
-    configure_logging(snakemake)
-
-    def expand_from_wildcard(key):
-        w = getattr(snakemake.wildcards, key)
-        return snakemake.params.scenario[key] if w == "all" else [w]
-
-    if snakemake.wildcards.ll.endswith("all"):
-        ll = snakemake.params.ll
-        if len(snakemake.wildcards.ll) == 4:
-            ll = [l for l in ll if l[0] == snakemake.wildcards.ll[0]]
-    else:
-        ll = [snakemake.wildcards.ll]
-
-    planning_horizons = snakemake.params.scenario["planning_horizons"]
-
-    networks_dict = {
-        (simpl, clusters, l, opts, ph): os.path.join(
-            network_dir, f"elec_s{simpl}_" f"{clusters}_ec_l{l}_{opts}_{ph}.nc"
+    if snakemake.rule == "make_sector_summary":
+        configure_logging(snakemake)
+        dfs = make_sector_summaries(
+            snakemake.input.networks,
+            snakemake.params.scenario_config,
+            snakemake.output.keys(),
         )
-        for simpl in expand_from_wildcard("simpl")
-        for clusters in expand_from_wildcard("clusters")
-        for l in ll
-        for opts in expand_from_wildcard("opts")
-        for ph in planning_horizons
-    }
+        for key, df in dfs.items():
+            df.to_csv(snakemake.output[key])
+    else:
+        scenario_name = snakemake.config.get("run", {}).get("name", "")
+        if scenario_name:
+            network_dir = os.path.join(
+                network_dir, "results", scenario_name, "networks"
+            )
+        else:
+            network_dir = os.path.join(network_dir, "results", "networks")
 
-    costs_files = dict(zip(planning_horizons, snakemake.input.tech_costs))
+        configure_logging(snakemake)
 
-    dfs = make_summaries(
-        networks_dict,
-        costs_files,
-        country=snakemake.wildcards.country,
-    )
+        def expand_from_wildcard(key):
+            w = getattr(snakemake.wildcards, key)
+            return snakemake.params.scenario[key] if w == "all" else [w]
 
-    to_csv(dfs, snakemake.output.summary)
+        if snakemake.wildcards.ll.endswith("all"):
+            ll = snakemake.params.ll
+            if len(snakemake.wildcards.ll) == 4:
+                ll = [l for l in ll if l[0] == snakemake.wildcards.ll[0]]
+        else:
+            ll = [snakemake.wildcards.ll]
+
+        planning_horizons = snakemake.params.scenario["planning_horizons"]
+
+        networks_dict = {
+            (simpl, clusters, l, opts, ph): os.path.join(
+                network_dir, f"elec_s{simpl}_" f"{clusters}_ec_l{l}_{opts}_{ph}.nc"
+            )
+            for simpl in expand_from_wildcard("simpl")
+            for clusters in expand_from_wildcard("clusters")
+            for l in ll
+            for opts in expand_from_wildcard("opts")
+            for ph in planning_horizons
+        }
+
+        costs_files = dict(zip(planning_horizons, snakemake.input.tech_costs))
+
+        dfs = make_summaries(
+            networks_dict,
+            costs_files,
+            country=snakemake.wildcards.country,
+        )
+
+        to_csv(dfs, snakemake.output.summary)
