@@ -1145,6 +1145,7 @@ def mock_snakemake(
     root_dir: str | Path | None = None,
     configfiles: str | list | None = None,
     submodule_dir: str | None = None,
+    config_overrides: dict | None = None,
     **wildcards,
 ):
     """
@@ -1165,6 +1166,8 @@ def mock_snakemake(
     submodule_dir: str, Path
         in case PyPSA-Earth is used as a submodule, submodule_dir is
         the path of pypsa-earth relative to the project directory.
+    config_overrides: dict, optional
+        Configuration overrides, applied with the same precedence as CLI overrides.
     **wildcards:
         keyword arguments fixing the wildcards. Only necessary if wildcards are
         needed.
@@ -1223,7 +1226,9 @@ def mock_snakemake(
             configfiles = [configfiles]
 
         resource_settings = ResourceSettings()
-        config_settings = ConfigSettings(configfiles=map(Path, configfiles))
+        config_settings = ConfigSettings(
+            config=config_overrides or {}, configfiles=map(Path, configfiles)
+        )
         workflow_settings = WorkflowSettings()
         storage_settings = StorageSettings()
         dag_settings = DAGSettings(rerun_triggers=[])

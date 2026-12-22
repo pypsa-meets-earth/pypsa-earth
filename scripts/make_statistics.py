@@ -43,10 +43,9 @@ def _multi_index_scen(rulename, keys):
 
 
 def _mock_snakemake(rule, **kwargs):
-
-    snakemake = mock_snakemake(rule, **kwargs)
-
-    return snakemake
+    if "snakemake" in globals():
+        kwargs["config_overrides"] = snakemake.config
+    return mock_snakemake(rule, **kwargs)
 
 
 def generate_scenario_by_country(
@@ -269,7 +268,8 @@ def collect_network_stats(network_rule, scenario_config):
     - lines total capacity
     """
     wildcards = {
-        k: str(scenario_config[k][0]) for k in ["simpl", "clusters", "ll", "opts"]
+        k: str(scenario_config[k][0])
+        for k in ["simpl", "clusters", "ll", "opts", "planning_horizons"]
     }
 
     snakemake = _mock_snakemake(network_rule, **wildcards)
