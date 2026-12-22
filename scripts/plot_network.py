@@ -160,7 +160,7 @@ def plot_map(n, ax=None, attribute="p_nom", opts={}):
         bus_sizes=bus_sizes / bus_size_factor,
         bus_colors=tech_colors,
         # boundaries=map_boundaries,
-        color_geomap=True,
+        geomap_color=True,
         geomap=True,
         ax=ax,
     )
@@ -171,7 +171,7 @@ def plot_map(n, ax=None, attribute="p_nom", opts={}):
         link_colors=link_colors_with_alpha,
         bus_sizes=0,
         # boundaries=map_boundaries,
-        color_geomap=True,
+        geomap_color=True,
         geomap=False,
         ax=ax,
     )
@@ -527,7 +527,7 @@ def plot_h2_infra(network):
         link_colors=link_color,
         link_widths=link_widths,
         branch_components=["Link"],
-        color_geomap={"ocean": "lightblue", "land": "oldlace"},
+        geomap_color={"ocean": "lightblue", "land": "oldlace"},
         ax=ax,
         # boundaries=(-20, 0, 25, 40),
     )
@@ -626,7 +626,7 @@ def plot_smr(network):
         # link_colors=link_color,
         # link_widths=link_widths,
         branch_components=["Link"],
-        color_geomap={"ocean": "lightblue", "land": "oldlace"},
+        geomap_color={"ocean": "lightblue", "land": "oldlace"},
         ax=ax,
         # boundaries=(-20, 0, 25, 40),
     )
@@ -683,9 +683,7 @@ def plot_transmission_topology(network):
     n.links.bus0 = n.links.bus0.str.replace(" H2", "")
     n.links.bus1 = n.links.bus1.str.replace(" H2", "")
 
-    n.lines = pd.concat([n.lines, DC_lines[["bus0", "bus1"]]])
-
-    n.add("Line", names=DC_lines.index, bus0=DC_lines.bus0, bus1=DC_lines.bus1)
+    n.add("Line", DC_lines.index, bus0=DC_lines.bus0, bus1=DC_lines.bus1)
 
     fig = plt.figure()
     fig.set_size_inches(10.5, 9)
@@ -693,7 +691,7 @@ def plot_transmission_topology(network):
     n.plot(
         branch_components=["Link", "Line"],
         # boundaries=(-20, 0, 25, 40),
-        color_geomap={"ocean": "lightblue", "land": "oldlace"},
+        geomap_color={"ocean": "lightblue", "land": "oldlace"},
         line_colors="darkblue",
         link_colors="turquoise",
         link_widths=5,
@@ -843,9 +841,11 @@ def plot_sector_map(
     )
     costs = costs[new_columns]
 
+    map_colors = tech_colors.copy()
     for item in new_columns:
-        if item not in tech_colors:
-            print("Warning!", item, "not in config/plotting/tech_colors")
+        if item not in map_colors:
+            logger.warning("%s not in config/plotting/tech_colors; using gray.", item)
+            map_colors[item] = "#7f7f7f"
 
     costs = costs.stack()  # .sort_index()
 
@@ -906,15 +906,16 @@ def plot_sector_map(
 
     n.plot(
         bus_sizes=costs / bus_size_factor,
-        bus_colors=tech_colors,
+        bus_colors=map_colors,
         line_colors=ac_color,
         link_colors=dc_color,
         line_widths=line_widths / linewidth_factor,
         link_widths=link_widths / linewidth_factor,
         ax=ax,
         # boundaries=(-20, 0, 25, 40),
-        geomap="10m",
-        color_geomap={"ocean": "lightblue", "land": "oldlace"},
+        geomap=True,
+        geomap_resolution="10m",
+        geomap_color={"ocean": "lightblue", "land": "oldlace"},
     )
 
     handles = make_legend_circles_for(
@@ -1078,6 +1079,6 @@ if __name__ == "__main__":
         tech_colors = snakemake.config["plotting"]["tech_colors"]
         plot_sector_map(n, transmission=False)
         plot_transmission_topology(n)
-        if snakemake.config["sector"]["SMR"]:
+        if (n.links.carrier == "SMR").any():
             plot_smr(n)
         plot_h2_infra(n)
