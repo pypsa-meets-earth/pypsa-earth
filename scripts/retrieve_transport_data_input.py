@@ -3,11 +3,10 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-Retrieve the number-of-vehicles and CO2-emissions-from-transport datasets
+Retrieve the number-of-vehicles dataset
 used by prepare_transport_data_input.py.
 """
 
-import io
 import logging
 
 import country_converter as coco
@@ -30,6 +29,10 @@ def add_iso2_country_code(df, source_col="Country"):
     'country' column. Cleans DataFrame by removing rows with invalid 'country' values.
     """
     df = df.copy()
+    if df.empty:
+        df["country"] = pd.Series(dtype=str)
+        return df
+
     df["country"] = CC.pandas_convert(
         series=df[source_col], to="ISO2", not_found="not found"
     )
@@ -64,9 +67,11 @@ def download_number_of_vehicles(fn_who, fn_wiki):
         logger.info("File read successfully.")
     except Exception as e:
         logger.warning(
-            f"Failed to read the file. Falling back on hard-coded data. \nError: {e}"
+            f"Failed to read the file. Falling back on alternative vehicle data sources. \nError: {e}"
         )
-        return pd.DataFrame()
+        vehicles_gho = pd.DataFrame(
+            columns=["SpatialDimType", "TimeDim", "SpatialDim", "NumericValue"]
+        )
 
     vehicles_gho = vehicles_gho[vehicles_gho["SpatialDimType"] == "COUNTRY"]
 
@@ -94,7 +99,7 @@ def download_number_of_vehicles(fn_who, fn_wiki):
         logger.info("File read successfully.")
     except Exception as e:
         logger.warning("Failed to read the file: %s", e)
-        vehicles_wiki = pd.DataFrame(columns=["Country", "country", "number cars"])
+        vehicles_wiki = pd.DataFrame(columns=["Region", "Road motor vehicles"])
 
     vehicles_wiki.rename(
         columns={"Region": "Country", "Road motor vehicles": "number cars"},
@@ -120,40 +125,6 @@ def download_number_of_vehicles(fn_who, fn_wiki):
     return nbr_vehicles
 
 
-def download_CO2_emissions(fn):
-    """
-    Downloads the CO2 emissions from transport in % of total fuel combustion.
-    The data is used to estimate the average fuel consumption of land transport.
-    It is until the year 2014. # TODO: Maybe search for more recent years or another proxy to
-    estimating the average fuel efficiency (MWh/100km).
-
-    Data on CO2 emissions from transport worldwide
-    ("transport_emission_worldbank" dataset).
-    """
-    # Read the 'Data' sheet of the Excel file at the provided URL
-    try:
-        response = requests.get(fn, headers=HEADERS, timeout=60)
-        response.raise_for_status()
-        CO2_emissions = pd.read_excel(
-            io.BytesIO(response.content), sheet_name="Data", skiprows=[0, 1, 2]
-        )
-        logger.info("CO2 emissions file read successfully.")
-    except Exception as e:
-        logger.warning(
-            "Failed to read the file. Falling back on hard-coded data: %s", e
-        )
-        return pd.DataFrame()
-
-    CO2_emissions = CO2_emissions[["Country Code", "2014"]].copy()
-
-    # Estimate efficiency based on CO2 emissions from transport (% of total fuel combustion)
-    CO2_emissions["average fuel efficiency"] = (100 - CO2_emissions["2014"]) / 100
-
-    CO2_emissions = add_iso2_country_code(CO2_emissions, source_col="Country Code")
-
-    return CO2_emissions
-
-
 if __name__ == "__main__":
     if "snakemake" not in globals():
         from _helpers import mock_snakemake
@@ -165,8 +136,3 @@ if __name__ == "__main__":
         snakemake.params.url_vehicles_per_capita_wiki,
     )
     to_csv_nafix(nbr_vehicles, snakemake.output.n_vehicles_raw, index=False)
-
-    CO2_emissions = download_CO2_emissions(
-        snakemake.params.url_transport_emission_worldbank
-    )
-    to_csv_nafix(CO2_emissions, snakemake.output.transport_emissions_raw, index=False)

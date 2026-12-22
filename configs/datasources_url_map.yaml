@@ -688,19 +688,6 @@ source:
   license: Creative Commons Attribution-ShareAlike 4.0 License and GNU FDL
   license_link: https://en.wikipedia.org/wiki/Wikipedia:Copyrights
 
-- name: transport_emission_worldbank
-  long_name: CO2 emissions from transport, World Bank
-  output: resources/transport_data.csv
-  description: World Bank indicator EN.CO2.TRAN.ZS ("CO2 emissions from transport, % of total fuel combustion"), used to estimate average land-transport fuel efficiency; the live World Bank API was discontinued in October 2024, so the code fetches an archived Wayback Machine snapshot from 2024-05-21 instead.
-  tutorial: false
-  countries: Earth
-  url: https://web.archive.org/web/20240521093243if_/https://api.worldbank.org/v2/en/indicator/EN.CO2.TRAN.ZS?downloadformat=excel
-  version: Wayback Machine snapshot 2024-05-21
-  checksum: ""
-  code_line: "[retrieve_transport_data_input:download_CO2_emissions](https://github.com/pypsa-meets-earth/pypsa-earth/blob/main/scripts/retrieve_transport_data_input.py#L123)"
-  license: CC BY 4.0
-  license_link: https://datacatalog.worldbank.org/public-licenses
-
 - name: cgfi_paper_db
   long_name: Pulp and Paper Mill Database for Latin America, CGFI Spatial Finance Initiative
   output: data/industry/SFI_ALD_Pulp_Paper_Sample_LatAm_Jan_2023.xlsx
