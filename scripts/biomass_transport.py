@@ -6,38 +6,13 @@ import logging
 
 import numpy as np
 import pandas as pd
-import shapely
 from geographic_transport import (
     build_geographic_candidates,
     select_geographic_corridors,
 )
-from pyproj import Geod
-from shapely.affinity import translate
-from shapely.geometry import LineString, Point
+from shapely.geometry import Point
 
 logger = logging.getLogger(__name__)
-
-GEOD = Geod(a=6371000, b=6371000)
-
-
-def offshore_distance(start, end, offshore):
-    """Estimate offshore distance in km along a sampled great-circle arc."""
-    _, _, distance = GEOD.inv(*start, *end)
-
-    if distance == 0:
-        return 0.0
-
-    # Sample the geodesic at intervals no longer than 10 km.
-    count = max(0, int(np.ceil(distance / 10000)) - 1)
-    intermediate = GEOD.npts(*start, *end, count) if count else []
-    coords = np.array([start, *intermediate, end])
-
-    # Unwrap longitudes to avoid artificial lines across the antimeridian.
-    coords[:, 0] = np.rad2deg(np.unwrap(np.deg2rad(coords[:, 0])))
-    line = LineString(coords)
-    intersection = line.intersection(offshore)
-
-    return GEOD.geometry_length(intersection) / 1000
 
 
 def build_biomass_transport_corridors(
@@ -45,8 +20,6 @@ def build_biomass_transport_corridors(
     regions,
     length_factor=1.0,
     min_degree=1,
-    max_offshore_distance=np.inf,
-    offshore_shapes=None,
 ):
     """Build directed geographic biomass transport corridors.
 
@@ -61,12 +34,6 @@ def build_biomass_transport_corridors(
     min_degree : int
         Minimum desired number of corridors per node.
         Zero selects all eligible Delaunay edges.
-    max_offshore_distance : float
-        Maximum offshore portion of a corridor in km.
-        Infinite by default.
-    offshore_shapes : geopandas.GeoSeries, optional
-        Offshore polygons required when applying a finite distance limit.
-
     Returns
     -------
     pandas.DataFrame
@@ -75,13 +42,9 @@ def build_biomass_transport_corridors(
     Notes
     -----
     Corridors are geographic proxies rather than verified transport routes.
-    The minimum degree may remain unmet when offshore restrictions apply.
     """
     if not np.isfinite(length_factor) or length_factor <= 0:
         raise ValueError("Transport length factor must be finite and positive.")
-
-    if np.isnan(max_offshore_distance) or max_offshore_distance <= 0:
-        raise ValueError("Maximum offshore distance must be positive.")
 
     if regions.crs is None:
         raise ValueError("Onshore regions must have a coordinate reference system.")
@@ -112,28 +75,6 @@ def build_biomass_transport_corridors(
             locations.loc[name, ["x", "y"]] = [point.x, point.y]
 
     candidates = build_geographic_candidates(locations)
-
-    if np.isfinite(max_offshore_distance):
-        if offshore_shapes is None or offshore_shapes.crs is None:
-            raise ValueError("A finite offshore limit requires offshore shapes.")
-
-        offshore = offshore_shapes.to_crs(4326).make_valid().union_all()
-
-        # Include adjacent longitude copies for antimeridian crossings.
-        offshore = shapely.union_all(
-            [translate(offshore, xoff=offset) for offset in (-360, 0, 360)]
-        )
-
-        distances = [
-            offshore_distance(
-                locations.loc[u].to_numpy(),
-                locations.loc[v].to_numpy(),
-                offshore,
-            )
-            for u, v in zip(candidates.bus0, candidates.bus1)
-        ]
-
-        candidates = candidates.loc[np.asarray(distances) <= max_offshore_distance]
 
     forward = select_geographic_corridors(
         candidates,

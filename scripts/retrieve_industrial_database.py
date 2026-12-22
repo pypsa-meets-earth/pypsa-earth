@@ -45,10 +45,13 @@ def get_cocode_from_coords(df):
             try:
                 location = geolocator.reverse((latitude, longitude), exactly_one=True)
                 break
-            except:
+            except Exception:
                 tries += 1
                 if tries == 10:
-                    logger.error("Country code could not be geocoded after 10 tries.")
+                    logger.error(
+                        "Country code for row %s could not be geocoded after 10 tries.",
+                        index,
+                    )
 
         if location and location.raw.get("address", {}).get("country_code"):
             # Extract and append the country code to the list

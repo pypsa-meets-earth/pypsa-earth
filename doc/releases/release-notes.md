@@ -10,11 +10,9 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
-* Introduce a reusable geographic transport topology based on spherical Gabriel graphs, independent of the electricity network and suitable for global modelling [PR #2215](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2215)
-
-* Align solid biomass transport with PyPSA-Eur using geographic corridors, configurable offshore distance restrictions and fixed transport capacity [PR #2216](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2216)
-
 * Introduce country- and year-specific biomass transport costs with documented sources, monetary harmonisation, currency conversion and fallback values [PR #2217](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2217)
+
+* Align solid biomass transport with PyPSA-Eur using a globally applicable spherical geographic topology independent of the electricity grid and fixed transport capacity. Default sector-coupled results change due to the revised transport routes and capacities [PR #2216](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2216)
 
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
@@ -36,13 +34,27 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Avoid applying an unrelated fallback exchange rate when converting load shedding costs into the model currency. [PR #2232](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2232)
+
+* Pin `libgdal-core<3.13`, which falsely rejects valid WorldPop rasters ("Likely invalid strip byte count") and made `build_shapes` fail [PR #2154](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2154)
+
+* Preserve plant-specific fuel-efficiency corrections when updating the marginal costs of existing generators across planning horizons. [PR #2207](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2207)
+
+* Avoid logging raw geographic coordinates when reverse geocoding fails and allow system and control-flow exceptions to propagate [PR #2214](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2214)
+
+* Remove redundant onshore region loading in gas network preparation and simplify the offshore geometry validation callable [PR #2218](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2218)
+
 * Separate residential and services district heating demand into sector-specific Loads and explicitly represent distribution losses, preserving sectoral demand profiles and ensuring consistent distribution losses after residential demand scaling. Services heat demand is no longer rescaled to residential heat totals, which increases total heat demand in sector-coupled runs [PR #2138](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2138)
 
 * Prevent double counting of non-electric rail energy in road transport demand profiles when rail transport is modelled separately [PR #2145](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2145)
 
 * Fix hydro inflow filtering before plant aggregation [PR #2129](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2129)
 
+* Make capacity expansion of sector-coupled electricity generation technologies configurable through `sector.extendable_powerplant_links`, preserving existing default behaviour [PR #2175](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2175)
+
 * Fix country and carrier capacity limit constraints to use generators represented in the optimization model, exclude inactive generators from existing-capacity accounting, and fix the `include_existing` code path [PR #2110](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2110)
+
+* Fix planning horizon type handling when determining the previous investment horizon in myopic workflows [PR #2171](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2171)
 
 * Fix offshore connection length calculations during network simplification by preserving zero-weight AC connections and correctly accounting for HVDC links and lines [PR #2091](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2091)
 
