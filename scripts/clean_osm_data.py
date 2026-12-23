@@ -606,16 +606,23 @@ def fill_circuits(df):
        a circuit is assumed for every frequency entry.
     """
 
+    def _count_elements(x):
+        """
+        Count the number of elements in a string, separated by semicolons.
+        Returns NaN if the input is not a string, is empty or contains only whitespace.
+        Otherwise, returns the count of semicolons plus one (the number of elements).
+        """
+        if isinstance(x, str) and len(x.strip()) > 0:
+            return x.count(";") + 1
+        else:
+            return np.nan
+
     def _get_circuits_status(df):
         len_f = df["tag_frequency"].map(len)
-        len_c = df["circuits"].map(
-            lambda x: x.count(";") + 1 if isinstance(x, str) else np.nan
-        )
-        isna_c = df["circuits"].isna()
-        len_cab = df["cables"].map(
-            lambda x: x.count(";") + 1 if isinstance(x, str) else np.nan
-        )
-        isna_cab = df["cables"].isna()
+        len_c = df["circuits"].map(_count_elements)
+        isna_c = len_c.isna()
+        len_cab = df["cables"].map(_count_elements)
+        isna_cab = len_cab.isna()
         return len_f, len_c, isna_c, len_cab, isna_cab
 
     def _parse_float(x, ret_def=0.0):
@@ -771,7 +778,14 @@ def integrate_lines_df(df_all_lines, distance_crs):
 
     # Add under construction info
     if "under_construction" in df.columns:
-        df["under_construction"] = df["under_construction"].fillna(False)
+        df["under_construction"] = (
+            df["under_construction"]
+            .astype("string")
+            .str.lower()
+            .map({"true": True, "false": False, "1": True, "0": False})
+            .astype("boolean")
+            .fillna(False)
+        )
     else:
         df["under_construction"] = False
 
