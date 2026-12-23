@@ -169,6 +169,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Update UNSD data to use legacy API [PR #2244](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2244)
 
+* Add OS license to README [PR #2253](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2253)
+
 # PyPSA-Earth 0.10.0
 
 **New Features and Major Changes**
