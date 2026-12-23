@@ -459,7 +459,7 @@ def clean_circuits(df):
 
     # Convert numbers in different dtypes to string while preserving NaN or other strings.
     is_numeric = ~pd.to_numeric(df["circuits"], errors="coerce").isna()
-    df["circuits"] = df["circuits"].astype("string")
+    df["circuits"] = df["circuits"].mask(is_numeric, df["circuits"].astype(str))
 
     # Report non-numeric and non-NaN values, which should be added to repl_circuits.
     if df.loc[~is_numeric, "circuits"].notna().any():
