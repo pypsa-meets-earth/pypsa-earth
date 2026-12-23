@@ -10,6 +10,10 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Account separately for inventory-based IPCC 2.D non-energy product-use emissions without assuming industrial carbon capture eligibility [PR #2222](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2222)
+
+* Add inventory-based industrial process emissions using EDGAR or national inventories, with industry-specific projections and optional historical ammonia reconciliation, preserving the legacy methodology as default [PR #2197](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2197)
+
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)

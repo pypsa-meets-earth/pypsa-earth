@@ -202,6 +202,7 @@ Inputs
 - ``resources/{SECDIR}/population_shares/pop_layout_elec_s{simpl}_{clusters}_{planning_horizons}.csv``: Population layout per node.
 
 - ``resources/{SECDIR}/demand/industrial_energy_demand_per_node_elec_s{simpl}_{clusters}_{planning_horizons}.csv``: Industrial energy demand per node if industry sector is enabled.
+- ``resources/{SECDIR}/demand/non_energy_product_emissions_s{simpl}_{clusters}_{planning_horizons}.csv``: Annual country-level IPCC 2.D emissions, if the industry sector is enabled.
 
 - ``resources/{SECDIR}/energy_totals_{planning_horizons}.csv``: Energy totals per sector
 
@@ -1841,6 +1842,43 @@ def add_shipping(
             carrier="oil",
             marginal_cost=costs.at["oil", "fuel"],
         )
+
+
+def add_non_energy_product_emissions(n: pypsa.Network, emissions_fn: str) -> None:
+    """Represent reported IPCC 2.D emissions as direct atmospheric releases.
+
+    Product-use emissions are national inventory flows, not concentrated
+    industrial process streams available for carbon capture.
+    """
+    emissions = pd.read_csv(emissions_fn, keep_default_na=False, na_values=[""])
+    if emissions.empty:
+        return
+    if emissions.country.duplicated().any():
+        raise ValueError("Duplicate countries in IPCC 2.D emissions.")
+    if not emissions.country.isin(n.buses.country).all():
+        raise ValueError("Unknown country in IPCC 2.D emissions.")
+
+    values = pd.to_numeric(emissions.emissions_tco2, errors="raise")
+    if (values.dropna() < 0).any() or not np.isfinite(values.dropna()).all():
+        raise ValueError("Invalid IPCC 2.D emissions.")
+
+    # Missing observations were reported during inventory preprocessing.
+    reported = values.loc[values.notna()]
+    if reported.empty:
+        return
+
+    reported.index = emissions.loc[reported.index, "country"]
+    names = reported.index + " non-energy product emissions"
+    n.add(
+        "Load",
+        names,
+        bus="co2 atmosphere",
+        carrier="non-energy product emissions",
+        p_set=-reported.to_numpy(dtype=float) / 8760,
+    )
+    n.loads.loc[names, "country"] = reported.index.to_numpy()
+    n.loads.loc[names, "sector"] = "industry_process_emissions"
+    n.loads.loc[names, "subsector"] = "non_energy_product_use"
 
 
 def add_industry(
@@ -4090,6 +4128,9 @@ if __name__ == "__main__":
             n,
             costs,
             industrial_demand_fn=snakemake.input.industrial_demand,
+        )
+        add_non_energy_product_emissions(
+            n, snakemake.input.non_energy_product_emissions
         )
 
     if options["ammonia"]["enable"]:
