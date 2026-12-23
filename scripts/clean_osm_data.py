@@ -459,7 +459,7 @@ def clean_circuits(df):
 
     # Convert numbers in different dtypes to string while preserving NaN or other strings.
     is_numeric = ~pd.to_numeric(df["circuits"], errors="coerce").isna()
-    df["circuits"] = df["circuits"].mask(is_numeric, df["circuits"].astype(str))
+    df["circuits"] = df["circuits"].astype("string")
 
     # Report non-numeric and non-NaN values, which should be added to repl_circuits.
     if df.loc[~is_numeric, "circuits"].notna().any():
@@ -635,8 +635,8 @@ def fill_circuits(df):
     is_numeric_cables = ~pd.to_numeric(df["cables"], errors="coerce").isna()
 
     to_fill = isna_c | (len_f != len_c)
-    to_fill_direct = to_fill & (len_cab == len_f)
-    to_fill_merge = to_fill & (len_cab > len_f)
+    to_fill_direct = to_fill & ~isna_cab & (len_cab == len_f)
+    to_fill_merge = to_fill & ~isna_cab & (len_cab > len_f)
     to_fill_indirect = to_fill & ~to_fill_direct & is_numeric_cables
     to_fill_default = to_fill & ~to_fill_merge & ~to_fill_direct & ~to_fill_indirect
 
