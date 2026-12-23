@@ -183,7 +183,7 @@ dependencies:
 - importlib-metadata=10.2.0=pyh5ded981_0
 - importlib_metadata=10.2.0=h7dc5ff8_0
 - inflate64=1.0.4=py313h71da6e4_4
-- interface_meta=1.3.0=pyhd8ed1ab_1
+- interface_meta=2.0.1=pyhd8ed1ab_0
 - ipopt=3.14.19=h97b3f9f_2
 - ipykernel=7.4.0=pyhdba7688_0
 - ipython=9.19.1=pyh53cf698_0
@@ -241,14 +241,14 @@ dependencies:
 - libffi=3.7.0=h6b3a05b_1
 - libfreetype=2.15.0=h9b258c2_2
 - libfreetype6=2.15.0=h7638e2d_2
-- libgcc=16.2.0=h13771c8_9
+- libgcc=16.2.0=h13771c8_10
 - libgd=2.3.3=hb2c11ec_12
 - libgdal-core=3.12.4=h4e69026_5
 - libgdal-hdf4=3.12.4=hf2a5a12_5
 - libgdal-hdf5=3.12.4=h7ad3f6f_5
 - libgdal-netcdf=3.12.4=h5a58fbc_5
-- libgfortran=16.2.0=h7e5c614_9
-- libgfortran5=16.2.0=h2539e6c_9
+- libgfortran=16.2.0=h7e5c614_10
+- libgfortran5=16.2.0=h2539e6c_10
 - libglib=2.90.1=h0c90e38_1
 - libgoogle-cloud=3.6.0=h8b848e0_0
 - libgoogle-cloud-storage=3.6.0=hea209c6_0
@@ -400,7 +400,7 @@ dependencies:
 - pydantic=2.14.4=pyh5ded981_0
 - pydantic-core=2.50.5=py313hfadb64b_0
 - pydeck=0.9.4=pyhd8ed1ab_0
-- pygments=2.21.0=pyhcf101f3_0
+- pygments=2.21.1=pyh5ded981_0
 - pyjwt=2.15.1=pyh5ded981_0
 - pyobjc-core=13.1=py313h6c222e5_0
 - pyobjc-framework-cocoa=13.1=py313h2ddd240_0
@@ -477,7 +477,7 @@ dependencies:
 - sqlite=3.54.1=h8da94e6_0
 - sqlmodel=0.0.37=pyhcf101f3_0
 - stack_data=0.6.3=pyhd8ed1ab_1
-- statsmodels=0.15.0=np2py313h46bc21a_2
+- statsmodels=0.15.0=np2py313h2ea4fd3_3
 - tabulate=0.10.0=pyhcf101f3_0
 - tbb=2023.2.0=h56c72fe_0
 - tblib=3.2.2=pyhcf101f3_0
@@ -512,7 +512,7 @@ dependencies:
 - wcwidth=0.9.6=py311h7c486d0_0
 - webcolors=25.10.0=pyhd8ed1ab_0
 - websocket-client=1.9.2=pyh5ded981_1
-- wrapt=2.5.2=py313h59c5ce2_0
+- wrapt=2.5.2=py313ha7b8b7d_1
 - xarray=2026.12.0=pyhc364b38_0
 - xerces-c=3.3.0=h32b985b_2
 - xlrd=2.0.2=pyhd8ed1ab_0
