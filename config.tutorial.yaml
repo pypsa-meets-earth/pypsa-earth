@@ -63,6 +63,9 @@ renewable:
       hydrobasins: data/hydrobasins_hydroshare/africa-geoglows-atlite.shp
 
 sector:
+  transmission_efficiency:
+    electricity distribution grid:
+      demand_includes_distribution_losses: false
   extendable_powerplant_links: [H2 Fuel Cell, H2 turbine, biomass EOP]
 
 solving:
