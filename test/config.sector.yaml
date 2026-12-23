@@ -65,7 +65,8 @@ policy_config:
     temporal_matching: "hour"
 
 sector:
-  solid_biomass_potential: 10 # TWh/a, Potential of whole modelled area
+  biomass_potential_scenario: BAU # BAU, TSS or manual
+  solid_biomass_potential: 10 # TWh/a, whole modelled area; manual and missing data
   solar_rooftop:
     use_building_size: true
   hydrogen:
