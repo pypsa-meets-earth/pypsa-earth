@@ -177,6 +177,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add OS license to README [PR #2253](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2253)
 
+* Use line_merge instead of linemerge, strengthen set_lines_ids in build_osm_network and drop line_endings_to_bus_conversion [PR #2252](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2252)
+
 # PyPSA-Earth 0.10.0
 
 **New Features and Major Changes**
