@@ -26,11 +26,17 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Update DemandCast to version 2.0.0, covering 2000–2025 with improved accuracy; `demcast` load values change by about +4% on average per country [PR #2121](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2121)
 
+* Add the `osm.download_osm_data` options `source`, `target_date` and `custom_path` to download historical OpenStreetMap data at a given date or to use custom `.pbf` files. Raw OSM data is now stored per snapshot in `data/osm/<subdir>/` (`latest`, `YYYYMM` or `custom`), so OSM data previously downloaded to `data/osm/` is downloaded again [PR #2005](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2005)
+
 * Streamline data management by externalising on-fly data downloads and creating a data inventory [PR #1711](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1711)
 
 * Add option to fill missing hydro technologies [PR #1989](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1989)
 
+* Improve hydro inflow calibration by technology [PR #1707](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1707). `renewable.hydro.multiplier` is deprecated and takes precedence over `renewable.hydro.correction_factor` during migration. The correction factor now scales the national generation target when normalization is enabled, or scales filtered inflows otherwise. Existing calibrations can change because the old correction factor acted before `clip_min_inflow`.
+
 **Minor Changes and bug-fixing**
+
+* Fix bidirectional electricity distribution losses and preserve final electricity demand when accounting for distribution efficiency [PR #2169](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2169)
 
 * Round solver results before converting cluster allocations to integers to preserve the requested number of clusters. [PR #2246](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2246)
 
@@ -125,6 +131,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Fix myopic land-use constraints to handle missing current-horizon generators without raising `KeyError`, for both standard and generator-clustered networks [PR #2114](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2114)
 
+* Fix myopic land-use accounting by excluding current-horizon capacities from existing land-use deductions and preventing further expansion where mandatory capacity exceeds the remaining land-use potential [PR #2120](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2120)
+
 * Updated dataset license specifications for GADM, Copernicus, and EEZ datasets [PR #2097](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2097)
 
 * Ensure `exclude_carriers` is respected during network simplification and clustering, including year-tagged carriers and overnight grouping [PR #2056](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2056)
@@ -164,6 +172,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Add option tutorial "any" in bundle configs to retrieve all cutouts and databundles [PR #2126](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2126)
 
 * Update UNSD data to use legacy API [PR #2244](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2244)
+
+* Add OS license to README [PR #2253](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2253)
 
 * Use line_merge instead of linemerge, strengthen set_lines_ids in build_osm_network and drop line_endings_to_bus_conversion [PR #2252](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2252)
 
