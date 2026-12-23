@@ -98,11 +98,6 @@ from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 logger = create_logger(__name__)
 
 
-def _get_model_variable_index(variable):
-    """Return the component index represented by a Linopy variable."""
-    return variable.indexes[variable.dims[-1]]
-
-
 if PYPSA_V1:
     pypsa.optimization.optimize.logger.setLevel(logging.WARNING)
 else:
@@ -419,9 +414,12 @@ def add_BAU_constraints(n, config):
     OCGT bus 1 + OCGT bus 2 + ... > 100000
     """
     mincaps = pd.Series(config["electricity"]["BAU_mincapacities"])
+    generators = n.components.generators
+    ext_i = generators.extendables.difference(generators.inactive_assets)
+    if ext_i.empty:
+        return
     p_nom = n.model["Generator-p_nom"]
-    ext_i = _get_model_variable_index(p_nom)
-    ext_carrier = n.generators.loc[ext_i, "carrier"].rename_axis(p_nom.dims[-1])
+    ext_carrier = n.generators.loc[ext_i, "carrier"]
     ext_carrier_i = xr.DataArray(ext_carrier)
     lhs = p_nom.groupby(ext_carrier_i).sum()
     rhs = mincaps[lhs.indexes["carrier"]].rename_axis("carrier")
@@ -453,13 +451,16 @@ def add_SAFE_constraints(n, config):
     reserve_margin = peakdemand * margin
     conventional_carriers = config["electricity"]["conventional_carriers"]
 
+    generators = n.components.generators
+    p_nom_i = generators.extendables.difference(generators.inactive_assets)
+    if p_nom_i.empty:
+        return
     p_nom = n.model["Generator-p_nom"]
-    p_nom_i = _get_model_variable_index(p_nom)
     ext_gens = n.generators.loc[p_nom_i]
     ext_gens_i = ext_gens.index[ext_gens["carrier"].isin(conventional_carriers)]
     lhs = p_nom.loc[ext_gens_i].sum()
 
-    dispatch_i = _get_model_variable_index(n.model["Generator-p"])
+    dispatch_i = generators.active_assets
     fixed_gens = n.generators.loc[dispatch_i]
     fixed_conv_i = fixed_gens.index[
         ~fixed_gens["p_nom_extendable"]
@@ -485,14 +486,12 @@ def add_operational_reserve_margin_constraint(n, sns, config):
     EPSILON_VRES = reserve_config["epsilon_vres"]
     CONTINGENCY = reserve_config["contingency"]
 
-    dispatch = n.model["Generator-p"]
-    generator_dim = dispatch.dims[-1]
-    gen_i = _get_model_variable_index(dispatch)
+    gen_i = n.components.generators.active_assets
 
     # Reserve variables
     n.model.add_variables(0, np.inf, coords=[sns, gen_i], name="Generator-r")
     reserve = n.model["Generator-r"]
-    lhs = reserve.sum(generator_dim)
+    lhs = reserve.sum("name")
 
     # Share of extendable renewable capacities
     generators = n.generators.loc[gen_i]
@@ -505,11 +504,8 @@ def add_operational_reserve_margin_constraint(n, sns, config):
             capacity_factor = n.generators_t.p_max_pu[vres_ext_i]
             p_nom_vres = n.model["Generator-p_nom"].loc[vres_ext_i]
 
-            if p_nom_vres.dims[-1] != generator_dim:
-                p_nom_vres = p_nom_vres.rename({p_nom_vres.dims[-1]: generator_dim})
-
             lhs += (p_nom_vres * (-EPSILON_VRES * xr.DataArray(capacity_factor))).sum(
-                generator_dim
+                "name"
             )
 
     # Total demand per snapshot
@@ -529,8 +525,7 @@ def add_operational_reserve_margin_constraint(n, sns, config):
 def update_capacity_constraint(n):
     dispatch = n.model["Generator-p"]
     reserve = n.model["Generator-r"]
-    generator_dim = dispatch.dims[-1]
-    gen_i = _get_model_variable_index(dispatch)
+    gen_i = n.components.generators.active_assets
 
     generators = n.generators.loc[gen_i]
     ext_i = generators.index[generators["p_nom_extendable"]]
@@ -544,19 +539,11 @@ def update_capacity_constraint(n):
     if not ext_i.empty:
         capacity_variable = n.model["Generator-p_nom"].loc[ext_i]
 
-        if capacity_variable.dims[-1] != generator_dim:
-            capacity_variable = capacity_variable.rename(
-                {capacity_variable.dims[-1]: generator_dim}
-            )
-
         lhs -= capacity_variable * xr.DataArray(p_max_pu[ext_i])
 
     rhs = (p_max_pu[fix_i] * capacity_fixed).reindex(columns=gen_i, fill_value=0)
 
-    n.model.add_constraints(
-        lhs <= rhs,
-        name="gen_updated_capacity_constraint",
-    )
+    n.model.add_constraints(lhs <= rhs, name="gen_updated_capacity_constraint")
 
 
 def add_operational_reserve_margin(n, sns, config):
@@ -587,25 +574,13 @@ def add_battery_constraints(n):
     Add constraint ensuring that charger = discharger, i.e.
     1 * charger_size - efficiency * discharger_size = 0
     """
-    if not n.links.p_nom_extendable.any():
+    links = n.components.links
+    ext_i = links.extendables.difference(links.inactive_assets)
+    if ext_i.empty:
         return
 
-    discharger_bool = n.links.index.str.contains("battery discharger")
-    charger_bool = n.links.index.str.contains("battery charger")
-
-    links_p_nom = n.model["Link-p_nom"]
-    links_p_nom_i = _get_model_variable_index(links_p_nom)
-
-    dischargers_ext = (
-        n.links[discharger_bool]
-        .index[n.links.loc[discharger_bool, "p_nom_extendable"]]
-        .intersection(links_p_nom_i)
-    )
-    chargers_ext = (
-        n.links[charger_bool]
-        .index[n.links.loc[charger_bool, "p_nom_extendable"]]
-        .intersection(links_p_nom_i)
-    )
+    dischargers_ext = ext_i[ext_i.str.contains("battery discharger")]
+    chargers_ext = ext_i[ext_i.str.contains("battery charger")]
 
     if len(chargers_ext) != len(dischargers_ext):
         raise ValueError("Mismatch between active battery chargers and dischargers.")
@@ -613,6 +588,7 @@ def add_battery_constraints(n):
     if chargers_ext.empty:
         return
 
+    links_p_nom = n.model["Link-p_nom"]
     eff = n.links.loc[dischargers_ext, "efficiency"].values
     lhs = links_p_nom.loc[chargers_ext] - links_p_nom.loc[dischargers_ext] * eff
 
@@ -1111,15 +1087,19 @@ def add_lossy_bidirectional_link_constraints(n: pypsa.Network) -> None:
     if not n.links.p_nom_extendable.any() or "reversed" not in n.links.columns:
         return
 
+    # ensure that the 'reversed' column is boolean and identify all link carriers that have 'reversed' links
     n.links["reversed"] = n.links.reversed.fillna(0).astype(bool)
     carriers = n.links.loc[n.links.reversed, "carrier"].unique()
 
+    # get the indices of all forward links (non-reversed), that have a reversed counterpart
     forward_i = n.links.index[
         n.links["carrier"].isin(carriers)
         & ~n.links["reversed"]
         & n.links["p_nom_extendable"]
     ]
 
+    # function to get backward (reversed) indices corresponding to forward links
+    # this function is required to properly interact with the myopic naming scheme
     def get_backward_i(forward_i):
         return pd.Index(
             [
@@ -1132,10 +1112,11 @@ def add_lossy_bidirectional_link_constraints(n: pypsa.Network) -> None:
             ]
         )
 
+    # get the indices of all backward links (reversed)
     backward_i = get_backward_i(forward_i)
 
-    links_p_nom = n.model["Link-p_nom"]
-    links_p_nom_i = _get_model_variable_index(links_p_nom)
+    links = n.components.links
+    links_p_nom_i = links.extendables.difference(links.inactive_assets)
 
     forward_active = forward_i.isin(links_p_nom_i)
     backward_active = backward_i.isin(links_p_nom_i)
@@ -1149,12 +1130,10 @@ def add_lossy_bidirectional_link_constraints(n: pypsa.Network) -> None:
     if forward_i.empty:
         return
 
+    links_p_nom = n.model["Link-p_nom"]
     lhs = links_p_nom.loc[backward_i] - links_p_nom.loc[forward_i]
 
-    n.model.add_constraints(
-        lhs == 0,
-        name="Link-bidirectional_sync",
-    )
+    n.model.add_constraints(lhs == 0, name="Link-bidirectional_sync")
 
 
 def extra_functionality(n, snapshots):

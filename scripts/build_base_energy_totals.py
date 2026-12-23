@@ -389,6 +389,7 @@ if __name__ == "__main__":
             os.remove(f)
 
         # Feed the dictionary of links to the for loop, download and unzip all files
+        zipurl = ""
         try:
             for key, value in d.items():
                 zipurl = value
@@ -400,9 +401,9 @@ if __name__ == "__main__":
                         )
 
                 path = os.path.join(BASE_DIR, "data/demand/unsd/data")
-        except:
+        except Exception as exc:
             _logger.warning(
-                f"Could not open the file from {zipurl}. "
+                f"Could not open the file from {zipurl} ({exc}). "
                 "Using the data stored in google drive."
             )
             download_gdrive(
