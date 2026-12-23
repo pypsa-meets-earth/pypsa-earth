@@ -2452,11 +2452,27 @@ def add_land_transport(
         )
 
     elif options["dynamic_transport"]["enable"] == True:
+        opts_key = next(
+            (
+                k
+                for k in options["dynamic_transport"]["land_transport_fuel_cell_share"]
+                if k.lower() == snakemake.wildcards.opts.lower()
+            ),
+            snakemake.wildcards.opts,
+        )
         fuel_cell_share = options["dynamic_transport"][
             "land_transport_fuel_cell_share"
-        ][snakemake.wildcards.opts]
+        ][opts_key]
+        electric_opts_key = next(
+            (
+                k
+                for k in options["dynamic_transport"]["land_transport_electric_share"]
+                if k.lower() == snakemake.wildcards.opts.lower()
+            ),
+            snakemake.wildcards.opts,
+        )
         electric_share = options["dynamic_transport"]["land_transport_electric_share"][
-            snakemake.wildcards.opts
+            electric_opts_key
         ]
 
     ice_share = 1 - fuel_cell_share - electric_share

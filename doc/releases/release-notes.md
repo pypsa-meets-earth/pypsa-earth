@@ -36,6 +36,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Support case-insensitive wildcard options parsing (`co2l`, `ch4l`, `ep`, `atk`, `ccl`, `bau`, `safe`, `res`, `eq`) in `prepare_network`, `prepare_sector_network`, and `solve_network`, resolving [Issue #1077](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1077) [PR #2166](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2166)
+
 * Fix bidirectional electricity distribution losses and preserve final electricity demand when accounting for distribution efficiency [PR #2169](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2169)
 
 * Round solver results before converting cluster allocations to integers to preserve the requested number of clusters. [PR #2246](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2246)
@@ -88,6 +90,7 @@ This part of documentation collects descriptive release notes to capture the mai
 * Add full module docstring (Relevant Settings, Inputs, Outputs, Description), NumPy-style docstrings, Python 3.10+ type hints to `scripts/copy_config.py`; include copy_config_files utility function to enhance modularity [PR #2193](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2193)
 
 * Fix RES and EQ custom constraints by updating Linopy grouping, aggregating RES shares annually by country, handling optional storage and link components, and correcting charging/discharging accounting [PR #2107](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2107)
+>>>>>>> upstream/main
 
 * Use the built-in PyPSA time segmentation in `prepare_network`, which also fixes the segmentation option with tsam v3+ [PR #2150](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2150)
 
