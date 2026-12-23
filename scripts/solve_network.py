@@ -739,7 +739,14 @@ def _add_land_use_constraint(n):
 
     current_horizon = int(snakemake.wildcards.planning_horizons)
 
-    for carrier in ["solar", "solar rooftop", "onwind", "offwind-ac", "offwind-dc"]:
+    carriers = ["solar", "solar rooftop", "onwind", "offwind-ac", "offwind-dc"]
+    current_i = n.generators.index[
+        n.generators.carrier.isin(carriers)
+        & (n.generators.build_year == current_horizon)
+        & n.generators.p_nom_extendable
+    ]
+
+    for carrier in carriers:
         # Only capacities built before the current horizon consume land.
         previous = n.generators.loc[
             (n.generators.carrier == carrier)
@@ -754,20 +761,26 @@ def _add_land_use_constraint(n):
 
         existing.index += f" {carrier}-{current_horizon}"
 
-        target = existing.index.intersection(n.generators.index)
+        target = existing.index.intersection(current_i)
 
         n.generators.loc[target, "p_nom_max"] -= existing.loc[target]
 
-    n.generators["p_nom_max"] = n.generators["p_nom_max"].clip(lower=0)
+    n.generators.loc[current_i, "p_nom_max"] = n.generators.loc[
+        current_i, "p_nom_max"
+    ].clip(lower=0)
 
-    # Never silently reduce mandatory existing capacities.
-    violating = n.generators.p_nom_min > n.generators.p_nom_max + 1e-6
+    current = n.generators.loc[current_i]
+    violating = current.index[current.p_nom_min > current.p_nom_max]
 
-    if violating.any():
-        names = n.generators.index[violating].tolist()
-        raise ValueError(
-            "Land-use constraints conflict with mandatory capacities: " f"{names}"
+    if not violating.empty:
+        logger.warning(
+            "Land-use potential is below mandatory capacity. "
+            "Setting p_nom_max to p_nom_min for: %s",
+            violating.tolist(),
         )
+        n.generators.loc[violating, "p_nom_max"] = n.generators.loc[
+            violating, "p_nom_min"
+        ]
 
 
 def _add_land_use_constraint_m(n):
