@@ -14,6 +14,7 @@ enable:
   retrieve_cost_data: false
 
 # OpenStreetMap (OSM) data configuration - testing historical feature
-osm_data:
-  source: "historical" # Test the historical data download feature
-  target_date: "2020-01-01" # Use a specific historical date for testing
+osm:
+  download_osm_data:
+    source: "historical" # Test the historical data download feature
+    target_date: "2020-01-01" # Use a specific historical date for testing

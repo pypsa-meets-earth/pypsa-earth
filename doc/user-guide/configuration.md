@@ -216,7 +216,7 @@ Land-cover exclusion raster settings. Only relevant when ``enable.build_natura_r
 
 ### osm
 
-OpenStreetMap ([OSM](https://wiki.osmfoundation.org/wiki/Main_Page)) pipeline settings live under the ``osm`` block: ``osm.clean_osm_data`` filters raw downloads; ``osm.build_osm_network`` merges buses and lines into the base-network CSV inputs. If your config still uses the old top-level names, see [Renamed keys](#renamed-keys).
+OpenStreetMap ([OSM](https://wiki.osmfoundation.org/wiki/Main_Page)) pipeline settings live under the ``osm`` block: ``osm.clean_osm_data`` filters raw downloads; ``osm.build_osm_network`` merges buses and lines into the base-network CSV inputs. ``osm.download_osm_data`` selects which OSM snapshot is downloaded: the latest data, a historical snapshot at ``target_date``, or user-provided files. If your config still uses the old top-level names, see [Renamed keys](#renamed-keys).
 
 ```yaml
 --8<-- "configtables/snippets/osm.yaml"
@@ -512,16 +512,6 @@ Specifies which custom datasets are used to replace or supplement the default mo
 ```
 
 {{ read_csv('configtables/custom_data.csv') }}
-
-### osm_data
-
-Selects which OpenStreetMap snapshot ``download_osm_data`` uses: the latest data, a historical snapshot at a given date, or user-provided files.
-
-```yaml
---8<-- "configtables/snippets/osm_data.yaml"
-```
-
-{{ read_csv('configtables/osm_data.csv') }}
 
 ### existing_capacities
 

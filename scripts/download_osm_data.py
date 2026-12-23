@@ -11,7 +11,16 @@ Documented at https://github.com/pypsa-meets-earth/earth-osm
 Relevant Settings
 -----------------
 
-*None*  # multiprocessing & infrastructure selection can be an option in future
+.. code:: yaml
+
+    osm:
+        download_osm_data:
+            nprocesses:
+            source:
+            target_date:
+            custom_path:
+                pbf:
+                power:
 
 Inputs
 ------
@@ -112,15 +121,15 @@ if __name__ == "__main__":
     RDIR = run["name"] + "/" if run.get("name") else ""
     country_list = country_list_to_geofk(snakemake.params.countries)
 
-    # Get unified OSM data configuration
-    osm_config = snakemake.config["osm_data"]
+    # OSM download options (osm.download_osm_data)
+    osm_config = snakemake.config["osm"]["download_osm_data"]
     source = str(osm_config["source"]).lower()
 
     # Validate source option
     valid_sources = ["latest", "historical", "custom"]
     if source not in valid_sources:
         logger.warning(
-            f"Invalid osm_data source '{source}'. Must be one of {valid_sources}. Defaulting to 'latest'."
+            f"Invalid osm.download_osm_data.source '{source}'. Must be one of {valid_sources}. Defaulting to 'latest'."
         )
         source = "latest"
 
@@ -167,7 +176,7 @@ if __name__ == "__main__":
             raise FileNotFoundError(
                 f"Custom OSM pbf data path '{custom_pbf_path}' does not exist. "
                 f"This path is required when using source: 'custom'. "
-                f"Please provide valid pbf files or change osm_data.source to 'latest'."
+                f"Please provide valid pbf files or change osm.download_osm_data.source to 'latest'."
             )
 
         # Validate that required pbf files exist for the specified countries
@@ -184,7 +193,7 @@ if __name__ == "__main__":
                 f"Custom OSM data mode requires pbf files for all specified countries. "
                 f"Missing files in '{custom_pbf_path}': {', '.join(missing_files)}. "
                 f"Expected files should be named '<country>-latest.osm.pbf' (e.g., 'bolivia-latest.osm.pbf'). "
-                f"Please provide the required pbf files or change osm_data.source to 'latest'."
+                f"Please provide the required pbf files or change osm.download_osm_data.source to 'latest'."
             )
 
         os.makedirs(store_path_data, exist_ok=True)
@@ -222,7 +231,7 @@ if __name__ == "__main__":
         region_list=country_list,
         feature_list=["substation", "line", "cable", "generator"],
         update=False,
-        mp=snakemake.config["osm"]["download_osm_data"]["nprocesses"],
+        mp=osm_config["nprocesses"],
         data_dir=store_path_data,
         out_dir=store_path_resources,
         out_format=["csv", "geojson"],
