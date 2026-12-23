@@ -21,7 +21,7 @@
   transmission_efficiency:
     electricity distribution grid:
       efficiency_static: 0.97 # distribution grid efficiency in both directions
-      demand_includes_distribution_losses: true # original electricity demand includes distribution losses
+      demand_includes_distribution_losses: false # set true only if AC demand includes distribution losses
     H2 pipeline:
       efficiency_per_1000km: 1
       compression_per_1000km: 0.017 # DEA technology data. Mean of  Energy losses, lines 5000-20000 MW and lines >20000 MW for 2020, 2030 and 2050, [%/1000 km]

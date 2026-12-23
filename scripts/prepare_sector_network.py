@@ -87,14 +87,11 @@ Relevant Settings
 
         # ------------------- LAND TRANSPORT SECTOR -------------------
 
-        bev_plug_to_wheel_efficiency:
         bev_charge_efficiency:
         transport_heating_deadband_upper:
         transport_heating_deadband_lower:
         ICE_lower_degree_factor:
         ICE_upper_degree_factor:
-        EV_lower_degree_factor:
-        EV_upper_degree_factor:
         bev_avail_max:
         bev_avail_mean:
         bev_dsm_restriction_value:
@@ -1994,6 +1991,51 @@ def add_industry(
             lifetime=costs.at["cement capture", "lifetime"],
         )
 
+    #################################################### CARRIER = COAL
+
+    # Ensure coal supply is available even without coal-fired power plants.
+    add_carrier_buses(n, "coal")
+
+    # Coal emissions are explicitly represented by Links to the atmosphere.
+    n.carriers.loc["coal", "co2_emissions"] = 0.0
+
+    n.add(
+        "Bus",
+        spatial.coal.industry,
+        location=spatial.coal.locations,
+        carrier="coal for industry",
+    )
+
+    coal_demand = industrial_demand.loc[spatial.nodes, "coal"] / 8760.0
+
+    if options["coal"]["spatial_coal"]:
+        coal_demand = coal_demand.rename(index=lambda node: node + " coal for industry")
+    else:
+        coal_demand = coal_demand.sum()
+
+    n.add(
+        "Load",
+        spatial.coal.industry,
+        bus=spatial.coal.industry,
+        carrier="coal for industry",
+        p_set=coal_demand,
+    )
+
+    n.add(
+        "Link",
+        spatial.coal.industry,
+        bus0=spatial.coal.nodes,
+        bus1=spatial.coal.industry,
+        bus2="co2 atmosphere",
+        carrier="coal for industry",
+        p_nom_extendable=True,
+        efficiency=1.0,
+        efficiency2=costs.at["coal", "CO2 intensity"],
+    )
+
+    n.links.loc[spatial.coal.industry, "sector"] = "industry"
+    # Subsector allocation requires detailed industrial demand (PR #2040).
+
     #################################################### CARRIER = HYDROGEN
 
     if not (
@@ -2035,21 +2077,6 @@ def add_industry(
         "industry oil emissions",
         bus="co2 atmosphere",
         carrier="industry oil emissions",
-        p_set=-co2,
-    )
-
-    co2 = (
-        industrial_demand["coal"].sum()
-        * costs.at["coal", "CO2 intensity"]
-        # - industrial_demand["process emission from feedstock"].sum()
-        / 8760
-    )
-
-    n.add(
-        "Load",
-        "industry coal emissions",
-        bus="co2 atmosphere",
-        carrier="industry coal emissions",
         p_set=-co2,
     )
 
@@ -2309,6 +2336,34 @@ def align_temporal_profile(
     return aligned.reindex(snapshots)
 
 
+def road_transport_service_factor(ice_share, electric_share, fuel_cell_share, options):
+    """Convert projected final road energy into equivalent transport demand."""
+    shares = np.array([ice_share, electric_share, fuel_cell_share])
+    efficiencies = np.array(
+        [
+            options["transport_internal_combustion_efficiency"],
+            options["bev_charge_efficiency"],
+            options["transport_fuel_cell_efficiency"],
+        ]
+    )
+
+    if (
+        not np.isfinite(shares).all()
+        or (shares < 0).any()
+        or not np.isclose(shares.sum(), 1.0)
+    ):
+        raise ValueError("Invalid land transport technology shares.")
+
+    if (
+        not np.isfinite(efficiencies).all()
+        or (efficiencies <= 0).any()
+        or (efficiencies > 1).any()
+    ):
+        raise ValueError("Land transport efficiencies must be in (0, 1].")
+
+    return 1.0 / (shares / efficiencies).sum()
+
+
 def add_land_transport(
     n: pypsa.Network,
     costs: pd.DataFrame,
@@ -2411,6 +2466,16 @@ def add_land_transport(
     logger.info("ICEV share: {}".format(ice_share))
 
     assert ice_share >= 0, "Error, more FCEV and EV share than 1."
+
+    # Replace the ICE reference conversion with the scenario fleet efficiency.
+    # Custom transport demand is already expressed as equivalent service demand.
+    if not snakemake.config["custom_data"]["transport_demand"]:
+        fleet_efficiency = road_transport_service_factor(
+            ice_share, electric_share, fuel_cell_share, options
+        )
+        transport *= (
+            fleet_efficiency / options["transport_internal_combustion_efficiency"]
+        )
 
     # Nodes are already defined, remove it from here
     # nodes = pop_layout.index
@@ -3453,11 +3518,7 @@ def add_residential(
     )
 
 
-def add_electricity_distribution_grid(
-    n: pypsa.Network,
-    costs: pd.DataFrame,
-    demand_includes_distribution_losses: bool,
-) -> None:
+def add_electricity_distribution_grid(n: pypsa.Network, costs: pd.DataFrame) -> None:
     """
     Add electricity distribution grid to the network
 
@@ -3468,9 +3529,6 @@ def add_electricity_distribution_grid(
     costs: pd.DataFrame
         DataFrame containing cost information for electricity distribution grid technology
 
-    demand_includes_distribution_losses: bool
-        Whether the original electricity demand includes distribution losses.
-
     Returns
     -------
     None
@@ -3478,11 +3536,10 @@ def add_electricity_distribution_grid(
     """
     logger.info("Adding electricity distribution network")
 
-    efficiency = (
-        options.get("transmission_efficiency", {})
-        .get("electricity distribution grid", {})
-        .get("efficiency_static", 1.0)
-    )
+    distribution_options = options["transmission_efficiency"][
+        "electricity distribution grid"
+    ]
+    efficiency = distribution_options["efficiency_static"]
 
     if efficiency is None or efficiency is False:
         efficiency = 1.0
@@ -3516,7 +3573,7 @@ def add_electricity_distribution_grid(
         lossy_bidirectional_links(n, "electricity distribution grid")
 
         # Remove embedded losses only from the original gross electricity demand.
-        if demand_includes_distribution_losses:
+        if distribution_options["demand_includes_distribution_losses"]:
             ac_loads = n.loads.index[n.loads.carrier == "AC"]
             dynamic_loads = ac_loads.intersection(n.loads_t.p_set.columns)
 
@@ -3847,19 +3904,20 @@ def convert_conventional_generators_to_links(
         n.generators.carrier.isin(conventionals.keys())
     ].copy()
 
-    if conventional_generators.empty:
-        logger.info("No conventional generators found to convert")
-        return
-
     # Remove generators
-    logger.info(f"Removing {len(conventional_generators)} conventional generators")
-    n.remove("Generator", conventional_generators.index)
+    if not conventional_generators.empty:
+        logger.info(f"Removing {len(conventional_generators)} conventional generators")
+        n.remove("Generator", conventional_generators.index)
 
     # Remove carrier definitions for technology carriers (not fuel carriers)
     carriers_to_remove = pd.Index(conventionals.keys()).intersection(n.carriers.index)
     if not carriers_to_remove.empty:
         logger.info(f"Removing carrier definitions: {list(carriers_to_remove)}")
         n.carriers.drop(carriers_to_remove, inplace=True, errors="ignore")
+
+    if conventional_generators.empty:
+        logger.info("No conventional generators found to convert")
+        return
 
     # Convert generators to links for each carrier
     for carrier, fuel_carrier in conventionals.items():
@@ -4094,17 +4152,8 @@ if __name__ == "__main__":
     if enable["services"]:
         add_services(n, costs, energy_totals)
 
-    if options.get("electricity_distribution_grid", False):
-        add_electricity_distribution_grid(
-            n,
-            costs,
-            demand_includes_distribution_losses=(
-                not enable["residential"]
-                and options.get("transmission_efficiency", {})
-                .get("electricity distribution grid", {})
-                .get("demand_includes_distribution_losses", True)
-            ),
-        )
+    if options["electricity_distribution_grid"]:
+        add_electricity_distribution_grid(n, costs)
 
     if options.get("enable_electricity_connection_cost", False):
         add_electricity_grid_connection(n, costs)
