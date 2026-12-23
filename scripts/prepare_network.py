@@ -148,7 +148,7 @@ def add_co2limit(
     n: pypsa.Network, annual_emissions: float, Nyears: float = 1.0
 ) -> None:
     """
-    Add a global annual carbon-dioxide emission limit constraint to the network.
+    Add a global carbon-dioxide emission limit constraint to the network.
 
     Parameters
     ----------
@@ -170,7 +170,7 @@ def add_co2limit(
 
 def add_gaslimit(n: pypsa.Network, gaslimit: float, Nyears: float = 1.0) -> None:
     """
-    Add a global annual gas usage limit constraint to the network.
+    Add a global gas usage limit constraint to the network.
 
     Parameters
     ----------
@@ -215,7 +215,7 @@ def add_emission_prices(n: pypsa.Network, co2_price: float = 0.0) -> None:
 
 def set_line_s_max_pu(n: pypsa.Network, s_max_pu: float) -> None:
     """
-    Set N-1 security margin factor on lines.
+    Set security margin factor on lines.
 
     Parameters
     ----------
@@ -276,25 +276,39 @@ def set_transmission_limit(n, ll_type, factor, costs, lines, links):
     return n
 
 
-def average_every_nhours(n, offset):
+def _weighted_resample(df, weights, offset):
+    """Resample a time series using snapshot durations as weights."""
+    weighted_sum = df.multiply(weights, axis=0).resample(offset).sum()
+    valid_weights = df.notna().multiply(weights, axis=0).resample(offset).sum()
+    return weighted_sum.divide(valid_weights.where(valid_weights != 0))
 
+
+def average_every_nhours(n, offset):
     # Please note that a casefold is applied to the offset during the resampling.
     # This is because the usage of offset where the time interval is in capital
     # letters is deprecated in future versions of pandas.
     # For example 24H is deprecated. Instead, 24h is allowed.
 
     logger.info(f"Resampling the network to {offset}")
+    offset = offset.casefold()
+
     m = n.copy(snapshots=[])
 
-    snapshot_weightings = n.snapshot_weightings.resample(offset.casefold()).sum()
+    snapshot_weightings = n.snapshot_weightings.resample(offset).sum()
     m.set_snapshots(snapshot_weightings.index)
     m.snapshot_weightings = snapshot_weightings
 
     for c in n.iterate_components():
         pnl = getattr(m, c.list_name + "_t")
+        weights = (
+            n.snapshot_weightings.stores
+            if c.name in {"Store", "StorageUnit"}
+            else n.snapshot_weightings.generators
+        )
+
         for k, df in c.pnl.items():
             if not df.empty:
-                pnl[k] = df.resample(offset.casefold()).mean()
+                pnl[k] = _weighted_resample(df, weights, offset)
 
     return m
 
@@ -359,7 +373,7 @@ if __name__ == "__main__":
 
     opts = snakemake.wildcards.opts.split("-")
 
-    n = pypsa.Network(snakemake.input[0])
+    n = pypsa.Network(snakemake.input.network)
     Nyears = n.snapshot_weightings.objective.sum() / 8760.0
     costs = pd.read_csv(snakemake.input.tech_costs, index_col=0)
     s_max_pu = snakemake.params.lines["s_max_pu"]
@@ -458,4 +472,4 @@ if __name__ == "__main__":
     sanitize_locations(n)
 
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
-    n.export_to_netcdf(snakemake.output[0])
+    n.export_to_netcdf(snakemake.output.network)
