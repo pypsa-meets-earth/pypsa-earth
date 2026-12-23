@@ -18,7 +18,7 @@ by
 [![Test workflows](https://github.com/pypsa-meets-earth/pypsa-earth/actions/workflows/test.yml/badge.svg)](https://github.com/pypsa-meets-earth/pypsa-earth/actions/workflows/test.yml)
 [![Documentation Status](https://readthedocs.org/projects/pypsa-earth/badge/?version=latest)](https://pypsa-earth.readthedocs.io/en/latest/?badge=latest)
 ![Size](https://img.shields.io/github/repo-size/pypsa-meets-earth/pypsa-earth)
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+[![License: AGPL v3 or later](https://img.shields.io/badge/License-AGPLv3%2B-blue.svg)](LICENSES/AGPL-3.0-or-later.txt)
 [![REUSE status](https://api.reuse.software/badge/github.com/pypsa-meets-earth/pypsa-earth)](https://api.reuse.software/info/github.com/pypsa-meets-earth/pypsa-earth)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![pre-commit.ci status](https://results.pre-commit.ci/badge/github/pypsa-meets-earth/pypsa-earth/main.svg)](https://results.pre-commit.ci/latest/github/pypsa-meets-earth/pypsa-earth/main)
@@ -184,6 +184,12 @@ After checking out the tag, the model can be run as usual. Please make sure to u
 ## Documentation
 
 The documentation is available here: [documentation](https://pypsa-earth.readthedocs.io/en/latest/index.html).
+
+## License
+
+PyPSA-Earth's code is open source under [AGPL-3.0-or-later](LICENSES/AGPL-3.0-or-later.txt).
+The repository also uses [CC-BY-4.0](LICENSES/CC-BY-4.0.txt) and [CC0-1.0](LICENSES/CC0-1.0.txt).
+See the SPDX notices in individual files and [REUSE.toml](REUSE.toml) for license assignments.
 
 ## Collaborators
 

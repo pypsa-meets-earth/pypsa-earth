@@ -14,6 +14,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
 
+* Optionally derive demand weather years and cutout names from snapshots while preserving custom cutouts and snapshot ranges; align explicitly selected demand years to snapshots and validate pre-built cutout availability [PR #1941](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1941)
+
 * Integrate `planning_horizon` wildcard into electricity-only networks. The cost year now follows `scenario.planning_horizons` and `costs.year` is removed (a deprecation warning is raised if it is still set) [PR #1859](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1859)
 
 * Enable support of PyPSA 1+ and improve environment [PR #1676](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1676)
@@ -24,17 +26,33 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Update DemandCast to version 2.0.0, covering 2000–2025 with improved accuracy; `demcast` load values change by about +4% on average per country [PR #2121](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2121)
 
+* Add the `osm.download_osm_data` options `source`, `target_date` and `custom_path` to download historical OpenStreetMap data at a given date or to use custom `.pbf` files. Raw OSM data is now stored per snapshot in `data/osm/<subdir>/` (`latest`, `YYYYMM` or `custom`), so OSM data previously downloaded to `data/osm/` is downloaded again [PR #2005](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2005)
+
 * Streamline data management by externalising on-fly data downloads and creating a data inventory [PR #1711](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1711)
 
 * Add option to fill missing hydro technologies [PR #1989](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1989)
+
+* Improve hydro inflow calibration by technology [PR #1707](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1707). `renewable.hydro.multiplier` is deprecated and takes precedence over `renewable.hydro.correction_factor` during migration. The correction factor now scales the national generation target when normalization is enabled, or scales filtered inflows otherwise. Existing calibrations can change because the old correction factor acted before `clip_min_inflow`.
 
 **Minor Changes and bug-fixing**
 
 * add 220 kV and 500 kV line types for Egypt [PR #2238](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2238)
 
+* Fix bidirectional electricity distribution losses and preserve final electricity demand when accounting for distribution efficiency [PR #2169](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2169)
+
+* Round solver results before converting cluster allocations to integers to preserve the requested number of clusters. [PR #2246](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2246)
+
+* Add a detailed error message in case of indices mismatch for demand. [PR #2236](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2236)
+
+* Fix industrial coal accounting by explicitly representing coal consumption through fuel-specific Loads and Links [PR #2139](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2139)
+
+* Raise a clear error when the tutorial is used for countries not covered by the tutorial data bundles [PR #2144](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2144)
+
 * Avoid applying an unrelated fallback exchange rate when converting load shedding costs into the model currency. [PR #2232](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2232)
 
 * Pin `libgdal-core<3.13`, which falsely rejects valid WorldPop rasters ("Likely invalid strip byte count") and made `build_shapes` fail [PR #2154](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2154)
+
+* Replace bare `except:` clauses with `except Exception as exc:` and log exception details in `retrieve_databundle_light.py` [PR #2202](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2202)
 
 * Preserve plant-specific fuel-efficiency corrections when updating the marginal costs of existing generators across planning horizons. [PR #2207](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2207)
 
@@ -48,6 +66,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Fix hydro inflow filtering before plant aggregation [PR #2129](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2129)
 
+* Fix road transport energy-to-service conversion using configured technology efficiencies and scenario-specific vehicle shares, remove the obsolete World Bank efficiency proxy, and improve vehicle stock data retrieval and fallback coverage (incorporating PR #2007) [PR #2146](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2146)
 * Make capacity expansion of sector-coupled electricity generation technologies configurable through `sector.extendable_powerplant_links`, preserving existing default behaviour [PR #2175](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2175)
 
 * Fix country and carrier capacity limit constraints to use generators represented in the optimization model, exclude inactive generators from existing-capacity accounting, and fix the `include_existing` code path [PR #2110](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2110)
@@ -67,6 +86,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Complete module docstring, add NumPy-style docstring and Python 3.10+ type hints to `haversine`, and guard empty candidate edge DataFrames in `scripts/augmented_line_connections.py` [PR #2180](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2180)
 
 * Add module-level docstrings, NumPy-style function docstrings, type hints, and fix multi-bundle selection and unclosed file descriptor in `scripts/non_workflow/databundle_cli.py`, addressing the final item of [Issue #1837](https://github.com/pypsa-meets-earth/pypsa-earth/issues/1837) [PR #2164](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2164)
+
+* Add full module docstring (Relevant Settings, Inputs, Outputs, Description), NumPy-style docstrings, Python 3.10+ type hints to `scripts/copy_config.py`; include copy_config_files utility function to enhance modularity [PR #2193](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2193)
 
 * Fix RES and EQ custom constraints by updating Linopy grouping, aggregating RES shares annually by country, handling optional storage and link components, and correcting charging/discharging accounting [PR #2107](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2107)
 
@@ -114,6 +135,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Fix myopic land-use constraints to handle missing current-horizon generators without raising `KeyError`, for both standard and generator-clustered networks [PR #2114](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2114)
 
+* Fix myopic land-use accounting by excluding current-horizon capacities from existing land-use deductions and preventing further expansion where mandatory capacity exceeds the remaining land-use potential [PR #2120](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2120)
+
 * Updated dataset license specifications for GADM, Copernicus, and EEZ datasets [PR #2097](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2097)
 
 * Ensure `exclude_carriers` is respected during network simplification and clustering, including year-tagged carriers and overnight grouping [PR #2056](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2056)
@@ -149,6 +172,14 @@ This part of documentation collects descriptive release notes to capture the mai
 * Add plot of available cutout databundles to the documentation [PR #1986](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1986)
 
 * Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
+
+* Add option tutorial "any" in bundle configs to retrieve all cutouts and databundles [PR #2126](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2126)
+
+* Update UNSD data to use legacy API [PR #2244](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2244)
+
+* Add OS license to README [PR #2253](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2253)
+
+* Use line_merge instead of linemerge, strengthen set_lines_ids in build_osm_network and drop line_endings_to_bus_conversion [PR #2252](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2252)
 
 # PyPSA-Earth 0.10.0
 
