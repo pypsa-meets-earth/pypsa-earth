@@ -408,6 +408,27 @@ def _migrate_custom_powerplants_method(
     )
 
 
+def _migrate_hydro_multiplier(
+    config: dict[str, Any], warn: Callable[[str, str], None]
+) -> None:
+    """Use the legacy hydro multiplier as the correction factor."""
+    old_path = "renewable.hydro.multiplier"
+    new_path = "renewable.hydro.correction_factor"
+    if not _has_nested(config, old_path):
+        return
+
+    factor = _get_nested(config, new_path)
+    if factor is not None and factor != 1.0:
+        warnings.warn(
+            f"Migration uses '{old_path}' and overwrites '{new_path}' ({factor}). "
+            f"Remove '{old_path}' and set '{new_path}' to the intended value.",
+            UserWarning,
+            stacklevel=3,
+        )
+    _set_nested(config, new_path, _get_nested(config, old_path))
+    warn(old_path, new_path)
+
+
 def migrate_config(
     config: dict[str, Any],
     migrations: Sequence[tuple[str, str]] | None = None,
@@ -455,6 +476,7 @@ def migrate_config(
     _migrate_solar_thermal_enable(config, _warn)
     _migrate_co2_budget_base_value(config, _warn)
     _migrate_demand_and_h2export(config, _warn)
+    _migrate_hydro_multiplier(config, _warn)
     _migrate_simple_keys(config, migrations or CONFIG_MIGRATIONS, _warn)
 
     return config

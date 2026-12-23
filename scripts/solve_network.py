@@ -739,32 +739,50 @@ def add_land_use_constraint(n):
 def _add_land_use_constraint(n):
     # warning: this will miss existing offwind which is not classed AC-DC and has carrier 'offwind'
 
-    for carrier in ["solar", "solar rooftop", "onwind", "offwind-ac", "offwind-dc"]:
-        existing = (
-            n.generators.loc[n.generators.carrier == carrier, "p_nom"]
-            .groupby(n.generators.bus.map(n.buses.location))
-            .sum()
-        )
-        existing.index += " " + carrier + "-" + snakemake.wildcards.planning_horizons
-        target = existing.index.intersection(n.generators.index)
+    current_horizon = int(snakemake.wildcards.planning_horizons)
+
+    carriers = ["solar", "solar rooftop", "onwind", "offwind-ac", "offwind-dc"]
+    current_i = n.generators.index[
+        n.generators.carrier.isin(carriers)
+        & (n.generators.build_year == current_horizon)
+        & n.generators.p_nom_extendable
+    ]
+
+    for carrier in carriers:
+        # Only capacities built before the current horizon consume land.
+        previous = n.generators.loc[
+            (n.generators.carrier == carrier)
+            & (n.generators.build_year < current_horizon)
+            & (n.generators.p_nom > 0)
+        ]
+
+        if previous.empty:
+            continue
+
+        existing = previous.groupby(previous.bus.map(n.buses.location))["p_nom"].sum()
+
+        existing.index += f" {carrier}-{current_horizon}"
+
+        target = existing.index.intersection(current_i)
+
         n.generators.loc[target, "p_nom_max"] -= existing.loc[target]
 
-    n.generators["p_nom_max"] = n.generators.p_nom_max.clip(lower=0)
+    n.generators.loc[current_i, "p_nom_max"] = n.generators.loc[
+        current_i, "p_nom_max"
+    ].clip(lower=0)
 
-    # Where land use constraint reduces p_nom_max below p_nom / p_nom_min,
-    # cap both down to p_nom_max to remain feasible.
-    # This happens when existing capacity already exceeds the land use budget.
-    violating = n.generators.p_nom_min > n.generators.p_nom_max
-    if violating.any():
+    current = n.generators.loc[current_i]
+    violating = current.index[current.p_nom_min > current.p_nom_max]
+
+    if not violating.empty:
         logger.warning(
-            f"Land use constraint reduced p_nom_max below p_nom/p_nom_min for "
-            f"{violating.sum()} generators. Capping p_nom and p_nom_min to p_nom_max:\n"
-            f"{n.generators.index[violating].tolist()}"
+            "Land-use potential is below mandatory capacity. "
+            "Setting p_nom_max to p_nom_min for: %s",
+            violating.tolist(),
         )
-        n.generators.loc[violating, "p_nom_min"] = n.generators.loc[
-            violating, "p_nom_max"
+        n.generators.loc[violating, "p_nom_max"] = n.generators.loc[
+            violating, "p_nom_min"
         ]
-        n.generators.loc[violating, "p_nom"] = n.generators.loc[violating, "p_nom_max"]
 
 
 def _add_land_use_constraint_m(n):

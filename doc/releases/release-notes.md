@@ -30,6 +30,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add option to fill missing hydro technologies [PR #1989](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1989)
 
+* Improve hydro inflow calibration by technology [PR #1707](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1707). `renewable.hydro.multiplier` is deprecated and takes precedence over `renewable.hydro.correction_factor` during migration. The correction factor now scales the national generation target when normalization is enabled, or scales filtered inflows otherwise. Existing calibrations can change because the old correction factor acted before `clip_min_inflow`.
+
 **Minor Changes and bug-fixing**
 
 * Round solver results before converting cluster allocations to integers to preserve the requested number of clusters. [PR #2246](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2246)
@@ -124,6 +126,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Fix natura exclusion removing all land (zero solar and wind potential) with recent GDAL versions by selecting protected cells explicitly [PR #2117](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2117)
 
 * Fix myopic land-use constraints to handle missing current-horizon generators without raising `KeyError`, for both standard and generator-clustered networks [PR #2114](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2114)
+
+* Fix myopic land-use accounting by excluding current-horizon capacities from existing land-use deductions and preventing further expansion where mandatory capacity exceeds the remaining land-use potential [PR #2120](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2120)
 
 * Updated dataset license specifications for GADM, Copernicus, and EEZ datasets [PR #2097](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2097)
 
