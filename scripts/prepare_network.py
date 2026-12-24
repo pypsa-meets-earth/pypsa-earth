@@ -181,13 +181,14 @@ def add_emission_prices(n, co2_price=0.0, generators=None):
     ).sum(axis=1)
     gens = n.generators.index if generators is None else generators
     gen_ep = (
-        n.generators.loc[gens, "carrier"].map(ep).astype(float) / n.generators.loc[gens, "efficiency"]
+        n.generators.loc[gens, "carrier"].map(ep).astype(float)
+        / n.generators.loc[gens, "efficiency"]
     )
     n.generators.loc[gens, "marginal_cost"] += gen_ep.fillna(0.0)
     if generators is not None:
         return
     su_ep = (
-        n.storage_units.carrier.map(ep).astype(float) 
+        n.storage_units.carrier.map(ep).astype(float)
         / n.storage_units.efficiency_dispatch
     )
     n.storage_units["marginal_cost"] += su_ep
