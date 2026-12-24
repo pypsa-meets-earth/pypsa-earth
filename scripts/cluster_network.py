@@ -219,7 +219,7 @@ def get_feature_for_hac(n, buses_i=None, feature=None):
             feature_data[carrier] = attach
 
     if feature.split("-")[1] == "time":
-        feature_data = pd.DataFrame(columns=buses_i)
+        feature_data = pd.DataFrame(columns=buses_i, dtype=float)
         for carrier in carriers:
             gen_i = n.generators.query("carrier == @carrier").index
             attach = n.generators_t.p_max_pu[gen_i].rename(
@@ -314,8 +314,6 @@ def distribute_clusters(
             n_df.groupby(["country", "sub_network"]).sum().pipe(normed).squeeze()
         )
 
-    distribution_factor.index.name = "cluster"
-
     N = n.buses.groupby(["country", "sub_network"]).size()[distribution_factor.index]
 
     assert (
@@ -348,7 +346,12 @@ def distribute_clusters(
 
     m = linopy.Model()
     clusters = m.add_variables(
-        lower=1, upper=N, coords=[distribution_factor.index], name="n", integer=True
+        lower=1,
+        upper=N,
+        coords=[distribution_factor.index],
+        dims=["cluster"],
+        name="n",
+        integer=True,
     )
 
     m.add_constraints(clusters.sum() == n_clusters, name="tot")

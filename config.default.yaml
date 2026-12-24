@@ -132,6 +132,11 @@ osm:
 
   download_osm_data: # Options of the download_osm_data script
     nprocesses: 4 # number of processes to be used in download_osm_data
+    source: "latest" # OSM snapshot: "latest", "historical" (uses target_date) or "custom" (uses custom_path)
+    target_date: # [YYYY-MM-DD] snapshot date when source is "historical", e.g. "2020-01-01"
+    custom_path: # used when source is "custom"
+      pbf: "data/custom/osm/pbf" # folder with <country>-latest.osm.pbf files (required)
+      power: "data/custom/osm/power" # folder with pre-filtered power .json files (optional)
 
 # ------------------- Clustering -------------------
 clustering:
@@ -462,14 +467,16 @@ renewable:
     hydro_max_hours: "energy_capacity_totals_by_country" # method to estimate max_hours of reservoirs without a reported duration: "energy_capacity_totals_by_country" or "estimate_by_large_installations"
     hydro_max_hours_default: 6.0 # (optional, default 6) Default value of max_hours for hydro when NaN values are found
     hydro_capacities: "data/hydro_capacities.csv" # path to the table containing statistics of hydro powerplants in the format of data/hydro_capacities.csv
-    clip_min_inflow: 1.0
+    clip_min_inflow: 1.0 # Set raw inflows below this threshold to zero before scaling or normalization
     extendable: true
-    normalization:
-      method: irena # 'hydro_capacities' to rescale country hydro production by using hydro_capacities, 'eia' or 'irena' to rescale by eia or irena data, false for no rescaling
+    normalization: # Set false to disable; reservoirs receive the national target remaining after RoR potential
+      method: irena # Source of national generation statistics: 'hydro_capacities', 'eia' or 'irena'
       # use the weather year for weather-dominated variations (installed capacity is changing slowly)
       # the technology-year for policy-determined changes (installed capacity is changing quickly)
-      year: 2023 # (optional) year of statistics used to rescale the runoff time series. When not provided, the cutout weather year is used
-    multiplier: 1.1 # multiplier applied after the normalization of the hydro production; default 1.0
+      year: 2023 # Year of national generation statistics; defaults to the cutout weather year
+      quantile_ror: 0.9 # RoR plants reach nominal capacity at the  inflow percentile (e.g. 90th); excess water bypasses turbines
+      quantile_reservoir: 1. # Reservoirs capture water up to this inflow percentile; excess water spills (1.0: all inflows retained)
+    correction_factor: 1. # Multiply the national hydro generation target when normalization is enabled. Otherwise, scale inflows after clip_min_inflow
     hydro_min_inflow_pu: 1.0 # [hour] A threshold of energy to power ratio to classify hydro powerplants as reservoirs in case type is missed
   csp:
     cutout: auto
@@ -992,7 +999,8 @@ sector:
   home_battery: true # adds home batteries to low voltage buses ((only work if electricity_distribution_grid: true)
   transmission_efficiency:
     electricity distribution grid:
-      efficiency_static: 0.97 # efficiency of distribution grid (i.e. 3% loses)
+      efficiency_static: 0.97 # distribution grid efficiency in both directions
+      demand_includes_distribution_losses: false # set true only if AC demand includes distribution losses
     H2 pipeline:
       efficiency_per_1000km: 1
       compression_per_1000km: 0.017 # DEA technology data. Mean of  Energy losses, lines 5000-20000 MW and lines >20000 MW for 2020, 2030 and 2050, [%/1000 km]
