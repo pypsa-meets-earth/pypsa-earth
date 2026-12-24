@@ -29,7 +29,7 @@ def preprocess_airports(df):
     # Keep only airports that have schedules
     df = df.loc[df["scheduled_service"].isin(["yes"])]
 
-    df.insert(2, "airport_size_nr", 1)
+    df.insert(2, "airport_size_nr", 1.0)
     df.loc[df["type"].isin(["medium_airport"]), "airport_size_nr"] = 1
     df.loc[df["type"].isin(["large_airport"]), "airport_size_nr"] = (
         snakemake.params.airport_sizing_factor
@@ -37,7 +37,7 @@ def preprocess_airports(df):
 
     # Calculate the number of total airports size
     df1 = df.copy()
-    df1 = df1.groupby(["iso_country"]).sum("airport_size_nr")
+    df1 = df1.groupby("iso_country")[["airport_size_nr"]].sum()
     df1 = df1[["airport_size_nr"]]
     df1 = df1.rename(columns={"airport_size_nr": "Total_airport_size_nr"}).reset_index()
 
@@ -71,7 +71,7 @@ if __name__ == "__main__":
 
     if snakemake.params.airport_custom_data:
         custom_airports = Path(BASE_DIR).joinpath("data", "custom", "airports.csv")
-        shutil.copy(custom_airports, snakemake.output[0])
+        shutil.copy(custom_airports, snakemake.output.airports)
     else:
         # Prepare downloaded data
         airports_csv = read_csv_nafix(snakemake.input.airports_raw, index_col=0)
@@ -118,4 +118,6 @@ if __name__ == "__main__":
         airports = preprocess_airports(df)
 
         # Save
-        airports.to_csv(snakemake.output[0], sep=",", encoding="utf-8", header="true")
+        airports.to_csv(
+            snakemake.output.airports, sep=",", encoding="utf-8", header="true"
+        )

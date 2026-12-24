@@ -369,6 +369,63 @@ def _update_offwind_capital_cost(
     return connection_cost
 
 
+def fixed_generator_marginal_cost(
+    costs: pd.DataFrame,
+    cost_key: str,
+    plant_efficiencies: pd.Series,
+) -> pd.Series:
+    """
+    Marginal cost of non-extendable generators in the current planning horizon.
+
+    The cost table gives one marginal cost per technology,
+    ``VOM + fuel / technology_efficiency``, where ``technology_efficiency`` is
+    the efficiency of that technology in the current horizon. Non-extendable
+    generators (existing plants, or plants built in an earlier horizon) keep
+    their own efficiency, so the fuel part is recalculated with it:
+
+    ``technology_marginal_cost + fuel * (1 / plant_efficiency - 1 / technology_efficiency)``
+
+    which equals ``VOM + fuel / plant_efficiency``. VOM and fuel prices are
+    those of the current horizon. Starting from ``technology_marginal_cost``
+    instead of ``VOM`` keeps marginal costs set in the config
+    (``costs: marginal_cost:``). Technologies without fuel costs get
+    ``technology_marginal_cost``.
+
+    Parameters
+    ----------
+    costs : pd.DataFrame
+        Cost table of the current planning horizon, indexed by technology.
+    cost_key : str
+        Technology in the cost table.
+    plant_efficiencies : pd.Series
+        Efficiencies of the generators, indexed by generator.
+
+    Returns
+    -------
+    pd.Series
+        Marginal cost [currency/MWh] indexed by generator.
+    """
+    technology_marginal_cost = costs.at[cost_key, "marginal_cost"]
+    marginal_cost = pd.Series(technology_marginal_cost, index=plant_efficiencies.index)
+
+    fuel_cost = costs.at[cost_key, "fuel"] if "fuel" in costs.columns else np.nan
+    if pd.isna(fuel_cost) or fuel_cost == 0:
+        return marginal_cost
+
+    technology_efficiency = costs.at[cost_key, "efficiency"]
+    if (
+        pd.isna(technology_efficiency)
+        or technology_efficiency <= 0
+        or plant_efficiencies.isna().any()
+        or (plant_efficiencies <= 0).any()
+    ):
+        raise ValueError(f"Invalid efficiency for existing {cost_key} generators.")
+
+    return marginal_cost + fuel_cost * (
+        1 / plant_efficiencies - 1 / technology_efficiency
+    )
+
+
 def update_generator_costs(
     n: pypsa.Network,
     costs: pd.DataFrame,
@@ -378,9 +435,9 @@ def update_generator_costs(
     """
     Update horizon-specific cost attributes on generators in-place.
 
-    - **marginal_cost** is refreshed for **all** generators whose carrier is
-      in the cost table (operating costs change per horizon for existing and
-      new-build units).
+    - **marginal_cost** is refreshed using horizon-specific technology costs.
+      Existing generators retain their plant-specific fuel-efficiency
+      corrections, while extendable generators use the technology costs.
     - **capital_cost**, **efficiency**, and **lifetime** are refreshed **only
       for extendable** (new-build) generators. Non-extendable plants keep
       build-time efficiency and lifetime; their capital_cost is irrelevant to
@@ -418,13 +475,20 @@ def update_generator_costs(
 
         is_carrier = n.generators.carrier == carrier
         is_ext = is_carrier & n.generators.p_nom_extendable
+        is_fixed = is_carrier & ~n.generators.p_nom_extendable
 
-        # marginal_cost: refresh for all units — operating costs change per horizon
+        # Extendable generators: marginal cost of the technology in this horizon.
         _assign_component_attrs(
             n.generators,
-            is_carrier,
+            is_ext,
             marginal_cost=costs.at[cost_key, "marginal_cost"],
         )
+
+        # Non-extendable generators: this horizon's fuel and VOM at their own efficiency.
+        if is_fixed.any():
+            n.generators.loc[is_fixed, "marginal_cost"] = fixed_generator_marginal_cost(
+                costs, cost_key, n.generators.loc[is_fixed, "efficiency"]
+            )
 
         # capital_cost / efficiency / lifetime: extendable units only
         if not is_ext.any():

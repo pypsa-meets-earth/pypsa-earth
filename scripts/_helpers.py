@@ -14,7 +14,9 @@ rule. It is not meant to be run as a standalone Snakemake rule. The helpers are
 grouped roughly as follows:
 
 - **Configuration and logging**: ``check_config_version``,
-  ``update_cutout_config``, ``copy_default_files``, ``create_logger``,
+  ``migrate_config``, ``resolve_weather_configuration``,
+  ``validate_cutout_configuration``,  ``update_cutout_config``,
+  ``copy_default_files``, ``create_logger``,
   ``configure_logging``, ``handle_exception``, ``read_osm_config``,
   ``update_config_dictionary``.
 - **Network aggregation**: ``update_p_nom_max``, ``aggregate_p_nom``,
@@ -406,6 +408,27 @@ def _migrate_custom_powerplants_method(
     )
 
 
+def _migrate_hydro_multiplier(
+    config: dict[str, Any], warn: Callable[[str, str], None]
+) -> None:
+    """Use the legacy hydro multiplier as the correction factor."""
+    old_path = "renewable.hydro.multiplier"
+    new_path = "renewable.hydro.correction_factor"
+    if not _has_nested(config, old_path):
+        return
+
+    factor = _get_nested(config, new_path)
+    if factor is not None and factor != 1.0:
+        warnings.warn(
+            f"Migration uses '{old_path}' and overwrites '{new_path}' ({factor}). "
+            f"Remove '{old_path}' and set '{new_path}' to the intended value.",
+            UserWarning,
+            stacklevel=3,
+        )
+    _set_nested(config, new_path, _get_nested(config, old_path))
+    warn(old_path, new_path)
+
+
 def migrate_config(
     config: dict[str, Any],
     migrations: Sequence[tuple[str, str]] | None = None,
@@ -453,18 +476,171 @@ def migrate_config(
     _migrate_solar_thermal_enable(config, _warn)
     _migrate_co2_budget_base_value(config, _warn)
     _migrate_demand_and_h2export(config, _warn)
+    _migrate_hydro_multiplier(config, _warn)
     _migrate_simple_keys(config, migrations or CONFIG_MIGRATIONS, _warn)
+
+    return config
+
+
+def resolve_weather_configuration(config: dict) -> dict:
+    """
+    Resolve demand weather year and optional automatic cutout naming.
+
+    Snapshot dates are preserved. The demand weather year and default
+    cutout can independently be derived from snapshots. Explicit cutout
+    names and definitions are preserved.
+
+    Parameters
+    ----------
+    config : dict
+        Workflow configuration dictionary.
+
+    Returns
+    -------
+    dict
+        Updated configuration dictionary.
+    """
+    load_options = config["load_options"]
+    atlite_config = config["atlite"]
+    configured_year = load_options["weather_year"]
+    derive_load_year = configured_year == "derive_from_snapshots"
+    default_cutout = atlite_config["default"]
+    cutouts = atlite_config["cutouts"]
+    derive_cutout = "{year}" in default_cutout or "{module}" in default_cutout
+
+    if derive_load_year or derive_cutout:
+        start = pd.Timestamp(config["snapshots"]["start"])
+        end = pd.Timestamp(config["snapshots"]["end"])
+
+        snapshot_year = start.year
+        next_year = pd.Timestamp(year=snapshot_year + 1, month=1, day=1, tz=start.tz)
+        if end > next_year or (
+            end == next_year
+            and config["snapshots"].get("inclusive", "left") in ("both", "right")
+        ):
+            raise ValueError(
+                "Automatic weather-year selection requires snapshots within a single "
+                "calendar year. January 1 of the following year is allowed "
+                "only as an exclusive end boundary."
+            )
+
+    load_source = load_options["source"]
+    if load_source == "ssp":
+        warnings.warn(
+            "Load source 'ssp' is deprecated; use 'gegis' instead.",
+            FutureWarning,
+            stacklevel=2,
+        )
+        load_source = load_options["source"] = "gegis"
+
+    if derive_load_year:
+        weather_year = snapshot_year
+    elif isinstance(configured_year, int) and not isinstance(configured_year, bool):
+        weather_year = configured_year
+    elif load_source == "gegis" and isinstance(configured_year, str):
+        if re.fullmatch(r"[0-9]{4}", configured_year):
+            weather_year = int(configured_year)
+        elif re.fullmatch(r"[^/\\]+_custom", configured_year):
+            weather_year = configured_year
+        else:
+            raise ValueError(f"Invalid GEGIS weather year {configured_year!r}.")
+    else:
+        raise TypeError(
+            "`load_options.weather_year` must be an integer or "
+            f"'derive_from_snapshots', received {configured_year!r}."
+        )
+
+    if load_source == "gegis":
+        if isinstance(weather_year, int) and weather_year not in {2011, 2013, 2018}:
+            raise ValueError(
+                f"Weather year {weather_year} is not available for the GEGIS "
+                "load source. Supported bundled years are 2011, 2013, and 2018. "
+                "Use a custom demand folder with a '_custom' suffix for other data."
+            )
+    elif load_source == "demcast":
+        if not 2000 <= weather_year <= 2025:
+            raise ValueError(
+                f"Weather year {weather_year} is not available for the "
+                "DemandCast load source. Supported years range from 2000 to 2025 "
+                "(2025 is available for 91 countries)."
+            )
+    else:
+        raise ValueError(
+            f"Unknown load source {load_source!r}. Expected `gegis` or `demcast`."
+        )
+
+    load_options["weather_year"] = weather_year
+
+    if derive_cutout:
+        cutout_config = cutouts.pop(default_cutout)
+        cutout_name = default_cutout.format(
+            year=snapshot_year, module=cutout_config["module"]
+        )
+
+        # Explicit settings override the template while inheriting its defaults.
+        cutouts[cutout_name] = cutout_config | cutouts.get(cutout_name, {})
+        atlite_config["default"] = cutout_name
+        for technology in config.get("renewable", {}).values():
+            if technology.get("cutout") == default_cutout:
+                technology["cutout"] = cutout_name
+
+    return config
+
+
+def validate_cutout_configuration(config: dict) -> dict:
+    """
+    Validate how the resolved weather cutout is obtained.
+
+    Log when a renewable technology uses a cutout that is also available
+    for retrieval. The retrieval rule validates the requested name and
+    geographic coverage when it is actually needed.
+
+    Parameters
+    ----------
+    config : dict
+        Workflow configuration dictionary.
+
+    Returns
+    -------
+    dict
+        Unchanged configuration dictionary.
+    """
+    if not config["enable"].get("build_cutout", False):
+        return config
+
+    prebuilt_cutouts = {
+        Path(output).stem
+        for bundle in config["databundles"].values()
+        if bundle.get("category") == "cutouts"
+        and bundle.get("tutorial", False) == config.get("tutorial", False)
+        for output in bundle.get("output", [])
+        if Path(output).suffix == ".nc"
+    }
+    for cutout_name in sorted(
+        {tech["cutout"] for tech in config["renewable"].values()} & prebuilt_cutouts
+    ):
+        logger.info(
+            "The requested cutout %s is also available for retrieval; "
+            "building it locally is enabled.",
+            cutout_name,
+        )
 
     return config
 
 
 def update_cutout_config(config: dict) -> dict:
     """
-    Update renewable cutout settings in the configuration.
+    Replace ``cutout: auto`` entries with the resolved default cutout.
 
-    This function replaces any `"auto"` cutout entries in the
-    `config["renewable"]` section with the default cutout specified in
-    `config["atlite"]["default"]`.
+    Parameters
+    ----------
+    config : dict
+        Workflow configuration dictionary.
+
+    Returns
+    -------
+    dict
+        Updated configuration dictionary.
     """
     cutout_default = config["atlite"]["default"]
 
@@ -687,7 +863,7 @@ def aggregate_p_nom(n: pypsa.Network) -> pd.Series:
             n.generators.groupby("carrier").p_nom_opt.sum(),
             n.storage_units.groupby("carrier").p_nom_opt.sum(),
             n.links.groupby("carrier").p_nom_opt.sum(),
-            n.loads_t.p.groupby(n.loads.carrier, axis=1).sum().mean(),
+            n.loads_t.p.T.groupby(n.loads.carrier).sum().T.mean(),
         ]
     )
 
@@ -1664,7 +1840,7 @@ def create_network_topology(
 
     candidates = pd.concat(
         [n.lines[ln_attrs], n.links.loc[n.links.carrier == "DC", lk_attrs]]
-    ).fillna(0)
+    ).fillna({"length": 0.0, "underwater_fraction": 0.0})
 
     positive_order = candidates.bus0 < candidates.bus1
     candidates_p = candidates[positive_order]
@@ -1743,10 +1919,9 @@ def cycling_shift(
     """
     Cyclic shift on index of pd.Series|pd.DataFrame by number of steps.
     """
-    df = df.copy()
-    new_index = np.roll(df.index, steps)
-    df.values[:] = df.reindex(index=new_index).values
-    return df
+    shifted = df.iloc[np.roll(np.arange(len(df)), steps)].copy()
+    shifted.index = df.index
+    return shifted
 
 
 def get_country(target: str, **keys: str) -> str | float:
@@ -1868,13 +2043,16 @@ def _get_shape_col_gdf(
             if "GADM_ID" in gdf_shapes.columns:
                 col = "GADM_ID"
 
-                if gdf_shapes[col][0][
-                    :3
-                ].isalpha():  # TODO clean later by changing all codes to 2 letters
+                if (
+                    gdf_shapes[col].iloc[0][:3].isalpha()
+                ):  # TODO clean later by changing all codes to 2 letters
                     gdf_shapes[col] = gdf_shapes[col].apply(
                         lambda name: three_2_two_digits_country(name[:3]) + name[3:]
                     )
-            elif gdf_shapes[col][0][:2].isalpha() and gdf_shapes[col][0][:3].isalpha():
+            elif (
+                gdf_shapes[col].iloc[0][:2].isalpha()
+                and gdf_shapes[col].iloc[0][:3].isalpha()
+            ):
                 gdf_shapes[col] = gdf_shapes[col].apply(
                     lambda name: three_2_two_digits_country(name[:3]) + name[3:]
                 )
@@ -2162,7 +2340,7 @@ def lossy_bidirectional_links(n: pypsa.Network, carrier: str) -> None:
 
     # add the new reversed links to the network and fill the newly created trackers with default values for the other links
     n.links = pd.concat([n.links, rev_links], sort=False)
-    n.links["reversed"] = n.links["reversed"].fillna(False).infer_objects(copy=False)
+    n.links["reversed"] = n.links["reversed"].fillna(False).astype(bool)
     n.links["length_original"] = n.links["length_original"].fillna(n.links.length)
 
 
@@ -2602,3 +2780,80 @@ def get_linetype_by_voltage_and_country(
         key=lambda candidate: abs(float(candidate) - float(v_nom)),
     )
     return mapping[voltage]
+
+
+def cutout_overwrite_guard(cutout_dir: str, tutorial: bool) -> Callable:
+    """
+    Return a Snakemake input function that protects existing cutouts.
+
+    The returned function checks whether the requested cutout file already
+    exists. If it does, execution is terminated to avoid overwriting it.
+    Tutorial cutouts are exempt and should be removed once no longer needed.
+
+    Parameters
+    ----------
+    cutout_dir : str
+        Cutout subdirectory relative to ``cutouts/`` (``CDIR`` in the Snakefile).
+    tutorial : bool
+        Whether the workflow runs in tutorial mode.
+
+    Returns
+    -------
+    Callable
+        Input function taking the rule wildcards and returning an empty list.
+    """
+
+    def _terminate_if_cutout_exists(w):
+        cutout_fl = "cutouts/" + cutout_dir + f"{w.cutout}.nc"
+
+        if os.path.exists(cutout_fl) and not tutorial:
+            raise Exception(
+                f"The requested cutout '{cutout_fl}' already exists. "
+                "Disable `build_cutout` and `retrieve_cutout` to reuse it. "
+                "To replace it, remove or rename the existing file before rerunning "
+                "the workflow."
+            )
+
+        return []
+
+    return _terminate_if_cutout_exists
+
+
+def memory(w) -> int:
+    """
+    Estimate the memory (MB) required to solve a network from its wildcards.
+
+    The estimate scales with the number of clusters and is reduced by temporal
+    aggregation (``<N>h``) or segmentation (``<N>seg``) in the ``opts`` wildcard.
+
+    Parameters
+    ----------
+    w : snakemake.io.Wildcards
+        Rule wildcards; requires ``opts`` and ``clusters``.
+
+    Returns
+    -------
+    int
+        Estimated memory in MB.
+    """
+    factor = 3.0
+    for o in w.opts.split("-"):
+        m = re.match(r"^(\d+)h$", o, re.IGNORECASE)
+        if m is not None:
+            factor /= int(m.group(1))
+            break
+    for o in w.opts.split("-"):
+        m = re.match(r"^(\d+)seg$", o, re.IGNORECASE)
+        if m is not None:
+            factor *= int(m.group(1)) / 8760
+            break
+    if w.clusters.endswith("m"):
+        return int(factor * (18000 + 180 * int(w.clusters[:-1])))
+    elif w.clusters.endswith("flex"):
+        return int(factor * (18000 + 180 * int(w.clusters[:-4])))
+    elif w.clusters == "all":
+        return int(factor * (18000 + 180 * 4000))
+    elif w.clusters == "min":
+        return int(factor * (18000 + 180 * 20))
+    else:
+        return int(factor * (10000 + 195 * int(w.clusters)))

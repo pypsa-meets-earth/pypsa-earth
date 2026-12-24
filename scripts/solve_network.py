@@ -92,9 +92,11 @@ from _helpers import (
     read_csv_nafix,
 )
 from linopy import LinearExpression
+from process_cost_data import get_yearly_currency_exchange_rate
 from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 
 logger = create_logger(__name__)
+
 
 if PYPSA_V1:
     pypsa.optimization.optimize.logger.setLevel(logging.WARNING)
@@ -140,6 +142,22 @@ def prepare_network(n, solve_opts, config):
         n.line_volume_limit_dual = n.global_constraints.at["lv_limit", "mu"]
 
     if solve_opts.get("load_shedding"):
+        costs_config = config["costs"]
+        output_currency = costs_config["output_currency"]
+        exchange_rate = 1.0
+        if output_currency != "EUR":
+            exchange_rate = get_yearly_currency_exchange_rate(
+                "EUR",
+                output_currency,
+                future_exchange_rate_strategy=costs_config.get(
+                    "future_exchange_rate_strategy", "reference"
+                ),
+                custom_future_exchange_rate=costs_config.get(
+                    "custom_future_exchange_rate"
+                ),
+            )
+        # Convert EUR/kWh to model currency/MWh.
+        shedding_cost = solve_opts["load_shedding"] * 1000 * exchange_rate
         required_p_nom = get_load_shedding_capacity(n, safety_margin=1.2)
         n.add("Carrier", "load shedding", color="#dd2e23", nice_name="Load shedding")
         n.add(
@@ -149,7 +167,7 @@ def prepare_network(n, solve_opts, config):
             bus=n.buses.index,
             carrier="load shedding",
             sign=1,
-            marginal_cost=solve_opts.get("load_shedding") * 1000,  # convert to Eur/MWh
+            marginal_cost=shedding_cost,
             p_nom=required_p_nom.reindex(n.buses.index, fill_value=0.5e6),
         )
 
@@ -170,9 +188,11 @@ def prepare_network(n, solve_opts, config):
     if solve_opts.get("nhours"):
         nhours = solve_opts["nhours"]
         n.set_snapshots(n.snapshots[:nhours])
-        n.snapshot_weightings[:] = 8760.0 / nhours
+        n.snapshot_weightings = pd.DataFrame(
+            8760.0 / nhours, index=n.snapshots, columns=n.snapshot_weightings.columns
+        )
 
-    if snakemake.config["foresight"] == "myopic":
+    if config["foresight"] == "myopic":
         add_land_use_constraint(n)
 
     return n
@@ -219,11 +239,14 @@ def add_CCL_constraints(n, config):
     )
 
     capacity_variable = n.model["Generator-p_nom"]
+    generator_dim = capacity_variable.dims[-1]
+    extendable_i = capacity_variable.indexes[generator_dim]
 
-    # get carriers to which CCL constraints apply
+    # Get carriers to which CCL constraints apply from generators represented
+    # by the nominal-capacity variable.
+    gens = n.generators.loc[extendable_i]
     ccl_carriers = agg_p_nom_minmax.index.get_level_values(1).unique()
-    ext_carriers = n.generators.query("p_nom_extendable").carrier.unique()
-    ccl_carriers = ccl_carriers[ccl_carriers.isin(ext_carriers)]
+    ccl_carriers = ccl_carriers[ccl_carriers.isin(gens.carrier.unique())]
 
     # If no CCL carriers found, return early
     if not ccl_carriers.any():
@@ -232,8 +255,9 @@ def add_CCL_constraints(n, config):
         )
         return
 
-    # Get extendable generators for relevant carriers
-    gens = n.generators[n.generators.carrier.isin(ccl_carriers)]
+    gens = gens[gens.carrier.isin(ccl_carriers)]
+    capacity_variable = capacity_variable.loc[gens.index]
+
     if not PYPSA_V1:
         gens = gens.rename_axis(index="Generator-ext")
 
@@ -245,22 +269,38 @@ def add_CCL_constraints(n, config):
     # Prepare LHS
     lhs = capacity_variable.groupby(grouper).sum()
 
-    # Obtain existing capacities
-    existing_capacities = gens.p_nom.groupby(
-        [grouper["country"], grouper["carrier"]]
-    ).sum()
-
     # Obtain minimum and maximum constraint limits
     min_values = agg_p_nom_minmax["min"]
     max_values = agg_p_nom_minmax["max"]
 
-    # Adjust limits if existing capacities are considered
+    # Adjust limits for active fixed capacity if requested.
     if agg_p_nom_limits.get("include_existing", False):
+        dispatch_variable = n.model["Generator-p"]
+        dispatch_dim = dispatch_variable.dims[-1]
+        active_i = dispatch_variable.indexes[dispatch_dim]
+
+        fixed_i = active_i.difference(extendable_i)
+        fixed = n.generators.loc[fixed_i]
+        fixed = fixed[fixed.carrier.isin(ccl_carriers)]
+
+        fixed_grouper = pd.concat(
+            [
+                fixed.bus.map(n.buses.country).rename("country"),
+                fixed.carrier,
+            ],
+            axis=1,
+        )
+        existing_capacities = fixed.p_nom.groupby(
+            [fixed_grouper["country"], fixed_grouper["carrier"]]
+        ).sum()
+
+        existing_capacities = existing_capacities.reindex(
+            agg_p_nom_minmax.index, fill_value=0
+        )
         min_values = (min_values - existing_capacities).clip(lower=0)
         max_values = (max_values - existing_capacities).clip(lower=0)
-        logger.info(
-            f"Considered existing capacities in CCL constraints for carrier {c}."
-        )
+
+        logger.info("Considered existing fixed capacities in CCL constraints.")
 
     # Convert limits to xarray for masking
     min_values = xr.DataArray(min_values.dropna()).rename(dim_0="group")
@@ -317,12 +357,11 @@ def add_EQ_constraints(n, o, scaling=1e-1):
         lgrouper = n.loads.bus
         sgrouper = n.storage_units.bus
     load = (
-        n.snapshot_weightings.generators
-        @ n.loads_t.p_set.groupby(lgrouper, axis=1).sum()
+        n.snapshot_weightings.generators @ n.loads_t.p_set.T.groupby(lgrouper).sum().T
     )
     inflow = (
         n.snapshot_weightings.stores
-        @ n.storage_units_t.inflow.groupby(sgrouper, axis=1).sum()
+        @ n.storage_units_t.inflow.T.groupby(sgrouper).sum().T
     )
     inflow = inflow.reindex(load.index).fillna(0.0)
     rhs = scaling * (level * load - inflow)
@@ -376,11 +415,12 @@ def add_BAU_constraints(n, config):
     OCGT bus 1 + OCGT bus 2 + ... > 100000
     """
     mincaps = pd.Series(config["electricity"]["BAU_mincapacities"])
+    generators = n.components.generators
+    ext_i = generators.extendables.difference(generators.inactive_assets)
+    if ext_i.empty:
+        return
     p_nom = n.model["Generator-p_nom"]
-    ext_i = n.generators.query("p_nom_extendable")
-    ext_carrier = ext_i.carrier
-    if not PYPSA_V1:
-        ext_carrier = ext_carrier.rename_axis("Generator-ext")
+    ext_carrier = n.generators.loc[ext_i, "carrier"]
     ext_carrier_i = xr.DataArray(ext_carrier)
     lhs = p_nom.groupby(ext_carrier_i).sum()
     rhs = mincaps[lhs.indexes["carrier"]].rename_axis("carrier")
@@ -411,17 +451,24 @@ def add_SAFE_constraints(n, config):
     margin = 1.0 + config["electricity"]["SAFE_reservemargin"]
     reserve_margin = peakdemand * margin
     conventional_carriers = config["electricity"]["conventional_carriers"]
-    ext_gens_i = n.generators.index[
-        n.generators["carrier"].isin(conventional_carriers)
-        & n.generators["p_nom_extendable"]
+
+    generators = n.components.generators
+    p_nom_i = generators.extendables.difference(generators.inactive_assets)
+    if p_nom_i.empty:
+        return
+    p_nom = n.model["Generator-p_nom"]
+    ext_gens = n.generators.loc[p_nom_i]
+    ext_gens_i = ext_gens.index[ext_gens["carrier"].isin(conventional_carriers)]
+    lhs = p_nom.loc[ext_gens_i].sum()
+
+    dispatch_i = generators.active_assets
+    fixed_gens = n.generators.loc[dispatch_i]
+    fixed_conv_i = fixed_gens.index[
+        ~fixed_gens["p_nom_extendable"]
+        & fixed_gens["carrier"].isin(conventional_carriers)
     ]
-    p_nom = n.model["Generator-p_nom"].loc[ext_gens_i]
-    lhs = p_nom.sum()
-    exist_conv_caps = n.generators.loc[
-        ~n.generators["p_nom_extendable"]
-        & n.generators["carrier"].isin(conventional_carriers),
-        "p_nom",
-    ].sum()
+    exist_conv_caps = n.generators.loc[fixed_conv_i, "p_nom"].sum()
+
     rhs = reserve_margin - exist_conv_caps
     n.model.add_constraints(lhs >= rhs, name="safe_mintotalcap")
 
@@ -440,61 +487,60 @@ def add_operational_reserve_margin_constraint(n, sns, config):
     EPSILON_VRES = reserve_config["epsilon_vres"]
     CONTINGENCY = reserve_config["contingency"]
 
-    col_name = "name" if PYPSA_V1 else "Generator"
+    gen_i = n.components.generators.active_assets
 
-    # Reserve Variables
-    n.model.add_variables(
-        0, np.inf, coords=[sns, n.generators.index], name="Generator-r"
-    )
+    # Reserve variables
+    n.model.add_variables(0, np.inf, coords=[sns, gen_i], name="Generator-r")
     reserve = n.model["Generator-r"]
-    summed_reserve = reserve.sum(col_name)
+    lhs = reserve.sum("name")
 
     # Share of extendable renewable capacities
-    ext_i = n.generators.query("p_nom_extendable").index
-    vres_i = n.generators_t.p_max_pu.columns
-    if not ext_i.empty and not vres_i.empty:
-        capacity_factor = n.generators_t.p_max_pu[vres_i.intersection(ext_i)]
-        p_nom_vres = n.model["Generator-p_nom"].loc[vres_i.intersection(ext_i)]
-        if not PYPSA_V1:
-            p_nom_vres = p_nom_vres.rename({"Generator-ext": "Generator"})
-        lhs = summed_reserve + (
-            p_nom_vres * (-EPSILON_VRES * xr.DataArray(capacity_factor))
-        ).sum(col_name)
+    generators = n.generators.loc[gen_i]
+    ext_i = generators.index[generators["p_nom_extendable"]]
+    vres_i = n.generators_t.p_max_pu.columns.intersection(gen_i)
 
-    # Total demand per t
+    if not ext_i.empty and not vres_i.empty:
+        vres_ext_i = vres_i.intersection(ext_i)
+        if not vres_ext_i.empty:
+            capacity_factor = n.generators_t.p_max_pu[vres_ext_i]
+            p_nom_vres = n.model["Generator-p_nom"].loc[vres_ext_i]
+
+            lhs += (p_nom_vres * (-EPSILON_VRES * xr.DataArray(capacity_factor))).sum(
+                "name"
+            )
+
+    # Total demand per snapshot
     demand = get_as_dense(n, "Load", "p_set").sum(axis=1)
 
-    # VRES potential of non extendable generators
-    capacity_factor = n.generators_t.p_max_pu[vres_i.difference(ext_i)]
-    renewable_capacity = n.generators.p_nom[vres_i.difference(ext_i)]
+    # VRES potential of non-extendable generators
+    fixed_vres_i = vres_i.difference(ext_i)
+    capacity_factor = n.generators_t.p_max_pu[fixed_vres_i]
+    renewable_capacity = n.generators.loc[fixed_vres_i, "p_nom"]
     potential = (capacity_factor * renewable_capacity).sum(axis=1)
 
-    # Right-hand-side
     rhs = EPSILON_LOAD * demand + EPSILON_VRES * potential + CONTINGENCY
 
     n.model.add_constraints(lhs >= rhs, name="reserve_margin")
 
 
 def update_capacity_constraint(n):
-    gen_i = n.generators.index
-    ext_i = n.generators.query("p_nom_extendable").index
-    fix_i = n.generators.query("not p_nom_extendable").index
-
     dispatch = n.model["Generator-p"]
     reserve = n.model["Generator-r"]
+    gen_i = n.components.generators.active_assets
 
-    capacity_fixed = n.generators.p_nom[fix_i]
+    generators = n.generators.loc[gen_i]
+    ext_i = generators.index[generators["p_nom_extendable"]]
+    fix_i = generators.index[~generators["p_nom_extendable"]]
 
+    capacity_fixed = n.generators.loc[fix_i, "p_nom"]
     p_max_pu = get_as_dense(n, "Generator", "p_max_pu")
 
     lhs = dispatch + reserve
 
-    # TODO check if `p_max_pu[ext_i]` is safe for empty `ext_i` and drop if cause in case
     if not ext_i.empty:
-        capacity_variable = n.model["Generator-p_nom"]
-        if not PYPSA_V1:
-            capacity_variable = capacity_variable.rename({"Generator-ext": "Generator"})
-        lhs = dispatch + reserve - capacity_variable * xr.DataArray(p_max_pu[ext_i])
+        capacity_variable = n.model["Generator-p_nom"].loc[ext_i]
+
+        lhs -= capacity_variable * xr.DataArray(p_max_pu[ext_i])
 
     rhs = (p_max_pu[fix_i] * capacity_fixed).reindex(columns=gen_i, fill_value=0)
 
@@ -529,20 +575,23 @@ def add_battery_constraints(n):
     Add constraint ensuring that charger = discharger, i.e.
     1 * charger_size - efficiency * discharger_size = 0
     """
-    if not n.links.p_nom_extendable.any():
+    links = n.components.links
+    ext_i = links.extendables.difference(links.inactive_assets)
+    if ext_i.empty:
         return
 
-    discharger_bool = n.links.index.str.contains("battery discharger")
-    charger_bool = n.links.index.str.contains("battery charger")
+    dischargers_ext = ext_i[ext_i.str.contains("battery discharger")]
+    chargers_ext = ext_i[ext_i.str.contains("battery charger")]
 
-    dischargers_ext = n.links[discharger_bool].query("p_nom_extendable").index
-    chargers_ext = n.links[charger_bool].query("p_nom_extendable").index
+    if len(chargers_ext) != len(dischargers_ext):
+        raise ValueError("Mismatch between active battery chargers and dischargers.")
 
-    eff = n.links.efficiency[dischargers_ext].values
-    lhs = (
-        n.model["Link-p_nom"].loc[chargers_ext]
-        - n.model["Link-p_nom"].loc[dischargers_ext] * eff
-    )
+    if chargers_ext.empty:
+        return
+
+    links_p_nom = n.model["Link-p_nom"]
+    eff = n.links.loc[dischargers_ext, "efficiency"].values
+    lhs = links_p_nom.loc[chargers_ext] - links_p_nom.loc[dischargers_ext] * eff
 
     n.model.add_constraints(lhs == 0, name="Link-charger_ratio")
 
@@ -587,6 +636,7 @@ def add_RES_constraints(n, res_share, config):
 
     load_profiles = n.get_switchable_as_dense("Load", "p_set")
     load = n.snapshot_weightings.generators @ load_profiles.T.groupby(lgrouper).sum().T
+
     rhs = res_share * load
 
     dispatch = n.model["Generator-p"]
@@ -700,32 +750,50 @@ def add_land_use_constraint(n):
 def _add_land_use_constraint(n):
     # warning: this will miss existing offwind which is not classed AC-DC and has carrier 'offwind'
 
-    for carrier in ["solar", "solar rooftop", "onwind", "offwind-ac", "offwind-dc"]:
-        existing = (
-            n.generators.loc[n.generators.carrier == carrier, "p_nom"]
-            .groupby(n.generators.bus.map(n.buses.location))
-            .sum()
-        )
-        existing.index += " " + carrier + "-" + snakemake.wildcards.planning_horizons
-        target = existing.index.intersection(n.generators.index)
+    current_horizon = int(snakemake.wildcards.planning_horizons)
+
+    carriers = ["solar", "solar rooftop", "onwind", "offwind-ac", "offwind-dc"]
+    current_i = n.generators.index[
+        n.generators.carrier.isin(carriers)
+        & (n.generators.build_year == current_horizon)
+        & n.generators.p_nom_extendable
+    ]
+
+    for carrier in carriers:
+        # Only capacities built before the current horizon consume land.
+        previous = n.generators.loc[
+            (n.generators.carrier == carrier)
+            & (n.generators.build_year < current_horizon)
+            & (n.generators.p_nom > 0)
+        ]
+
+        if previous.empty:
+            continue
+
+        existing = previous.groupby(previous.bus.map(n.buses.location))["p_nom"].sum()
+
+        existing.index += f" {carrier}-{current_horizon}"
+
+        target = existing.index.intersection(current_i)
+
         n.generators.loc[target, "p_nom_max"] -= existing.loc[target]
 
-    n.generators.p_nom_max.clip(lower=0, inplace=True)
+    n.generators.loc[current_i, "p_nom_max"] = n.generators.loc[
+        current_i, "p_nom_max"
+    ].clip(lower=0)
 
-    # Where land use constraint reduces p_nom_max below p_nom / p_nom_min,
-    # cap both down to p_nom_max to remain feasible.
-    # This happens when existing capacity already exceeds the land use budget.
-    violating = n.generators.p_nom_min > n.generators.p_nom_max
-    if violating.any():
+    current = n.generators.loc[current_i]
+    violating = current.index[current.p_nom_min > current.p_nom_max]
+
+    if not violating.empty:
         logger.warning(
-            f"Land use constraint reduced p_nom_max below p_nom/p_nom_min for "
-            f"{violating.sum()} generators. Capping p_nom and p_nom_min to p_nom_max:\n"
-            f"{n.generators.index[violating].tolist()}"
+            "Land-use potential is below mandatory capacity. "
+            "Setting p_nom_max to p_nom_min for: %s",
+            violating.tolist(),
         )
-        n.generators.loc[violating, "p_nom_min"] = n.generators.loc[
-            violating, "p_nom_max"
+        n.generators.loc[violating, "p_nom_max"] = n.generators.loc[
+            violating, "p_nom_min"
         ]
-        n.generators.loc[violating, "p_nom"] = n.generators.loc[violating, "p_nom_max"]
 
 
 def _add_land_use_constraint_m(n):
@@ -765,7 +833,7 @@ def _add_land_use_constraint_m(n):
             ]
             n.generators.loc[existing_current.index, "p_nom_max"] -= existing_current
 
-    n.generators.p_nom_max.clip(lower=0, inplace=True)
+    n.generators["p_nom_max"] = n.generators.p_nom_max.clip(lower=0)
 
 
 def add_h2_network_cap(n, cap):
@@ -1040,7 +1108,7 @@ def add_lossy_bidirectional_link_constraints(n: pypsa.Network) -> None:
         return
 
     # ensure that the 'reversed' column is boolean and identify all link carriers that have 'reversed' links
-    n.links["reversed"] = n.links.reversed.fillna(0).astype(bool)
+    n.links["reversed"] = n.links.reversed.fillna(False).astype(bool)
     carriers = n.links.loc[n.links.reversed, "carrier"].unique()
 
     # get the indices of all forward links (non-reversed), that have a reversed counterpart
@@ -1067,27 +1135,24 @@ def add_lossy_bidirectional_link_constraints(n: pypsa.Network) -> None:
     # get the indices of all backward links (reversed)
     backward_i = get_backward_i(forward_i)
 
-    # get the p_nom optimization variables for the links using the get_var function
+    links = n.components.links
+    links_p_nom_i = links.extendables.difference(links.inactive_assets)
+
+    forward_active = forward_i.isin(links_p_nom_i)
+    backward_active = backward_i.isin(links_p_nom_i)
+
+    if not np.array_equal(forward_active, backward_active):
+        raise ValueError("Mismatch between active forward and backward links.")
+
+    forward_i = forward_i[forward_active]
+    backward_i = backward_i[backward_active]
+
+    if forward_i.empty:
+        return
+
     links_p_nom = n.model["Link-p_nom"]
-
-    if PYPSA_V1:
-        links_p_nom_index = links_p_nom.indexes["name"]
-    else:
-        links_p_nom_index = links_p_nom.indexes["Link-ext"]
-
-    # only consider forward and backward links that are present in the optimization variables
-    subset_forward = forward_i.intersection(links_p_nom_index)
-    subset_backward = backward_i.intersection(links_p_nom_index)
-
-    # ensure we have a matching number of forward and backward links
-    if len(subset_forward) != len(subset_backward):
-        raise ValueError("Mismatch between forward and backward links.")
-
-    # define the lefthand side of the constrain p_nom (forward) - p_nom (backward) = 0
-    # this ensures that the forward links always have the same maximum nominal power as their backward counterpart
     lhs = links_p_nom.loc[backward_i] - links_p_nom.loc[forward_i]
 
-    # add the constraint to the PySPA model
     n.model.add_constraints(lhs == 0, name="Link-bidirectional_sync")
 
 
@@ -1258,7 +1323,7 @@ if __name__ == "__main__":
     else:
         n_ref = None
 
-    n = prepare_network(n, solve_opts, config=solve_opts)
+    n = prepare_network(n, solve_opts, config=snakemake.config)
 
     n = solve_network(
         n,
@@ -1267,6 +1332,6 @@ if __name__ == "__main__":
         log_fn=snakemake.log.solver,
     )
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
-    n.export_to_netcdf(snakemake.output[0])
+    n.export_to_netcdf(snakemake.output.network)
     logger.info(f"Objective function: {n.objective}")
     logger.info(f"Objective constant: {n.objective_constant}")
