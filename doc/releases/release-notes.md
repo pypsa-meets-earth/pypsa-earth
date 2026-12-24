@@ -36,6 +36,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Preserve zero-valued StorageUnit time series during network clustering by removing an obsolete PyPSA compatibility workaround [PR #2103](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2103)
+
 * Ensure custom optimization constraints correctly handle inactive generators and links using PyPSA's active component indexes [PR #2105](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2105)
 
 * Fix bidirectional electricity distribution losses and preserve final electricity demand when accounting for distribution efficiency [PR #2169](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2169)
