@@ -48,6 +48,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Add NumPy-style docstrings, Python 3.10+ type hints, safer `chaospy.J` construction without `eval()`, and parameter validation guards in `scripts/monte_carlo.py` [PR #2191](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2191)
+
 * Preserve zero-valued StorageUnit time series during network clustering by removing an obsolete PyPSA compatibility workaround [PR #2103](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2103)
 
 * Ensure custom optimization constraints correctly handle inactive generators and links using PyPSA's active component indexes [PR #2105](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2105)
