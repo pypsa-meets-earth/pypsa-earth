@@ -66,7 +66,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Pin `libgdal-core<3.13`, which falsely rejects valid WorldPop rasters ("Likely invalid strip byte count") and made `build_shapes` fail [PR #2154](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2154)
 
-* Replace bare `except:` clauses with `except Exception as exc:` and log exception details in `retrieve_databundle_light.py` [PR #2202](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2202)
+* Replace bare `except:` clauses with `except Exception as exc:` and log exception details in `retrieve_databundle_light.py` [PR #2202](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2202) and `clean_osm_data.py` [PR #2205](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2205)
 
 * Preserve plant-specific fuel-efficiency corrections when updating the marginal costs of existing generators across planning horizons. [PR #2207](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2207)
 
