@@ -10,6 +10,16 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+*
+
+**Minor Changes and bug-fixing**
+
+*
+
+# PyPSA-Earth 0.11.0
+
+**New Features and Major Changes**
+
 * Enable myopic optimisation for electricity-only networks (`foresight: myopic`). In all myopic runs, existing power plants now retire at `build_year + lifetime`, and capacities built in earlier horizons are kept until the end of their lifetime [PR #1887](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1887)
 
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
