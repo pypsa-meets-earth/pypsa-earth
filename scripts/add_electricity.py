@@ -254,7 +254,8 @@ def fill_efficiency(ppl: pd.DataFrame, costs: pd.DataFrame) -> pd.DataFrame:
     invalid = ~ppl["efficiency"].between(0, 1, inclusive="right") & ~missing
 
     fill = missing | invalid
-    ppl.loc[fill, "efficiency"] = ppl.loc[fill, "carrier"].map(costs["efficiency"])
+    if fill.any():
+        ppl.loc[fill, "efficiency"] = ppl.loc[fill, "carrier"].map(costs["efficiency"])
 
     logger.info(
         f"Using plant-specific efficiencies from powerplants.csv,"
@@ -288,6 +289,21 @@ def attach_load(n, demand_profiles):
         Now attached with load time series
     """
     demand_df = read_csv_nafix(demand_profiles, index_col=0, parse_dates=True)
+
+    if not demand_df.index.equals(n.snapshots):
+        msg = (
+            "Demand data index does not match network snapshots.\n"
+            "Network snapshots: %s to %s (%d timestamps).\n"
+            "Demand data: %s to %s (%d timestamps).",
+            n.snapshots.min(),
+            n.snapshots.max(),
+            len(n.snapshots),
+            demand_df.index.min(),
+            demand_df.index.max(),
+            len(demand_df.index),
+        )
+        logger.error(msg)
+        raise ValueError(msg)
 
     n.add("Load", demand_df.columns, bus=demand_df.columns, p_set=demand_df)
 
@@ -798,9 +814,8 @@ def attach_conventional_generators(
                 # First map generator buses to countries; then map countries to p_max_pu
                 values = read_csv_nafix(values, index_col=0).iloc[:, 0]
                 bus_values = n.buses.country.map(values)
-                n.generators[attr].update(
-                    n.generators.loc[idx].bus.map(bus_values).dropna()
-                )
+                updates = n.generators.loc[idx, "bus"].map(bus_values).dropna()
+                n.generators.loc[updates.index, attr] = updates
             else:
                 # Single value affecting all generators of technology k indiscriminantely of country
                 n.generators.loc[idx, attr] = values
