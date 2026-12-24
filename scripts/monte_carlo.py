@@ -58,7 +58,6 @@ The script is split into two stages:
    attributes and export the perturbed network with sampling metadata.
 """
 
-from collections.abc import Iterable
 from typing import Any
 
 import chaospy
@@ -75,7 +74,7 @@ logger = create_logger(__name__)
 def monte_carlo_sampling_chaospy(
     N_FEATURES: int,
     SAMPLES: int,
-    uncertainties_values: Iterable[dict[str, Any]],
+    uncertainties_values: list[dict[str, Any]],
     seed: int | None,
     rule: str = "latin_hypercube",
 ) -> np.ndarray:
@@ -88,7 +87,7 @@ def monte_carlo_sampling_chaospy(
         Number of uncertain input features (dimensions).
     SAMPLES : int
         Number of Monte Carlo samples to draw.
-    uncertainties_values : Iterable[dict[str, Any]]
+    uncertainties_values : list[dict[str, Any]]
         Distribution specifications with ``type`` and ``args`` keys for each feature.
     seed : int | None
         Random seed for reproducibility.
@@ -115,7 +114,7 @@ def monte_carlo_sampling_chaospy(
 def monte_carlo_sampling_scipy(
     N_FEATURES: int,
     SAMPLES: int,
-    uncertainties_values: Iterable[dict[str, Any]],
+    uncertainties_values: list[dict[str, Any]],
     seed: int | None,
     strength: int = 2,
     optimization: str | None = None,
@@ -130,7 +129,7 @@ def monte_carlo_sampling_scipy(
     SAMPLES : int
         Number of Monte Carlo samples to draw. For ``strength=2`` orthogonal LHS,
         this must be the square of a prime number (e.g., 9, 25, 49, 121).
-    uncertainties_values : Iterable[dict[str, Any]]
+    uncertainties_values : list[dict[str, Any]]
         Distribution specifications with ``type`` and ``args`` keys for each feature.
     seed : int | None
         Random seed for reproducibility.
@@ -195,7 +194,7 @@ def rescale_distribution(
     ----------
     latin_hypercube : np.ndarray
         Unit-cube Latin hypercube sample array of shape ``(SAMPLES, N_FEATURES)``.
-    uncertainties_values : Iterable[dict[str, Any]]
+    uncertainties_values : list[dict[str, Any]]
         Iterable of dictionaries containing ``type`` (distribution name) and
         ``args`` (distribution parameters) for each feature column.
 
@@ -258,7 +257,7 @@ def rescale_distribution(
 def validate_parameters(
     sampling_strategy: str | None,
     samples: int | None,
-    uncertainties_values: Iterable[dict[str, Any]],
+    uncertainties_values: list[dict[str, Any]],
 ) -> None:
     """
     Validate Monte Carlo sampling strategy, sample count, and distributions.
@@ -269,7 +268,7 @@ def validate_parameters(
         Sampling backend name, either ``"chaospy"`` or ``"scipy"``.
     samples : int | None
         Number of samples to generate for the simulation (positive integer).
-    uncertainties_values : Iterable[dict[str, Any]]
+    uncertainties_values : list[dict[str, Any]]
         Iterable of distribution specifications containing ``type`` and ``args``.
 
     Raises
