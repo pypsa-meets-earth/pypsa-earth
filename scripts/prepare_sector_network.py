@@ -251,6 +251,7 @@ from _helpers import (
     create_network_topology,
     cycling_shift,
     locate_bus,
+    lossy_bidirectional_links,
     mock_snakemake,
     read_csv_nafix,
     sanitize_carriers,
@@ -1579,9 +1580,8 @@ def add_aviation(
     ind = pd.DataFrame(n.buses.index[n.buses.carrier == "AC"])
 
     ind = ind.set_index(n.buses.index[n.buses.carrier == "AC"])
-    airports["p_set"] = (
-        airports["fraction"] * airports["country"].map(aviation_demand) * 1e6 / 8760
-    )
+    airport_demand = airports["country"].map(aviation_demand).astype(float)
+    airports["p_set"] = airports["fraction"] * airport_demand * 1e6 / 8760
 
     airports = pd.concat([airports, ind])
 
@@ -1723,10 +1723,11 @@ def add_shipping(
     ind = pd.DataFrame(n.buses.index[n.buses.carrier == "AC"])
     ind = ind.set_index(n.buses.index[n.buses.carrier == "AC"])
 
+    port_demand = ports["country"].map(navigation_demand).astype(float)
     ports["p_set"] = (
         shipping_hydrogen_share
         * ports["fraction"]
-        * ports["country"].map(navigation_demand)
+        * port_demand
         * efficiency
         * 1e6
         / 8760
@@ -1735,9 +1736,7 @@ def add_shipping(
 
     # map the country demand per port before aggregating to nodes, since
     # summing the "country" column joins the codes (e.g. "EGEG")
-    ports["navigation_p_set"] = (
-        ports["fraction"] * ports["country"].map(navigation_demand) * 1e6 / 8760
-    )
+    ports["navigation_p_set"] = ports["fraction"] * port_demand * 1e6 / 8760
 
     ports = pd.concat([ports, ind]).drop(["Bus", "name"], axis=1, errors="ignore")
 
@@ -3535,6 +3534,17 @@ def add_electricity_distribution_grid(n: pypsa.Network, costs: pd.DataFrame) -> 
     """
     logger.info("Adding electricity distribution network")
 
+    distribution_options = options["transmission_efficiency"][
+        "electricity distribution grid"
+    ]
+    efficiency = distribution_options["efficiency_static"]
+
+    if efficiency is None or efficiency is False:
+        efficiency = 1.0
+
+    if not 0 < efficiency <= 1:
+        raise ValueError("Electricity distribution efficiency must be in (0, 1].")
+
     n.add(
         "Bus",
         spatial.nodes + " low voltage",
@@ -3551,22 +3561,22 @@ def add_electricity_distribution_grid(n: pypsa.Network, costs: pd.DataFrame) -> 
         p_nom_extendable=True,
         p_min_pu=-1,
         carrier="electricity distribution grid",
-        efficiency=1,
+        efficiency=efficiency,
         lifetime=costs.at["electricity distribution grid", "lifetime"],
         capital_cost=costs.at["electricity distribution grid", "fixed"],
     )
 
-    # deduct distribution losses from electricity demand as these are included in total load
-    # https://nbviewer.org/github/Open-Power-System-Data/datapackage_timeseries/blob/2020-10-06/main.ipynb
-    if (
-        efficiency := options["transmission_efficiency"]
-        .get("electricity distribution grid", {})
-        .get("efficiency_static")
-    ):
-        logger.info(
-            f"Deducting distribution losses from electricity demand: {np.around(100*(1-efficiency), decimals=2)}%"
-        )
-        n.loads_t.p_set.loc[:, n.loads.carrier == "AC"] *= efficiency
+    # Preserve final electricity demand and model distribution losses in the links.
+    if efficiency < 1:
+        lossy_bidirectional_links(n, "electricity distribution grid")
+
+        # Remove embedded losses only from the original gross electricity demand.
+        if distribution_options["demand_includes_distribution_losses"]:
+            ac_loads = n.loads.index[n.loads.carrier == "AC"]
+            dynamic_loads = ac_loads.intersection(n.loads_t.p_set.columns)
+
+            n.loads.loc[ac_loads, "p_set"] *= efficiency
+            n.loads_t.p_set.loc[:, dynamic_loads] *= efficiency
 
     # move AC loads to low voltage buses
     ac_loads = n.loads.index[n.loads.carrier == "AC"]
@@ -4140,7 +4150,7 @@ if __name__ == "__main__":
     if enable["services"]:
         add_services(n, costs, energy_totals)
 
-    if options.get("electricity_distribution_grid", False):
+    if options["electricity_distribution_grid"]:
         add_electricity_distribution_grid(n, costs)
 
     if options.get("enable_electricity_connection_cost", False):

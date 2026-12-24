@@ -27,6 +27,12 @@ snapshots:
 osm:
   clean_osm_data:
     threshold_voltage: 35000
+  download_osm_data:
+    source: "latest" # OSM snapshot: "latest", "historical" (uses target_date) or "custom" (uses custom_path)
+    target_date: # [YYYY-MM-DD] snapshot date when source is "historical", e.g. "2020-01-01"
+    custom_path: # used when source is "custom"
+      pbf: "data/custom/osm/pbf" # folder with <country>-latest.osm.pbf files (required)
+      power: "data/custom/osm/power" # folder with pre-filtered power .json files (optional)
 
 base_network:
   min_voltage_substation_offshore: 35000
@@ -56,8 +62,10 @@ renewable:
       method: hydro
       hydrobasins: data/hydrobasins_hydroshare/africa-geoglows-atlite.shp
 
-
 sector:
+  transmission_efficiency:
+    electricity distribution grid:
+      demand_includes_distribution_losses: false
   extendable_powerplant_links: [H2 Fuel Cell, H2 turbine, biomass EOP]
 
 solving:
