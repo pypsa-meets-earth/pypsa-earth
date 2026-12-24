@@ -39,7 +39,7 @@ gitpython
 chaospy
 numba
 ruamel.yaml>=0.18
-earth-osm>=3.0.2
+earth-osm>=3.2.0
 reverse-geocode
 graphviz
 

@@ -187,7 +187,9 @@ def prepare_network(n, solve_opts, config):
     if solve_opts.get("nhours"):
         nhours = solve_opts["nhours"]
         n.set_snapshots(n.snapshots[:nhours])
-        n.snapshot_weightings[:] = 8760.0 / nhours
+        n.snapshot_weightings = pd.DataFrame(
+            8760.0 / nhours, index=n.snapshots, columns=n.snapshot_weightings.columns
+        )
 
     if config["foresight"] == "myopic":
         add_land_use_constraint(n)
@@ -354,12 +356,11 @@ def add_EQ_constraints(n, o, scaling=1e-1):
         lgrouper = n.loads.bus
         sgrouper = n.storage_units.bus
     load = (
-        n.snapshot_weightings.generators
-        @ n.loads_t.p_set.groupby(lgrouper, axis=1).sum()
+        n.snapshot_weightings.generators @ n.loads_t.p_set.T.groupby(lgrouper).sum().T
     )
     inflow = (
         n.snapshot_weightings.stores
-        @ n.storage_units_t.inflow.groupby(sgrouper, axis=1).sum()
+        @ n.storage_units_t.inflow.T.groupby(sgrouper).sum().T
     )
     inflow = inflow.reindex(load.index).fillna(0.0)
     rhs = scaling * (level * load - inflow)
@@ -624,6 +625,7 @@ def add_RES_constraints(n, res_share, config):
 
     load_profiles = n.get_switchable_as_dense("Load", "p_set")
     load = n.snapshot_weightings.generators @ load_profiles.T.groupby(lgrouper).sum().T
+
     rhs = res_share * load
 
     dispatch = n.model["Generator-p"]
@@ -737,32 +739,50 @@ def add_land_use_constraint(n):
 def _add_land_use_constraint(n):
     # warning: this will miss existing offwind which is not classed AC-DC and has carrier 'offwind'
 
-    for carrier in ["solar", "solar rooftop", "onwind", "offwind-ac", "offwind-dc"]:
-        existing = (
-            n.generators.loc[n.generators.carrier == carrier, "p_nom"]
-            .groupby(n.generators.bus.map(n.buses.location))
-            .sum()
-        )
-        existing.index += " " + carrier + "-" + snakemake.wildcards.planning_horizons
-        target = existing.index.intersection(n.generators.index)
+    current_horizon = int(snakemake.wildcards.planning_horizons)
+
+    carriers = ["solar", "solar rooftop", "onwind", "offwind-ac", "offwind-dc"]
+    current_i = n.generators.index[
+        n.generators.carrier.isin(carriers)
+        & (n.generators.build_year == current_horizon)
+        & n.generators.p_nom_extendable
+    ]
+
+    for carrier in carriers:
+        # Only capacities built before the current horizon consume land.
+        previous = n.generators.loc[
+            (n.generators.carrier == carrier)
+            & (n.generators.build_year < current_horizon)
+            & (n.generators.p_nom > 0)
+        ]
+
+        if previous.empty:
+            continue
+
+        existing = previous.groupby(previous.bus.map(n.buses.location))["p_nom"].sum()
+
+        existing.index += f" {carrier}-{current_horizon}"
+
+        target = existing.index.intersection(current_i)
+
         n.generators.loc[target, "p_nom_max"] -= existing.loc[target]
 
-    n.generators.p_nom_max.clip(lower=0, inplace=True)
+    n.generators.loc[current_i, "p_nom_max"] = n.generators.loc[
+        current_i, "p_nom_max"
+    ].clip(lower=0)
 
-    # Where land use constraint reduces p_nom_max below p_nom / p_nom_min,
-    # cap both down to p_nom_max to remain feasible.
-    # This happens when existing capacity already exceeds the land use budget.
-    violating = n.generators.p_nom_min > n.generators.p_nom_max
-    if violating.any():
+    current = n.generators.loc[current_i]
+    violating = current.index[current.p_nom_min > current.p_nom_max]
+
+    if not violating.empty:
         logger.warning(
-            f"Land use constraint reduced p_nom_max below p_nom/p_nom_min for "
-            f"{violating.sum()} generators. Capping p_nom and p_nom_min to p_nom_max:\n"
-            f"{n.generators.index[violating].tolist()}"
+            "Land-use potential is below mandatory capacity. "
+            "Setting p_nom_max to p_nom_min for: %s",
+            violating.tolist(),
         )
-        n.generators.loc[violating, "p_nom_min"] = n.generators.loc[
-            violating, "p_nom_max"
+        n.generators.loc[violating, "p_nom_max"] = n.generators.loc[
+            violating, "p_nom_min"
         ]
-        n.generators.loc[violating, "p_nom"] = n.generators.loc[violating, "p_nom_max"]
 
 
 def _add_land_use_constraint_m(n):
@@ -802,7 +822,7 @@ def _add_land_use_constraint_m(n):
             ]
             n.generators.loc[existing_current.index, "p_nom_max"] -= existing_current
 
-    n.generators.p_nom_max.clip(lower=0, inplace=True)
+    n.generators["p_nom_max"] = n.generators.p_nom_max.clip(lower=0)
 
 
 def add_h2_network_cap(n, cap):
@@ -1077,7 +1097,7 @@ def add_lossy_bidirectional_link_constraints(n: pypsa.Network) -> None:
         return
 
     # ensure that the 'reversed' column is boolean and identify all link carriers that have 'reversed' links
-    n.links["reversed"] = n.links.reversed.fillna(0).astype(bool)
+    n.links["reversed"] = n.links.reversed.fillna(False).astype(bool)
     carriers = n.links.loc[n.links.reversed, "carrier"].unique()
 
     # get the indices of all forward links (non-reversed), that have a reversed counterpart
