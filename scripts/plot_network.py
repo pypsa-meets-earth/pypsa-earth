@@ -479,13 +479,12 @@ def plot_total_cost_bar(n: pypsa.Network, ax: mpl.axes.Axes | None = None) -> No
     ax.set_xticklabels([])
     ax.grid(True, axis="y", color="k", linestyle="dotted")
 
+    #############################################
+    # plot Hydrogen infrastructure map
+    #############################################
 
-#############################################
-# plot Hydrogen infrastructure map
-#############################################
-
-# TODO function redundant with plot_h2_infra
-# def plot_h2_infra(network: pypsa.Network) -> None:
+    # TODO function redundant with plot_h2_infra
+    # def plot_h2_infra(network: pypsa.Network) -> None:
     """
     Plot hydrogen electrolysis capacities and H2 pipeline infrastructure on a map.
 
@@ -494,6 +493,8 @@ def plot_total_cost_bar(n: pypsa.Network, ax: mpl.axes.Axes | None = None) -> No
     network : pypsa.Network
         Solved PyPSA network containing H2 links and buses.
     """
+
+
 #     n = network.copy()
 
 #     # assign_location(n)
@@ -954,7 +955,9 @@ def rename_techs_tyndp(tech: str) -> str:
 
 def plot_sector_map(
     network: pypsa.Network,
-    components: list[str] | None = None,  # "storage_units"], #TODO uncomment after adding storage units
+    components: (
+        list[str] | None
+    ) = None,  # "storage_units"], #TODO uncomment after adding storage units
     bus_size_factor: float = 2e10,
     transmission: bool = False,
     geometry: bool = True,
