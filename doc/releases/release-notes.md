@@ -189,7 +189,9 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add a command line interface (CLI) to help beginners to PyPSA-Earth to navigate through the model [PR #1959](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1959)
 
-* Support country-specific mappings and custom transmission line types [PR # 1933](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1933)
+* Support country-specific mappings and custom transmission line types [PR #1933](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1933)
+
+* Migrate workflow scripts to pandas 3 and atlite 0.8.0 [PR #2058](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2058)
 
 **Minor Changes and bug-fixing**
 
