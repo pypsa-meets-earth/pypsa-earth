@@ -48,11 +48,15 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+
+* Pass the gas settings into `prepare_GGIT_data` and `cluster_gas_network` in `prepare_gas_network`, so they can be called without the global `snakemake`, and use the `length_factor` passed to `cluster_gas_network` [PR #2206](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2206)
+
 * Preserve zero-valued StorageUnit time series during network clustering by removing an obsolete PyPSA compatibility workaround [PR #2103](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2103)
 
 * Ensure custom optimization constraints correctly handle inactive generators and links using PyPSA's active component indexes [PR #2105](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2105)
 
 * Fix bidirectional electricity distribution losses and preserve final electricity demand when accounting for distribution efficiency [PR #2169](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2169)
+
 
 * Round solver results before converting cluster allocations to integers to preserve the requested number of clusters. [PR #2246](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2246)
 
