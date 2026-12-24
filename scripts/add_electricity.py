@@ -676,7 +676,7 @@ def attach_wind_and_solar(
                 p_nom_min=caps_existing,
                 p_nom_extendable=carrier in extendable_carriers["Generator"],
                 p_nom_max=p_nom_max,
-                p_max_pu=p_max_pu,
+                p_max_pu=p_max_pu.loc[n.snapshots],
                 weight=weight,
                 marginal_cost=costs.at[supcarrier, "marginal_cost"],
                 capital_cost=capital_cost,
@@ -1038,6 +1038,7 @@ def attach_hydro(
             weight=ror["p_nom"],
             p_max_pu=(
                 inflow_agg[ror.index]
+                .loc[n.snapshots]
                 .divide(ror["p_nom"], axis=1)
                 .where(lambda df: df <= 1.0, other=1.0)
             ),
@@ -1135,7 +1136,7 @@ def attach_hydro(
             efficiency_dispatch=costs.at["hydro", "efficiency"],
             efficiency_store=0.0,
             cyclic_state_of_charge=True,
-            inflow=inflow_agg[hydro.index],
+            inflow=inflow_agg[hydro.index].loc[n.snapshots],
             build_year=hydro["build_year"],
             lifetime=hydro["lifetime"],
         )
