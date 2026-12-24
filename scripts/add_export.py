@@ -59,8 +59,6 @@ dedicated `H2 export bus` connected via extendable links, optionally adds an
 or an exogenous resampled hydrogen export load profile.
 """
 
-from __future__ import annotations
-
 import logging
 from typing import Any
 

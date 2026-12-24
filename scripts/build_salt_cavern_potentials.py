@@ -367,7 +367,7 @@ def estimate_h2_potential_from_potash(
                 surface_area_per_cavern_km2=min_area_km2,
             ),
         }
-        filtered["gwh_per_km2"] = filtered["salt_type"].map(gwh_per_km2)
+        filtered["gwh_per_km2"] = filtered["salt_type"].map(gwh_per_km2).astype(float)
         filtered["capacity_gwh"] = filtered["Area_km2"] * filtered["gwh_per_km2"]
 
     if method == "physics":

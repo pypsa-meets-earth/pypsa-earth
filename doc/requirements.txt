@@ -14,10 +14,10 @@ mkdocstrings-python
 mkdocs-redirects
 pymdown-extensions
 
-pypsa>=0.33
+pypsa>=1.2.4
 vresutils>=0.3.1
 powerplantmatching>=0.5.19
-atlite>=0.4.1
+atlite>=0.8.0
 dask[distributed]
 matplotlib
 tabula-py

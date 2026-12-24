@@ -453,16 +453,8 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, ref_year, q_ror, q_res
         logger.info(
             f"Normalizing hydro inflows to match national statistics for year {ref_year}."
         )
-        p_nom = xr.DataArray(
-            plants["p_nom"],
-            dims=("plant",),
-            coords={"plant": plants.index},
-        )
-        country_of_plant = xr.DataArray(
-            plants["countries"],
-            dims=("plant",),
-            coords={"plant": plants.index},
-        )
+        p_nom = plants["p_nom"].rename_axis("plant").to_xarray()
+        country_of_plant = plants["countries"].rename_axis("plant").to_xarray()
 
         reservoir_buses = plants.query(
             "technology not in ['Run-Of-River', 'Pumped Storage']"

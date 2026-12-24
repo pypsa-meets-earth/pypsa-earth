@@ -43,8 +43,6 @@ then spatially assigns each building to its intersecting (or nearest within
 `tolerance` km) onshore bus shape and writes the aggregated area per region to CSV.
 """
 
-from __future__ import annotations
-
 import os
 from typing import Any
 

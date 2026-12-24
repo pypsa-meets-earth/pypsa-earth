@@ -10,6 +10,18 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+*
+
+**Minor Changes and bug-fixing**
+
+*
+
+# PyPSA-Earth 0.11.0
+
+**New Features and Major Changes**
+
+* Enable myopic optimisation for electricity-only networks (`foresight: myopic`). In all myopic runs, existing power plants now retire at `build_year + lifetime`, and capacities built in earlier horizons are kept until the end of their lifetime [PR #1887](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1887)
+
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
@@ -37,6 +49,10 @@ This part of documentation collects descriptive release notes to capture the mai
 **Minor Changes and bug-fixing**
 
 * Add module/function NumPy-style docstrings and Python 3.10+ type hints to `scripts/add_export.py` and `scripts/cluster_global_buildings.py`; raise explicit `ValueError` on invalid export configuration options in `add_export.py` and remove unused `country_converter` import in `cluster_global_buildings.py` [PR #2178](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2178)
+
+* Preserve zero-valued StorageUnit time series during network clustering by removing an obsolete PyPSA compatibility workaround [PR #2103](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2103)
+
+* Ensure custom optimization constraints correctly handle inactive generators and links using PyPSA's active component indexes [PR #2105](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2105)
 
 * Fix bidirectional electricity distribution losses and preserve final electricity demand when accounting for distribution efficiency [PR #2169](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2169)
 
@@ -179,6 +195,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add OS license to README [PR #2253](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2253)
 
+* Use line_merge instead of linemerge, strengthen set_lines_ids in build_osm_network and drop line_endings_to_bus_conversion [PR #2252](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2252)
+
 # PyPSA-Earth 0.10.0
 
 **New Features and Major Changes**
@@ -189,7 +207,9 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add a command line interface (CLI) to help beginners to PyPSA-Earth to navigate through the model [PR #1959](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1959)
 
-* Support country-specific mappings and custom transmission line types [PR # 1933](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1933)
+* Support country-specific mappings and custom transmission line types [PR #1933](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1933)
+
+* Migrate workflow scripts to pandas 3 and atlite 0.8.0 [PR #2058](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2058)
 
 **Minor Changes and bug-fixing**
 
