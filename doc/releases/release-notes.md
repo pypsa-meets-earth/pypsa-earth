@@ -24,6 +24,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
+* Add inventory-based industrial process emissions using EDGAR or national inventories, with industry-specific projections and optional historical ammonia reconciliation, preserving the legacy methodology as default [PR #2197](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2197)
+
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
 
 * Optionally derive demand weather years and cutout names from snapshots while preserving custom cutouts and snapshot ranges; align explicitly selected demand years to snapshots and validate pre-built cutout availability [PR #1941](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1941)

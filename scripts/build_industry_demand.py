@@ -161,134 +161,205 @@ if __name__ == "__main__":
             "other",
         ]
 
-        emission_factors = {  # Based on JR data following PyPSA-EUR
-            "iron and steel": 0.025,
-            "chemical and petrochemical": 0.51,  # taken from HVC including process and feedstock
-            "non-ferrous metals": 1.5,  # taken from Aluminum primary
-            "non-metallic minerals": 0.542,  # taken for cement
-            "transport equipment": 0,
-            "machinery": 0,
-            "mining and quarrying": 0,  # assumed
-            "food and tobacco": 0,
-            "paper pulp and print": 0,
-            "wood and wood products": 0,
-            "textile and leather": 0,
-            "construction": 0,  # assumed
-            "other": 0,
-        }
+        method = snakemake.params.process_emissions_method
+
+        if method not in {"legacy", "edgar", "national"}:
+            raise ValueError(f"Unknown process emissions method: {method}")
 
         # fill industry_base_totals
         level_2nd = industry_base_totals.index.get_level_values(1).unique()
         mlv_index = pd.MultiIndex.from_product([countries, level_2nd])
         industry_base_totals = industry_base_totals.reindex(mlv_index, fill_value=0)
 
-        geo_locs = read_csv_nafix(
-            snakemake.input.industrial_database,
-            sep=",",
-            header=0,
-            keep_default_na=False,
-            index_col=0,
-        )
-        geo_locs["capacity"] = pd.to_numeric(geo_locs.capacity)
-
-        def match_technology(df):
-            industry_mapping = {
-                "Integrated steelworks": "iron and steel",
-                "DRI + Electric arc": "iron and steel",
-                "Electric arc": "iron and steel",
-                "Cement": "non-metallic minerals",
-                "HVC": "chemical and petrochemical",
-                "Paper": "paper pulp and print",
-                "Haber-Bosch": "ammonia",
-            }
-
-            df["industry"] = df["technology"].map(industry_mapping)
-            return df
-
-        # Calculating emissions
-
-        # get the subset of countries that al
-        countries_geo = geo_locs.index.unique().intersection(countries)
-        geo_locs = match_technology(geo_locs).loc[countries_geo]
-
-        aluminium_year = snakemake.params.aluminium_year
-        AL = read_csv_nafix(
-            os.path.join(BASE_DIR, "data/AL_production.csv"), index_col=0
-        )
-        # Filter data for the given year and countries
-        AL_prod_tom = AL.query("Year == @aluminium_year and index in @countries_geo")[
-            "production[ktons/a]"
-        ]
-
-        # Check if aluminum data is missing for any countries
-        for country in countries_geo:
-            if country not in AL_prod_tom.index:
-                _logger.warning(
-                    f"No aluminum production data found for {country}. Filled with 0.0."
-                )
-
-        # Reindex and fill missing values with 0.0
-        AL_prod_tom = AL_prod_tom.reindex(countries_geo, fill_value=0.0)
-
-        # Estimate emissions for aluminum production and converting from ktons to tons
-        AL_emissions = AL_prod_tom * emission_factors["non-ferrous metals"] * 1000
-
-        Steel_emissions = (
-            geo_locs[geo_locs.industry == "iron and steel"]
-            .groupby("country")
-            .sum()
-            .capacity
-            * 1000
-            * emission_factors["iron and steel"]
-            * industry_util_factor
-        )
-        NMM_emissions = (
-            geo_locs[geo_locs.industry == "non-metallic minerals"]
-            .groupby("country")
-            .sum()
-            .capacity
-            * 1000
-            * emission_factors["non-metallic minerals"]
-            * industry_util_factor
-        )
-        refinery_emissons = (
-            geo_locs[geo_locs.industry == "chemical and petrochemical"]
-            .groupby("country")
-            .sum()
-            .capacity
-            * emission_factors["chemical and petrochemical"]
-            * 0.136
-            * 365
-            * industry_util_factor
-        )
-
         for country in countries:
             industry_base_totals.loc[(country, "process emissions"), :] = 0
-            try:
-                industry_base_totals.loc[
-                    (country, "process emissions"), "non-metallic minerals"
-                ] = NMM_emissions.loc[country]
-            except KeyError:
-                pass
 
-            try:
+        if method in {"legacy", "edgar"}:
+            emission_factors = {  # Based on JR data following PyPSA-EUR
+                "iron and steel": 0.025,
+                "chemical and petrochemical": 0.51,  # taken from HVC including process and feedstock
+                "non-ferrous metals": 1.5,  # taken from Aluminum primary
+                "non-metallic minerals": 0.542,  # taken for cement
+                "transport equipment": 0,
+                "machinery": 0,
+                "mining and quarrying": 0,  # assumed
+                "food and tobacco": 0,
+                "paper pulp and print": 0,
+                "wood and wood products": 0,
+                "textile and leather": 0,
+                "construction": 0,  # assumed
+                "other": 0,
+            }
+
+            geo_locs = read_csv_nafix(
+                snakemake.input.industrial_database,
+                sep=",",
+                header=0,
+                keep_default_na=False,
+                index_col=0,
+            )
+            geo_locs["capacity"] = pd.to_numeric(geo_locs.capacity)
+
+            def match_technology(df):
+                industry_mapping = {
+                    "Integrated steelworks": "iron and steel",
+                    "DRI + Electric arc": "iron and steel",
+                    "Electric arc": "iron and steel",
+                    "Cement": "non-metallic minerals",
+                    "HVC": "chemical and petrochemical",
+                    "Paper": "paper pulp and print",
+                    "Haber-Bosch": "ammonia",
+                }
+
+                df["industry"] = df["technology"].map(industry_mapping)
+                return df
+
+            # Calculating emissions
+
+            # get the subset of countries that al
+            countries_geo = geo_locs.index.unique().intersection(countries)
+            geo_locs = match_technology(geo_locs).loc[countries_geo]
+
+            aluminium_year = snakemake.params.aluminium_year
+            AL = read_csv_nafix(
+                os.path.join(BASE_DIR, "data/AL_production.csv"), index_col=0
+            )
+            # Filter data for the given year and countries
+            AL_prod_tom = AL.query(
+                "Year == @aluminium_year and index in @countries_geo"
+            )["production[ktons/a]"]
+
+            # Check if aluminum data is missing for any countries
+            for country in countries_geo:
+                if country not in AL_prod_tom.index:
+                    _logger.warning(
+                        f"No aluminum production data found for {country}. Filled with 0.0."
+                    )
+
+            # Reindex and fill missing values with 0.0
+            AL_prod_tom = AL_prod_tom.reindex(countries_geo, fill_value=0.0)
+
+            # Estimate emissions for aluminum production and converting from ktons to tons
+            AL_emissions = AL_prod_tom * emission_factors["non-ferrous metals"] * 1000
+
+            Steel_emissions = (
+                geo_locs[geo_locs.industry == "iron and steel"]
+                .groupby("country")
+                .sum()
+                .capacity
+                * 1000
+                * emission_factors["iron and steel"]
+                * industry_util_factor
+            )
+
+        if method == "legacy":
+            NMM_emissions = (
+                geo_locs[geo_locs.industry == "non-metallic minerals"]
+                .groupby("country")
+                .sum()
+                .capacity
+                * 1000
+                * emission_factors["non-metallic minerals"]
+                * industry_util_factor
+            )
+            refinery_emissons = (
+                geo_locs[geo_locs.industry == "chemical and petrochemical"]
+                .groupby("country")
+                .sum()
+                .capacity
+                * emission_factors["chemical and petrochemical"]
+                * 0.136
+                * 365
+                * industry_util_factor
+            )
+
+            for country in countries:
+                try:
+                    industry_base_totals.loc[
+                        (country, "process emissions"), "non-metallic minerals"
+                    ] = NMM_emissions.loc[country]
+                except KeyError:
+                    pass
+
+                try:
+                    industry_base_totals.loc[
+                        (country, "process emissions"), "iron and steel"
+                    ] = Steel_emissions.loc[country]
+                except KeyError:
+                    pass
+                try:
+                    industry_base_totals.loc[
+                        (country, "process emissions"), "non-ferrous metals"
+                    ] = AL_emissions.loc[country]
+                except KeyError:
+                    pass
+                try:
+                    industry_base_totals.loc[
+                        (country, "process emissions"), "chemical and petrochemical"
+                    ] = refinery_emissons.loc[country]
+                except KeyError:
+                    pass
+
+        if method == "edgar":
+            import country_converter as coco
+            from build_industry_process_emissions import (
+                build_process_emissions_baseline,
+            )
+
+            edgar_emissions = pd.read_csv(snakemake.input.process_emissions)
+
+            for country in countries:
+                baseline = build_process_emissions_baseline(
+                    emissions=edgar_emissions,
+                    country_iso3=coco.convert(names=country, to="ISO3"),
+                    base_year=int(snakemake.params.base_year),
+                    growth_rates=cagr.loc[country],
+                    steel_proxy=Steel_emissions.get(country, 0.0),
+                    nonferrous_proxy=AL_emissions.get(country, 0.0),
+                )
+
                 industry_base_totals.loc[
-                    (country, "process emissions"), "iron and steel"
-                ] = Steel_emissions.loc[country]
-            except KeyError:
-                pass
-            try:
+                    (country, "process emissions"), baseline.index
+                ] = baseline.to_numpy()
+
+        national_ammonia = {}
+
+        if method == "national":
+            import country_converter as coco
+            from build_industry_process_emissions import (
+                read_national_process_emissions,
+            )
+
+            reference_year = int(snakemake.params.process_emissions_year)
+            base_year = int(snakemake.params.base_year)
+
+            if reference_year > base_year:
+                raise ValueError(
+                    "National inventory year cannot exceed the demand base year."
+                )
+
+            for country in countries:
+                baseline, ammonia = read_national_process_emissions(
+                    snakemake.input.national_inventory,
+                    coco.convert(names=country, to="ISO3"),
+                    reference_year,
+                )
+
+                rates = cagr.loc[country, baseline.index].astype(float)
+
+                if not rates.map(lambda x: -1 < x < float("inf")).all():
+                    raise ValueError("Invalid industry growth rates.")
+
+                national_ammonia[country] = ammonia * (
+                    1 + rates["chemical and petrochemical"]
+                ) ** (base_year - reference_year)
+
+                baseline *= (1 + rates) ** (base_year - reference_year)
+
                 industry_base_totals.loc[
-                    (country, "process emissions"), "non-ferrous metals"
-                ] = AL_emissions.loc[country]
-            except KeyError:
-                pass
-            try:
-                industry_base_totals.loc[
-                    (country, "process emissions"), "chemical and petrochemical"
-                ] = refinery_emissons.loc[country]
-            except KeyError:
-                pass
+                    (country, "process emissions"), baseline.index
+                ] = baseline.to_numpy()
+
         industry_base_totals = industry_base_totals.sort_index()
 
         # Remove ammonia from chemical and petrochemical and add as separate industry
@@ -310,13 +381,86 @@ if __name__ == "__main__":
             )
             ammonia_production_year = str(snakemake.params.ammonia_year)
 
+            if method != "legacy":
+                from build_industry_process_emissions import reconcile_ammonia_demand
+
+                base_year = int(snakemake.params.base_year)
+
+                if int(ammonia_production_year) != base_year:
+                    raise ValueError(
+                        "Ammonia production year must match the demand base year."
+                    )
+
+                reconciliation = pd.read_csv(snakemake.input.ammonia_reconciliation)
+
             for country in countries:
                 if country not in ammonia_prod.index:
+                    if method != "legacy":
+                        raise ValueError(
+                            f"Missing ammonia production data for {country}"
+                        )
                     continue
 
                 prod_kton = ammonia_prod.at[country, ammonia_production_year]
-                if pd.isna(prod_kton) or prod_kton == 0:
-                    continue
+
+                if method == "legacy":
+                    if pd.isna(prod_kton) or prod_kton == 0:
+                        continue
+                else:
+                    import math
+
+                    if not math.isfinite(prod_kton) or prod_kton < 0:
+                        raise ValueError(f"Invalid ammonia production for {country}")
+
+                    rows = reconciliation.loc[
+                        reconciliation.country_iso3.eq(
+                            coco.convert(names=country, to="ISO3")
+                        )
+                        & reconciliation.base_year.eq(base_year)
+                        & reconciliation.method.eq(method)
+                    ]
+
+                    if (
+                        rows.empty
+                        or rows.carrier.duplicated().any()
+                        or rows.source.fillna("").str.strip().eq("").any()
+                    ):
+                        raise ValueError(
+                            f"Invalid ammonia reconciliation data for {country}"
+                        )
+
+                    historical_inputs = rows.set_index("carrier")["value"]
+
+                    chemical = industry_base_totals.loc[
+                        country, "chemical and petrochemical"
+                    ]
+
+                    # Require explicit values, including zeros, for every carrier.
+                    required = set(chemical.index) - {"ammonia"}
+
+                    if set(historical_inputs.index) != required:
+                        raise ValueError(
+                            f"Incomplete ammonia carrier coverage for {country}"
+                        )
+
+                    if method == "national" and not math.isclose(
+                        historical_inputs["process emissions"],
+                        national_ammonia[country],
+                        rel_tol=1e-8,
+                        abs_tol=1.0,
+                    ):
+                        raise ValueError(
+                            f"Inconsistent ammonia process emissions for {country}"
+                        )
+
+                    residual = reconcile_ammonia_demand(chemical, historical_inputs)
+
+                    if prod_kton == 0:
+                        if historical_inputs.ne(0).any():
+                            raise ValueError(
+                                f"Nonzero ammonia inputs with zero production for {country}"
+                            )
+                        continue
 
                 gas_mwh = prod_kton * 1000 * ammonia_gas_mwh_per_t
                 elec_mwh = prod_kton * 1000 * ammonia_elec_mwh_per_t
@@ -327,6 +471,13 @@ if __name__ == "__main__":
 
                 # NH3 output as ammonia carrier; process emissions handled in prepare_sector_network
                 industry_base_totals.loc[(country, "ammonia"), "ammonia"] = nh3_mwh
+
+                if method != "legacy":
+                    for carrier in historical_inputs.index:
+                        industry_base_totals.loc[
+                            (country, carrier), "chemical and petrochemical"
+                        ] = residual[carrier]
+                    continue
 
                 # Subtract gas and electricity feedstock from chemical and petrochemical (clip at 0)
                 for carrier, value in [("gas", gas_mwh), ("electricity", elec_mwh)]:
