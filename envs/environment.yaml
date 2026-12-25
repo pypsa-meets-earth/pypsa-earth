@@ -60,7 +60,7 @@ dependencies:
 # Cloud download
 - googledrivedownloader>=1.1
 
-- linopy>=0.6.5,<0.9
+- linopy>=0.6.5,<1
 
 # Jupyter notebook requirement
 - ipykernel

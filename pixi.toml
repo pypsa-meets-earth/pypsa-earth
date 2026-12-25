@@ -12,7 +12,7 @@ python = ">=3.11,<3.14"
 pip = "*"
 
 pypsa = ">=1.2.4,<2"
-linopy = ">=0.6.5,<0.9"
+linopy = ">=0.6.5,<1"
 atlite = ">=0.8.0"
 dask = "*"
 powerplantmatching = ">=0.8"
