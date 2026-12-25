@@ -10,7 +10,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
-*
+* Update to latest linopy [PR #2260](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2260)
 
 **Minor Changes and bug-fixing**
 
