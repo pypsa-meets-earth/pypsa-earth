@@ -1,19 +1,17 @@
-# -*- coding: utf-8 -*-
 # SPDX-FileCopyrightText:  PyPSA-Earth and PyPSA-Eur Authors
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# -*- coding: utf-8 -*-
 """
 Adds extra extendable components to the clustered and simplified network.
 
 Relevant Settings
 -----------------
 
-.. code:: yaml
-
-    sector:
-        transmission_efficiency:
+```yaml
+sector:
+  transmission_efficiency:
+```
 
 .. seealso::
     Documentation of the configuration file ``config.yaml`` at :ref:`sector_cf`
@@ -26,7 +24,8 @@ Inputs
 Outputs
 -------
 
-- ``networks/elec_s{simpl}_{clusters}_ec.nc``:
+- ``networks/elec_s{simpl}_{clusters}_ec.nc``: Clustered network with configured
+  extendable storage units, stores, CSP, and hydrogen pipelines attached.
 
 
 Description
@@ -273,18 +272,16 @@ def attach_advance_csp(
     costs: pd.DataFrame,
 ) -> None:
     """
-    Attach advance CHP to the network.
+    Attach advance CSP (Concentrated Solar Power) to the network.
 
-    Advance CHP is a hybrid of generation and storage, needing its own workflow
+    Advance CSP is a hybrid of generation and storage, needing its own workflow.
 
     Parameters
     ----------
     n : pypsa.Network
-        The PyPSA network to attach the storage units to.
+        The PyPSA network to attach the CSP units and thermal storage to.
     costs : pd.DataFrame
         DataFrame containing the cost data.
-    cost_name : str
-        Name of the column in the costs DataFrame that represents the capital cost.
     """
     # add separate buses for csp
     main_buses = n.generators.query("carrier == 'csp'").bus
