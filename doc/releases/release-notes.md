@@ -14,7 +14,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-*
+* Raise a `KeyError` naming the missing custom data option in `load_network_data`, instead of an `UnboundLocalError`
 
 # PyPSA-Earth 0.11.0
 
