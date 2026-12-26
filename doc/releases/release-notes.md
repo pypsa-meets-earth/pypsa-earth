@@ -48,6 +48,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
+* Add module/function NumPy-style docstrings and Python 3.10+ type hints to `scripts/add_export.py` and `scripts/cluster_global_buildings.py`; raise explicit `ValueError` on invalid export configuration options in `add_export.py` and remove unused `country_converter` import in `cluster_global_buildings.py` [PR #2178](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2178)
+
 * Preserve zero-valued StorageUnit time series during network clustering by removing an obsolete PyPSA compatibility workaround [PR #2103](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2103)
 
 * Ensure custom optimization constraints correctly handle inactive generators and links using PyPSA's active component indexes [PR #2105](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2105)
