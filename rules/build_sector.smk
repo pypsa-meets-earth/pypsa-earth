@@ -664,6 +664,15 @@ rule prepare_sector_network:
                 for country in config["countries"]
             },
         ),
+        **branch(
+            sector_enable["biomass"]
+            and config["sector"]["biomass_potential_scenario"] in {"BAU", "TSS"},
+            {
+                "biomass_potentials": "data/biomass/lut_bioenergy_"
+                + config["sector"]["biomass_potential_scenario"]
+                + ".csv",
+            },
+        ),
         network=rules.prepare_network.output.network,
         costs=rules.process_cost_data.output.costs.format(
             planning_horizons="{planning_horizons}", scope="sec"

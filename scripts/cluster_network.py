@@ -219,7 +219,7 @@ def get_feature_for_hac(n, buses_i=None, feature=None):
             feature_data[carrier] = attach
 
     if feature.split("-")[1] == "time":
-        feature_data = pd.DataFrame(columns=buses_i)
+        feature_data = pd.DataFrame(columns=buses_i, dtype=float)
         for carrier in carriers:
             gen_i = n.generators.query("carrier == @carrier").index
             attach = n.generators_t.p_max_pu[gen_i].rename(
@@ -314,8 +314,6 @@ def distribute_clusters(
             n_df.groupby(["country", "sub_network"]).sum().pipe(normed).squeeze()
         )
 
-    distribution_factor.index.name = "cluster"
-
     N = n.buses.groupby(["country", "sub_network"]).size()[distribution_factor.index]
 
     assert (
@@ -348,7 +346,12 @@ def distribute_clusters(
 
     m = linopy.Model()
     clusters = m.add_variables(
-        lower=1, upper=N, coords=[distribution_factor.index], name="n", integer=True
+        lower=1,
+        upper=N,
+        coords=[distribution_factor.index],
+        dims=["cluster"],
+        name="n",
+        integer=True,
     )
 
     m.add_constraints(clusters.sum() == n_clusters, name="tot")
@@ -595,20 +598,6 @@ def clustering_for_n_clusters(
         )
     if not n.lines.loc[n.lines.carrier == "DC"].empty:
         clustering.n.lines["underwater_fraction"] = 0
-
-    # TODO: remove this code snippet after updating to PyPSA v1.1.0 (handled in PyPSA directly)
-    # Remove zero-filled or NaN-filled time series for StorageUnit
-    for attr in list(clustering.n.storage_units_t.keys()):
-        df = clustering.n.storage_units_t[attr]
-        if not df.empty:
-            # Check if all values are either 0 or NaN
-            all_zero_or_nan = ((df == 0) | df.isna()).all().all()
-            if all_zero_or_nan:
-                # Make it empty with correct index but no columns
-                clustering.n.storage_units_t[attr] = pd.DataFrame(index=df.index)
-                logger.info(
-                    f"Cleared zero/NaN-filled storage_units_t.{attr} after clustering"
-                )
 
     return clustering
 
