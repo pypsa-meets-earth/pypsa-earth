@@ -14,7 +14,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-*
+* Fix negative download progress reporting when the HTTP response does not provide a content length, displaying downloaded bytes instead of percentages.
 
 # PyPSA-Earth 0.11.0
 

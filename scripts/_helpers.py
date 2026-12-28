@@ -1032,8 +1032,10 @@ def progress_retrieve(
     roundto: float = 1.0,
 ) -> None:
     """
-    Function to download data from a url with a progress bar progress in
-    retrieving data.
+    Download data from a URL with a progress bar.
+
+    Report percentage progress when the download size is known and downloaded
+    bytes otherwise.
 
     Parameters
     ----------
@@ -1056,7 +1058,14 @@ def progress_retrieve(
     pbar = tqdm(total=100, disable=disable_progress)
 
     def dlProgress(count, blockSize, totalSize, roundto=roundto):
-        pbar.n = round(count * blockSize * 100 / totalSize / roundto) * roundto
+        if totalSize > 0:
+            progress = count * blockSize * 100 / totalSize
+            pbar.n = min(round(progress / roundto) * roundto, 100)
+        else:
+            pbar.total = None
+            pbar.unit = "B"
+            pbar.unit_scale = True
+            pbar.n = count * blockSize
         pbar.refresh()
 
     if data is not None:
@@ -1070,6 +1079,11 @@ def progress_retrieve(
 
     else:
         urllib.request.urlretrieve(url, file, reporthook=dlProgress, data=data)
+        if pbar.total is None:
+            pbar.n = Path(file).stat().st_size
+            pbar.refresh()
+
+    pbar.close()
 
 
 def content_retrieve(
