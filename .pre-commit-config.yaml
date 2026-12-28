@@ -27,7 +27,7 @@ repos:
 
 # Sort package imports alphabetically
 - repo: https://github.com/PyCQA/isort
-  rev: 10.0.0b3
+  rev: 10.0.0b4
   hooks:
   - id: isort
     args: ["--profile", "black", "--filter-files"]
@@ -76,7 +76,7 @@ repos:
 
 # Do YAML formatting (before the linter checks it for misses)
 - repo: https://github.com/macisamuele/language-formatters-pre-commit-hooks
-  rev: v2.16.0
+  rev: v2.17.0
   hooks:
   - id: pretty-format-yaml
     exclude: (pinned\.yaml$|configtables/snippets/|pixi\.lock$)

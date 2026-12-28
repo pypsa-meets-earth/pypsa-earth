@@ -297,6 +297,7 @@ def apply_currency_conversion(
             return pd.Series([value, unit])
 
     cost_dataframe[["value", "unit"]] = cost_dataframe.apply(convert_row, axis=1)
+    cost_dataframe["value"] = pd.to_numeric(cost_dataframe["value"]).astype(float)
     return cost_dataframe
 
 
@@ -336,6 +337,7 @@ def calculate_cost_for_storage_units(
                 costs_name: capital_cost,
                 "marginal_cost": 0.0,
                 "CO2 intensity": 0.0,
+                "lifetime": store["lifetime"],
             }
         )
 

@@ -252,6 +252,7 @@ from _helpers import (
     create_network_topology,
     cycling_shift,
     locate_bus,
+    lossy_bidirectional_links,
     mock_snakemake,
     read_csv_nafix,
     sanitize_carriers,
@@ -1756,9 +1757,8 @@ def add_aviation(
     ind = pd.DataFrame(n.buses.index[n.buses.carrier == "AC"])
 
     ind = ind.set_index(n.buses.index[n.buses.carrier == "AC"])
-    airports["p_set"] = (
-        airports["fraction"] * airports["country"].map(aviation_demand) * 1e6 / 8760
-    )
+    airport_demand = airports["country"].map(aviation_demand).astype(float)
+    airports["p_set"] = airports["fraction"] * airport_demand * 1e6 / 8760
 
     airports = pd.concat([airports, ind])
 
@@ -1900,10 +1900,11 @@ def add_shipping(
     ind = pd.DataFrame(n.buses.index[n.buses.carrier == "AC"])
     ind = ind.set_index(n.buses.index[n.buses.carrier == "AC"])
 
+    port_demand = ports["country"].map(navigation_demand).astype(float)
     ports["p_set"] = (
         shipping_hydrogen_share
         * ports["fraction"]
-        * ports["country"].map(navigation_demand)
+        * port_demand
         * efficiency
         * 1e6
         / 8760
@@ -1912,9 +1913,7 @@ def add_shipping(
 
     # map the country demand per port before aggregating to nodes, since
     # summing the "country" column joins the codes (e.g. "EGEG")
-    ports["navigation_p_set"] = (
-        ports["fraction"] * ports["country"].map(navigation_demand) * 1e6 / 8760
-    )
+    ports["navigation_p_set"] = ports["fraction"] * port_demand * 1e6 / 8760
 
     ports = pd.concat([ports, ind]).drop(["Bus", "name"], axis=1, errors="ignore")
 
@@ -2167,6 +2166,51 @@ def add_industry(
             lifetime=costs.at["cement capture", "lifetime"],
         )
 
+    #################################################### CARRIER = COAL
+
+    # Ensure coal supply is available even without coal-fired power plants.
+    add_carrier_buses(n, "coal")
+
+    # Coal emissions are explicitly represented by Links to the atmosphere.
+    n.carriers.loc["coal", "co2_emissions"] = 0.0
+
+    n.add(
+        "Bus",
+        spatial.coal.industry,
+        location=spatial.coal.locations,
+        carrier="coal for industry",
+    )
+
+    coal_demand = industrial_demand.loc[spatial.nodes, "coal"] / 8760.0
+
+    if options["coal"]["spatial_coal"]:
+        coal_demand = coal_demand.rename(index=lambda node: node + " coal for industry")
+    else:
+        coal_demand = coal_demand.sum()
+
+    n.add(
+        "Load",
+        spatial.coal.industry,
+        bus=spatial.coal.industry,
+        carrier="coal for industry",
+        p_set=coal_demand,
+    )
+
+    n.add(
+        "Link",
+        spatial.coal.industry,
+        bus0=spatial.coal.nodes,
+        bus1=spatial.coal.industry,
+        bus2="co2 atmosphere",
+        carrier="coal for industry",
+        p_nom_extendable=True,
+        efficiency=1.0,
+        efficiency2=costs.at["coal", "CO2 intensity"],
+    )
+
+    n.links.loc[spatial.coal.industry, "sector"] = "industry"
+    # Subsector allocation requires detailed industrial demand (PR #2040).
+
     #################################################### CARRIER = HYDROGEN
 
     if not (
@@ -2208,21 +2252,6 @@ def add_industry(
         "industry oil emissions",
         bus="co2 atmosphere",
         carrier="industry oil emissions",
-        p_set=-co2,
-    )
-
-    co2 = (
-        industrial_demand["coal"].sum()
-        * costs.at["coal", "CO2 intensity"]
-        # - industrial_demand["process emission from feedstock"].sum()
-        / 8760
-    )
-
-    n.add(
-        "Load",
-        "industry coal emissions",
-        bus="co2 atmosphere",
-        carrier="industry coal emissions",
         p_set=-co2,
     )
 
@@ -3682,6 +3711,17 @@ def add_electricity_distribution_grid(n: pypsa.Network, costs: pd.DataFrame) -> 
     """
     logger.info("Adding electricity distribution network")
 
+    distribution_options = options["transmission_efficiency"][
+        "electricity distribution grid"
+    ]
+    efficiency = distribution_options["efficiency_static"]
+
+    if efficiency is None or efficiency is False:
+        efficiency = 1.0
+
+    if not 0 < efficiency <= 1:
+        raise ValueError("Electricity distribution efficiency must be in (0, 1].")
+
     n.add(
         "Bus",
         spatial.nodes + " low voltage",
@@ -3698,22 +3738,22 @@ def add_electricity_distribution_grid(n: pypsa.Network, costs: pd.DataFrame) -> 
         p_nom_extendable=True,
         p_min_pu=-1,
         carrier="electricity distribution grid",
-        efficiency=1,
+        efficiency=efficiency,
         lifetime=costs.at["electricity distribution grid", "lifetime"],
         capital_cost=costs.at["electricity distribution grid", "fixed"],
     )
 
-    # deduct distribution losses from electricity demand as these are included in total load
-    # https://nbviewer.org/github/Open-Power-System-Data/datapackage_timeseries/blob/2020-10-06/main.ipynb
-    if (
-        efficiency := options["transmission_efficiency"]
-        .get("electricity distribution grid", {})
-        .get("efficiency_static")
-    ):
-        logger.info(
-            f"Deducting distribution losses from electricity demand: {np.around(100*(1-efficiency), decimals=2)}%"
-        )
-        n.loads_t.p_set.loc[:, n.loads.carrier == "AC"] *= efficiency
+    # Preserve final electricity demand and model distribution losses in the links.
+    if efficiency < 1:
+        lossy_bidirectional_links(n, "electricity distribution grid")
+
+        # Remove embedded losses only from the original gross electricity demand.
+        if distribution_options["demand_includes_distribution_losses"]:
+            ac_loads = n.loads.index[n.loads.carrier == "AC"]
+            dynamic_loads = ac_loads.intersection(n.loads_t.p_set.columns)
+
+            n.loads.loc[ac_loads, "p_set"] *= efficiency
+            n.loads_t.p_set.loc[:, dynamic_loads] *= efficiency
 
     # move AC loads to low voltage buses
     ac_loads = n.loads.index[n.loads.carrier == "AC"]
@@ -4039,19 +4079,20 @@ def convert_conventional_generators_to_links(
         n.generators.carrier.isin(conventionals.keys())
     ].copy()
 
-    if conventional_generators.empty:
-        logger.info("No conventional generators found to convert")
-        return
-
     # Remove generators
-    logger.info(f"Removing {len(conventional_generators)} conventional generators")
-    n.remove("Generator", conventional_generators.index)
+    if not conventional_generators.empty:
+        logger.info(f"Removing {len(conventional_generators)} conventional generators")
+        n.remove("Generator", conventional_generators.index)
 
     # Remove carrier definitions for technology carriers (not fuel carriers)
     carriers_to_remove = pd.Index(conventionals.keys()).intersection(n.carriers.index)
     if not carriers_to_remove.empty:
         logger.info(f"Removing carrier definitions: {list(carriers_to_remove)}")
         n.carriers.drop(carriers_to_remove, inplace=True, errors="ignore")
+
+    if conventional_generators.empty:
+        logger.info("No conventional generators found to convert")
+        return
 
     # Convert generators to links for each carrier
     for carrier, fuel_carrier in conventionals.items():
@@ -4286,7 +4327,7 @@ if __name__ == "__main__":
     if enable["services"]:
         add_services(n, costs, energy_totals)
 
-    if options.get("electricity_distribution_grid", False):
+    if options["electricity_distribution_grid"]:
         add_electricity_distribution_grid(n, costs)
 
     if options.get("enable_electricity_connection_cost", False):
