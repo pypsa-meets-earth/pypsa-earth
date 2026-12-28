@@ -109,8 +109,8 @@ def add_line_endings_tosubstations(substations, lines):
     bus_s["geometry"] = lines.geometry.boundary.map(
         lambda p: p.geoms[0] if len(p.geoms) >= 2 else None
     )
-    bus_s["lon"] = bus_s["geometry"].map(lambda p: p.x if p != None else None)
-    bus_s["lat"] = bus_s["geometry"].map(lambda p: p.y if p != None else None)
+    bus_s["lon"] = bus_s["geometry"].map(lambda p: p.x if p is not None else None)
+    bus_s["lat"] = bus_s["geometry"].map(lambda p: p.y if p is not None else None)
     bus_s["bus_id"] = (
         (substations["bus_id"].max() if "bus_id" in substations else 0)
         + 1
@@ -122,8 +122,8 @@ def add_line_endings_tosubstations(substations, lines):
     bus_e["geometry"] = lines.geometry.boundary.map(
         lambda p: p.geoms[1] if len(p.geoms) >= 2 else None
     )
-    bus_e["lon"] = bus_e["geometry"].map(lambda p: p.x if p != None else None)
-    bus_e["lat"] = bus_e["geometry"].map(lambda p: p.y if p != None else None)
+    bus_e["lon"] = bus_e["geometry"].map(lambda p: p.x if p is not None else None)
+    bus_e["lat"] = bus_e["geometry"].map(lambda p: p.y if p is not None else None)
     bus_e["bus_id"] = bus_s["bus_id"].max() + 1 + bus_e.index
     bus_e["dc"] = lines["dc"]
 
