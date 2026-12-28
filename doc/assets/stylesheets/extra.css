@@ -211,6 +211,12 @@ table tr:hover {
    8. NAVIGATION ENHANCEMENTS
    ============================================ */
 
+/* Keep the transparent logo legible against the navigation background. */
+.md-header__button.md-logo img,
+.md-nav__button.md-logo img {
+  background-color: #fff;
+}
+
 /* Table of contents improvements */
 .md-sidebar--secondary {
   position: sticky;
