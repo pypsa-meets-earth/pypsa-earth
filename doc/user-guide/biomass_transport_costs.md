@@ -61,8 +61,7 @@ redistributed.
 
 Inflation rates are retrieved directly from the Eurostat workbook
 distributed with the release selected by `costs.technology_data_version`.
-The EEA series is read using the workbook format introduced in v0.14.0.
-Older releases using a different workbook format are not supported.
+The EEA inflation series is retrieved from the corresponding workbook filename, including releases v0.12.0 and v0.13.0.
 
 The workbook is stored in a version-specific directory to avoid reusing
 data from a different release. No separate inflation dataset is maintained.
@@ -82,4 +81,4 @@ does not eliminate these methodological differences.
 The European inflation index provides a common monetary adjustment,
 rather than country-specific transport price escalation.
 
-Mode-specific maritime and railway costs are not represented.
+Geographic transport corridors are proxies for connectivity rather than verified road or freight routes. Sea crossings are possible, but mode-specific maritime and railway costs are not represented. In particular, the Japanese MLIT truck tariffs exclude ferry charges, so transport costs across sea crossings may be underestimated.

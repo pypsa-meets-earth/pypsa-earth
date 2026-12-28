@@ -1918,6 +1918,7 @@ def determine_subregion_country(
     )
 
     intersections["overlap_area"] = intersections.to_crs(distance_crs).geometry.area
+    intersections = intersections.dropna(subset=["overlap_area"])
     idx = intersections.groupby("name_1")["overlap_area"].idxmax()
     largest = intersections.loc[idx]
 

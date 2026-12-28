@@ -71,9 +71,11 @@ rule prepare_urban_percent:
 
 
 rule prepare_transport_data_input:
+    params:
+        countries=config["countries"],
     input:
         n_vehicles_raw=rules.retrieve_transport_data_input.output.n_vehicles_raw,
-        transport_emissions_raw=rules.retrieve_transport_data_input.output.transport_emissions_raw,
+        fallback="data/temp_hard_coded/transport_data.csv",
     output:
         transport_data_input="resources/" + SECDIR + "transport_data.csv",
     script:
@@ -678,6 +680,21 @@ rule prepare_sector_network:
                 for country in config["countries"]
             },
         ),
+        **branch(
+            sector_enable["biomass"]
+            and config["sector"]["biomass_potential_scenario"] in {"BAU", "TSS"},
+            {
+                "biomass_potentials": "data/biomass/lut_bioenergy_"
+                + config["sector"]["biomass_potential_scenario"]
+                + ".csv",
+            },
+        ),
+        **branch(
+            sector_enable["biomass"] and config["sector"]["biomass_transport"],
+            {
+                "biomass_transport_costs": rules.build_biomass_transport_costs.output.costs
+            },
+        ),
         network=rules.prepare_network.output.network,
         costs=rules.process_cost_data.output.costs.format(
             planning_horizons="{planning_horizons}", scope="sec"
@@ -697,7 +714,6 @@ rule prepare_sector_network:
             rules.prepare_airports.output.airports,
         ),
         ports=branch(sector_enable["shipping"], rules.prepare_ports.output.ports),
-        biomass_transport_costs=rules.build_biomass_transport_costs.output.costs,
         shapes_path=rules.cluster_network.output.regions_onshore,
         pipelines=branch(
             config["sector"]["hydrogen"]["network"],

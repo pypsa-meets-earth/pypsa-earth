@@ -47,12 +47,12 @@ After the initial run, it is recommended to set the retrieval of databundle and 
 
 When `build_natura_raster: false` is utilized, the exclusion raster for protected areas is sourced from the pre-compiled `data/natura.tiff` file downloaded with the databundle. Conversely, if `build_natura_raster` is set to true, the exclusion raster, delineating areas where renewables cannot be installed, is computed using the `build_natura_raster rule`.
 
-When using the weather year 2013, it is recommended to use default `build_cutout: false` because pre-compiled cutouts are automatically downloaded with `retrieve_databundle: true`.
-On contrary, when simulating a weather year other than 2013, it is crucial to set `build_cutout: true` in order to generate custom cutouts. However, it is essential to first configure the `Copernicus Climate Data Store (CDS) API`. Detailed instructions for setting up the `Copernicus API` can be found in [customization_copernicus](copernicus-data.md).
-After initial run and successful generation of custom cutouts, `build_cutout` can be switched to false to avoid reconstructing the cutout.
+For a region with an available pre-built 2013 cutout, use `retrieve_cutout: true` and `build_cutout: false`.
+When no suitable pre-built or local cutout is available, set `retrieve_cutout: false` and `build_cutout: true` to generate a custom cutout. However, it is essential to first configure the `Copernicus Climate Data Store (CDS) API`. Detailed instructions for setting up the `Copernicus API` can be found in [customization_copernicus](copernicus-data.md).
+After successfully building a cutout, disable both `build_cutout` and `retrieve_cutout` to reuse it.
 
 !!! note
-    No need to configure the `Copernicus API` if the weather year 2013 is used, as pre-compiled cutouts are automatically downloaded.
+    No CDS API credentials are required when retrieving or reusing an existing cutout.
 
 !!! tip
     Additionally, if you encounter issues with failed `retrieve_databundle`, you can use the following script to debug it through the command line interface (CLI):
@@ -76,48 +76,75 @@ Ensure that the selected date range aligns with the dates available in the cutou
 
 ## Specify the demand year
 
-Year-related parameters are also being used when specifying `load_options`:
+By default, the demand weather year is inferred from `snapshots.start`:
 
 ```yaml
 load_options:
-  ssp: "ssp2-2.6"
-  weather_year: 2013
+  source: "gegis"
+  weather_year: derive_from_snapshots
   prediction_year: 2030
   scale: 1
 ```
 
-The `weather_year` value corresponds to the weather data which was used to generate the electricity demand profiles for a selected area while `prediction_year` corresponds to the point of a [Shared Socioeconomic Pathways (SSP)](https://en.wikipedia.org/wiki/Shared_Socioeconomic_Pathways) trajectory. PyPSA-Earth uses SSP2-2.6 scenario within the Shared Socioeconomic Pathways framework, which is characterized by medium challenges to mitigation and adaptation efforts resulting in a global warming of approximately 2.6°C by the end of the 21st century.
-The available values for `weather_year` and `prediction_year` can be checked by looking into `pypsa-earth/data/ssp2-2.6` folder. Currently, there are pre-calculated demand data for 2011, 2013, 2018 weather years and for 2030, 2040, 2050, and 2100 scenario prediction years.
+For GEGIS, `weather_year` selects the weather conditions used to generate the demand profile, while `prediction_year` selects the socioeconomic scenario year. Supported weather years are 2011, 2013, and 2018. DemandCast provides demand years from 2000 to 2025 (2025 is available for 91 countries) and does not use `prediction_year`.
+
+An explicit integer, such as `weather_year: 2013`, selects the demand year independently of snapshots and cutout selection. The configured snapshot range is never changed.
+
+Demand is aligned to snapshots by month, day, and hour. Weekdays are not preserved when the years differ. If the demand year has no February 29, its February 28 profile is reused for February 29. Missing required timestamps or demand values raise an error.
+
+When deriving a year from snapshots, the range must remain within one calendar year. January 1 of the following year is accepted as an exclusive end boundary.
 
 ## Use custom demand data
 
-It is possible to implement custom demand profiles. It can be done by creating a dedicated custom demand sub-folder in a scenario folder `pypsa-earth/data/ssp2-2.6` and placing there a custom demand file. The name of a custom demand sub-folder should correspond to `weather_year` argument which stands in this case for general identification of a demand input. The name of a demand input file should be a continent name to which belongs a country of initerest. Both csv and nc formats can be used for demand files.
+To use custom GEGIS demand profiles, set `load_options.weather_year` to a custom identifier ending in `_custom`, for example `2013_custom`. For Nigeria with `prediction_year: 2030`, place `Africa.csv` or `Africa.nc` in `data/ssp2-2.6/2030/era5_2013_custom/`.
 
-For example, to  `pypsa-earth/data/ssp2-2.6/2013_custom/`
-
-For example, to provide custom inputs for Nigeria, you can put the time-series into `Africa.csv` file and place the file into `pypsa-earth/data/ssp2-2.6/2013_custom/` folder. To make it fetched, you'll need to specify `weather_year: 2013_custom` under `load_options`.
-
-A format of the custom csv demand file should correspond to the csv files supplied with the model: there are `region_code`, `time`, `region_name` and `Electricity demand` columns, while a semicolon is used as a separator.
+The CSV must follow the bundled format, with semicolon-separated `region_code`, `time`, `region_name` and `Electricity demand` columns. The custom identifier selects a folder rather than a calendar year: timestamps are used directly and must cover the configured snapshots.
 
 ## Configure `atlite` section
 
-To accurately model the temporal and spatial availability of renewables such as wind and solar energy, we process historical weather data using [atlite](https://atlite.readthedocs.io/en/latest/) package.
-Atlite configurations can be adjusted in `config.yaml`:
+PyPSA-Earth processes historical weather data using [atlite](https://atlite.readthedocs.io/en/latest/). The selected cutout must cover the snapshot dates.
+
+Use a cutout name template containing `{year}` as both the default name and its definition key:
+
+```yaml
+snapshots:
+  start: "2018-01-01"
+  end: "2019-01-01"
+  inclusive: "left"
+
+load_options:
+  weather_year: derive_from_snapshots
+
+atlite:
+  nprocesses: 4
+  default: "cutout-{year}-era5"
+  cutouts:
+    "cutout-{year}-era5":
+      module: era5
+      dx: 0.3
+      dy: 0.3
+```
+
+This selects `cutout-2018-era5.nc`. Specify the template without the `.nc` extension. Tutorial runs append `-tutorial`. Automatic cutout naming uses the snapshot year independently of an explicitly selected demand year. The planning horizon remains unchanged.
+
+For a custom cutout, specify its name and definition explicitly:
 
 ```yaml
 atlite:
-  nprocesses: 4
+  default: my_fancy_cutout
   cutouts:
-    cutout-2013-era5:
+    my_fancy_cutout:
       module: era5
-      dx: 0.3  # cutout resolution
-      dy: 0.3  # cutout resolution
-      # The cutout time is automatically set by the snapshot range.
+      dx: 0.1
+      dy: 0.1
+      x: [130, 145]
+      y: [30, 45]
 ```
 
-No adjustments are required when utilizing pre-compiled cutouts. When using custom cutouts generated by `build_cutout` rule, replace all entries of `cutout-2013-era5` with the custom cutout name for a region of interest. For example, when simulating Kazakhstan with `cutouts: asia-2013-era5`, every occurrence of `cutout-2013-era5` should be updated to `asia-2013-era5` which refers to `asia-2013-era5.nc` file generated in `cutouts` folder.
+An explicit cutout name and parameter definition can be used for custom cutouts, including an optional `time` range. Renewable technologies with `cutout: auto` use the resolved `atlite.default`, while explicit technology-specific cutout names remain unchanged.
 
-Please note that a temporal dimension of the cutout should be consistent with the values set for `snapshots` parameter. A time range of the cutout is determined by the parameters set when building this cutout while the time resolution corresponds to those of the used climate archives. In case of ERA5 dataset used in PyPSA-Earth by default, hourly resolution is implied.
+Enable `retrieve_cutout` to download an available pre-built cutout. The retrieval rule selects a bundle matching the requested cutout name, tutorial mode and all selected countries. If several bundles match, it chooses the smallest geographic coverage. To build locally, disable `retrieve_cutout` and enable `build_cutout`. Choosing to build a cutout that is also available for retrieval produces an informational log message. For an existing local cutout, both options can be disabled.
 
-To delve into the specifics of the provided configurations and explore additional settings, please refer to the [configuration](../configuration.md) page.
-There are many more configuration options beyond what is adapted for the tutorial!
+Demand data must cover the configured snapshots after any calendar alignment, while the weather dataset used to build the cutout must independently cover the actual snapshot dates. Both demand and cutout datasets are assumed to provide hourly data, consistent with the resolution of ERA5 reanalysis data.
+
+To explore additional settings, refer to the [configuration](../configuration.md) page.
