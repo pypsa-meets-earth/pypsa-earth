@@ -941,14 +941,8 @@ def load_network_data(network_asset, data_options):
     """
 
     # checks the options for loading data to be used based on the network_asset defined (lines/cables/substations)
-    try:
-        cleaning_data_options = data_options[f"use_custom_{network_asset}"]
-        custom_path = data_options[f"path_custom_{network_asset}"]
-
-    except:
-        logger.error(
-            f"Missing use_custom_{network_asset} or path_custom_{network_asset} options in the config file"
-        )
+    cleaning_data_options = data_options[f"use_custom_{network_asset}"]
+    custom_path = data_options[f"path_custom_{network_asset}"]
 
     # creates a dataframe for the network_asset defined
     if cleaning_data_options == "custom_only":
