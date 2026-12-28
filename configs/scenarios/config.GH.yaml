@@ -724,8 +724,9 @@ sector:
 
   biomass_transport: true # biomass transport between nodes
   biomass_transport_default_cost: 0.1 #EUR/km/MWh
-  solid_biomass_potential: 40 # TWh/a, Potential of whole modelled area
-  biogas_potential: 0.5 # TWh/a, Potential of whole modelled area
+  biomass_potential_scenario: BAU # BAU, TSS or manual
+  solid_biomass_potential: 40 # TWh/a, whole modelled area; manual and missing data
+  biogas_potential: 0.5 # TWh/a, whole modelled area; manual and missing data
 
   # ------------------- ELECTRICITY DISTRIBUTION GRID -------------------
 

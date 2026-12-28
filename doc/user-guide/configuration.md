@@ -563,6 +563,25 @@ Solar thermal collector settings live under ``sector.solar_thermal_collector`` (
 
 {{ read_csv('configtables/sector_biomass.csv') }}
 
+The [LUT-Bioenergy dataset](https://doi.org/10.5281/zenodo.15273606)
+provides national sustainable biomass and biogas potentials for 2015–2050
+under the `BAU` (default) and `TSS` scenarios.
+
+Potentials are interpolated to the planning horizon and distributed equally
+among nodes within each country. The `manual` scenario uses the configured
+potentials for the whole modelled area without retrieving LUT data.
+Missing national potentials use the corresponding share of these manual
+values, proportional to the number of nodes in the affected country.
+
+Where FAO crop projections are missing and LUT reports zero future crop
+residue potentials, positive 2020 values are held constant. Negative
+forest biomass potentials are set to zero. Both corrections are logged.
+Zero crop residue potentials despite available FAO projections are
+retained and reported as potential source data inconsistencies.
+
+A warning is issued when total fixed solid biomass demand exceeds the
+available resource potential. The potential is not automatically increased.
+
 #### electricity distribution grid
 
 ```yaml
