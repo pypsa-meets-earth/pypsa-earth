@@ -10,7 +10,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
-* Introduce optional useful heat demand reconstruction from final energy consumption using country-specific heating end-use shares and conversion efficiencies [PR #2186](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2186)
+* Introduce optional useful heat demand reconstruction from final energy consumption using country-specific heating end-use shares and sourced conversion efficiencies, including revised Japanese calibration parameters [PR #2186](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2186)
 
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
 
