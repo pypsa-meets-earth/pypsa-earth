@@ -216,7 +216,7 @@ Land-cover exclusion raster settings. Only relevant when ``enable.build_natura_r
 
 ### osm
 
-OpenStreetMap ([OSM](https://wiki.osmfoundation.org/wiki/Main_Page)) pipeline settings live under the ``osm`` block: ``osm.clean_osm_data`` filters raw downloads; ``osm.build_osm_network`` merges buses and lines into the base-network CSV inputs. If your config still uses the old top-level names, see [Renamed keys](#renamed-keys).
+OpenStreetMap ([OSM](https://wiki.osmfoundation.org/wiki/Main_Page)) pipeline settings live under the ``osm`` block: ``osm.clean_osm_data`` filters raw downloads; ``osm.build_osm_network`` merges buses and lines into the base-network CSV inputs. ``osm.download_osm_data`` selects which OSM snapshot is downloaded: the latest data, a historical snapshot at ``target_date``, or user-provided files. If your config still uses the old top-level names, see [Renamed keys](#renamed-keys).
 
 ```yaml
 --8<-- "configtables/snippets/osm.yaml"
@@ -289,7 +289,9 @@ Specifies the options to estimate future electricity demand (load). Different ye
 
 {{ read_csv('configtables/load_options.csv') }}
 
-The snapshots date range (`snapshots\start` - `snapshots\end`) must be in the `weather_year`.
+`load_options.weather_year` accepts an integer, `derive_from_snapshots`, or a custom GEGIS dataset identifier ending in `_custom`. The value `derive_from_snapshots` infers the demand year from `snapshots.start`; an integer selects it independently. None of these options changes the configured snapshots. Demand is aligned by month, day, and hour, without preserving weekdays across years. February 29 uses February 28 when absent from the demand year. The selected demand year must be supported by the load source. Custom GEGIS profiles instead retain their original timestamps and must cover the requested snapshots.
+
+A template such as `atlite.default: "cutout-{year}-era5"` independently enables automatic cutout naming. Use the same template as a key under `atlite.cutouts`; `{year}` is replaced by the snapshot year. The optional `{module}` placeholder is replaced by the configured module. An explicit name preserves the selected cutout and its configuration. Deriving a year requires snapshots within one calendar year, allowing January 1 of the following year as an exclusive end boundary. See [basic setup](customization/basic-setup.md) for examples.
 
 ### electricity
 
@@ -562,6 +564,25 @@ See [heat end-use shares and useful heat reconstruction](heat-end-use-shares.md)
 ```
 
 {{ read_csv('configtables/sector_biomass.csv') }}
+
+The [LUT-Bioenergy dataset](https://doi.org/10.5281/zenodo.15273606)
+provides national sustainable biomass and biogas potentials for 2015–2050
+under the `BAU` (default) and `TSS` scenarios.
+
+Potentials are interpolated to the planning horizon and distributed equally
+among nodes within each country. The `manual` scenario uses the configured
+potentials for the whole modelled area without retrieving LUT data.
+Missing national potentials use the corresponding share of these manual
+values, proportional to the number of nodes in the affected country.
+
+Where FAO crop projections are missing and LUT reports zero future crop
+residue potentials, positive 2020 values are held constant. Negative
+forest biomass potentials are set to zero. Both corrections are logged.
+Zero crop residue potentials despite available FAO projections are
+retained and reported as potential source data inconsistencies.
+
+A warning is issued when total fixed solid biomass demand exceeds the
+available resource potential. The potential is not automatically increased.
 
 #### electricity distribution grid
 

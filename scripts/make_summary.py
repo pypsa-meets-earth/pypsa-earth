@@ -76,18 +76,18 @@ def assign_carriers(n):
         for carrier in ["transport", "heat", "urban heat"]:
             n.loads.loc[n.loads.index.str.contains(carrier), "carrier"] = carrier
 
-    n.storage_units["carrier"].replace(
-        {"hydro": "hydro+PHS", "PHS": "hydro+PHS"}, inplace=True
+    n.storage_units["carrier"] = n.storage_units["carrier"].replace(
+        {"hydro": "hydro+PHS", "PHS": "hydro+PHS"}
     )
 
     if "carrier" not in n.lines:
         n.lines["carrier"] = "AC"
 
-    n.lines["carrier"].replace({"AC": "lines"}, inplace=True)
+    n.lines["carrier"] = n.lines["carrier"].replace({"AC": "lines"})
 
     if n.links.empty:
         n.links["carrier"] = pd.Series(dtype=str)
-    n.links["carrier"].replace({"DC": "lines"}, inplace=True)
+    n.links["carrier"] = n.links["carrier"].replace({"DC": "lines"})
 
     if (
         "EU gas store" in n.stores.index

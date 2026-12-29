@@ -137,6 +137,7 @@ if __name__ == "__main__":
     # Remove Foootnote and Estimate from 'Commodity - Transaction' column
     df = df.loc[df["Commodity - Transaction"] != "Footnote"]
     df = df.loc[df["Commodity - Transaction"] != "Estimate"]
+    df["Quantity"] = pd.to_numeric(df["Quantity"])
 
     # Create a column with iso2 country code
     cc = coco.CountryConverter()
