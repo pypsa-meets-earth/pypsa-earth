@@ -336,6 +336,7 @@ rule build_powerplants:
         alternative_clustering=config["clustering"]["alternative_clustering"],
         powerplants_filter=config["electricity"]["powerplants_filter"],
         custom_powerplants=config["electricity"]["custom_powerplants"],
+        fill_missing_hydro_tech=config["electricity"]["fill_missing_hydro_tech"],
     input:
         base_network=rules.base_network.output.network,
         pm_config="configs/powerplantmatching_config.yaml",
@@ -633,7 +634,7 @@ if config["co2"]["automatic_emission"]["enable"]:
 
     rule build_co2_emissions:
         input:
-            edgar=rules.retrieve_emissions.output.edgar_xlsx,
+            edgar="data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls",
         output:
             emissions="resources/" + RDIR + "co2_emissions_elec_and_heat.csv",
         log:
@@ -684,7 +685,10 @@ rule prepare_network:
         "../scripts/prepare_network.py"
 
 
-if config["monte_carlo"]["options"].get("add_to_snakefile", False) == True:
+if (
+    config["foresight"] != "myopic"
+    and config["monte_carlo"]["options"].get("add_to_snakefile", False) == True
+):
 
     rule monte_carlo:
         params:

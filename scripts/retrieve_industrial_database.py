@@ -45,13 +45,12 @@ def get_cocode_from_coords(df):
             try:
                 location = geolocator.reverse((latitude, longitude), exactly_one=True)
                 break
-            except:
+            except Exception:
                 tries += 1
                 if tries == 10:
                     logger.error(
-                        "Country code of location ({},{}) could not be geocoded after 10 tries.".format(
-                            latitude, longitude
-                        )
+                        "Country code for row %s could not be geocoded after 10 tries.",
+                        index,
                     )
 
         if location and location.raw.get("address", {}).get("country_code"):
@@ -113,7 +112,7 @@ def create_steel_db(fn):
     df_steel[["y", "x"]] = df_steel["Coordinates"].str.split(",", expand=True)
 
     # Drop Coordinates column as it contains a ',' and is not needed anymore
-    df_steel = df_steel.drop(columns="Coordinates", axis=1)
+    df_steel = df_steel.drop(columns="Coordinates")
 
     # Fetch steel plants that uses DRI and BF techs and drop them from main df
     mixed_steel_plants = df_steel[

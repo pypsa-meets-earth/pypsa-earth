@@ -1,12 +1,9 @@
 Parameter,Unit,Values,Description
-bev_plug_to_wheel_efficiency,kWh/km,,The distance traveled per energy used of battery electric vehicles (BEV). Default inputs are based on EPA estimation for Tesla Model S https://www.fueleconomy.gov/feg/.
 bev_charge_efficiency,float,"[0, 1]",Battery electric vehicles (BEV) charge and discharge efficiency.
 transport_heating_deadband_upper,float,,"The maximum temperature in the vehicle. At higher temperatures, the energy required for cooling in the vehicle increases."
 transport_heating_deadband_lower,float,,"The minimum temperature in the vehicle. At lower temperatures, the energy required for heating in the vehicle increases."
 ICE_lower_degree_factor,float,,Share increase in energy demand in internal combustion engine (ICE) for each degree difference between the cold environment and the minimum temperature.
 ICE_upper_degree_factor,float,,Share increase in energy demand in internal combustion engine (ICE) for each degree difference between the hot environment and the maximum temperature.
-EV_lower_degree_factor,float,,Share increase in energy demand in electric vehicles (EV) for each degree difference between the cold environment and the minimum temperature.
-EV_upper_degree_factor,float,,Share increase in energy demand in electric vehicles (EV) for each degree difference between the hot environment and the maximum temperature.
 bev_avail_max,float,"[0, 1]",The maximum share plugged-in availability for passenger electric vehicles.
 bev_avail_mean,float,"[0, 1]",The average share plugged-in availability for passenger electric vehicles.
 bev_dsm_restriction_value,float,,Adds a lower state of charge (SOC) limit for battery electric vehicles (BEV) to manage its own energy demand (DSM). Located in `prepare_transport_data.py <https://github.com/PyPSA/pypsa-earth/blob/master/scripts/prepare_transport_data.py>`_. Set to 0 for no restriction on BEV DSM.
