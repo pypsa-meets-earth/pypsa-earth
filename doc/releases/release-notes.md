@@ -14,7 +14,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-*
+* Pin `jasper<4.3` to preserve ABI compatibility with ecCodes 2.50.0 builds requiring `libjasper.so.7` and prevent atlite import failures [PR #2271](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2271)
 
 # PyPSA-Earth 0.11.0
 
