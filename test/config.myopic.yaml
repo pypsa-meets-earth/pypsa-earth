@@ -5,6 +5,14 @@
 logging_level: INFO
 tutorial: true
 
+atlite:
+  default: "cutout-{year}-era5-tutorial"
+  cutouts:
+    "cutout-{year}-era5-tutorial":
+      module: era5
+      dx: 0.3
+      dy: 0.3
+
 results_dir: results/
 summary_dir: results/
 
@@ -71,7 +79,8 @@ existing_capacities:
   - uranium
 
 sector:
-  solid_biomass_potential: 10 # TWh/a, Potential of whole modelled area
+  biomass_potential_scenario: BAU # BAU, TSS or manual
+  solid_biomass_potential: 10 # TWh/a, whole modelled area; manual and missing data
 # snapshots are originally set in PyPSA-Earth/config.yaml but used again by PyPSA-Earth-Sec
 snapshots:
   # arguments to pd.date_range
