@@ -59,7 +59,6 @@ DATASET_ORDER = [
     "osm_nominatim_geocoding",
     "n_vehicles_who",
     "vehicles_per_capita_wiki",
-    "transport_emission_worldbank",
     "sea_ports_nga",
 ]
 

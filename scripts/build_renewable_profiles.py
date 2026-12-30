@@ -194,7 +194,6 @@ node (`p_nom_max`): ``simple`` and ``conservative``:
 import functools
 import os
 import time
-from math import isnan
 
 import atlite
 import country_converter as coco
@@ -324,16 +323,11 @@ def get_irena_annual_hydro_generation(fn, countries):
         )
         .assign(countries=df["ISO3 code"].replace(iso3_to_iso2))
         .groupby(["countries", "Year"])["Electricity Generation (GWh)"]
-        .sum()
+        .sum(min_count=1)
         .unstack("countries")
-        .fillna(0)
         .mul(1e3)
+        .reindex(columns=countries)
     )
-
-    missing_countries = set(countries) - set(df.columns)
-
-    for c in missing_countries:
-        df[c] = 0.0
 
     return df
 
@@ -414,7 +408,7 @@ def filter_cutout_region(cutout, regions):
     return cutout
 
 
-def rescale_hydro(plants, runoff, normalize_using_yearly, normalization_year):
+def rescale_hydro(plants, runoff, normalize_using_yearly, ref_year, q_ror, q_reservoir):
     """
     Function used to rescale the inflows of the hydro capacities to match
     country statistics.
@@ -430,8 +424,12 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, normalization_year):
         Runoff at each bus
     normalize_using_yearly : DataFrame
         Dataframe that specifies for every country the total hydro production
-    year : int
+    ref_year : int
         Year used for normalization
+    q_ror : float
+        Quantile used to clip run-of-river inflows
+    q_reservoir : float
+        Quantile used to clip reservoir inflows
     """
 
     if plants.empty or plants.installed_hydro.any() == False:
@@ -446,14 +444,40 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, normalization_year):
 
     years_statistics = years_statistics.unique()
 
-    if normalization_year not in set(years_statistics):
+    if ref_year not in set(years_statistics):
         logger.warning(
-            f"Missing hydro statistics for year {normalization_year}; no normalization performed."
+            f"Missing hydro statistics for year {ref_year}; no normalization performed."
         )
+        return runoff
     else:
-        # get buses that have installed hydro capacity to be used to compute
-        # the normalization
-        normalization_buses = plants[plants.installed_hydro == True].index
+        logger.info(
+            f"Normalizing hydro inflows to match national statistics for year {ref_year}."
+        )
+        p_nom = plants["p_nom"].rename_axis("plant").to_xarray()
+        country_of_plant = plants["countries"].rename_axis("plant").to_xarray()
+
+        reservoir_buses = plants.query(
+            "technology not in ['Run-Of-River', 'Pumped Storage']"
+        ).index  # Note: this implicitly induce the unknown hydro technologies to be considered as reservoirs
+
+        mask_reservoirs = runoff["plant"].isin(reservoir_buses)
+
+        # expected energy
+        generation = normalize_using_yearly.loc[ref_year].reindex(
+            plants.countries.unique()
+        )
+        missing_countries = generation.index[generation.isna()]
+        if not missing_countries.empty:
+            logger.warning(
+                f"Missing hydro statistics for countries: {', '.join(missing_countries)}. "
+                "Keeping their inflows without normalization."
+            )
+
+        exp_en_by_cnt = xr.DataArray(
+            generation.values,
+            dims=("country",),
+            coords={"country": generation.index.values},
+        )
 
         # check nans
         share_nans = float(runoff.isnull().sum() / runoff.shape[0] / runoff.shape[1])
@@ -462,105 +486,101 @@ def rescale_hydro(plants, runoff, normalize_using_yearly, normalization_year):
                 "Share of NaN values in hydro cutout: {:.2f}%".format(100 * share_nans)
             )
 
-        # average yearly runoff by plant
-        yearlyavg_runoff_by_plant = (
-            runoff.rename("runoff").mean("time", skipna=True).to_dataframe()
-        ) * 8760.0
-
-        yearlyavg_runoff_by_plant["country"] = plants.loc[
-            yearlyavg_runoff_by_plant.index, "countries"
-        ]
-
-        # group runoff by country
-        grouped_runoffs = (
-            yearlyavg_runoff_by_plant.loc[normalization_buses].groupby("country").sum()
+        # calculate runoff quantiles by category
+        runoff_quantile = xr.where(
+            mask_reservoirs,
+            runoff.quantile(q_reservoir, dim="time", skipna=True),  # reservoir plants
+            runoff.quantile(q_ror, dim="time", skipna=True),  # run-of-river plants
         )
 
-        # common country indices
-        common_countries = normalize_using_yearly.columns.intersection(
-            grouped_runoffs.index
+        # clip runoff values beyond quantile values
+        runoff_clipped = xr.where(
+            runoff > runoff_quantile,
+            runoff_quantile,
+            runoff,
         )
 
-        tot_common_yearly = np.nansum(
-            normalize_using_yearly.loc[normalization_year, common_countries]
+        # scale runoff to nominal capacity for run-of-river plants
+        mx = runoff_clipped.max("time", skipna=True)
+        runoff_ror = (
+            xr.where(
+                mask_reservoirs,
+                0.0,
+                runoff_clipped / mx * p_nom,
+            )
+            .fillna(0.0)
+            .assign_coords(country=country_of_plant)
         )
-        tot_common_runoff = np.nansum(grouped_runoffs.runoff[common_countries])
-
-        # define default_factor. When nan values, used the default 1.0
-        default_factor = 1.0
-        if not (
-            isnan(tot_common_yearly)
-            or isnan(tot_common_runoff)
-            or tot_common_runoff <= 0.0
-        ):
-            default_factor = tot_common_yearly / tot_common_runoff
-
-        def create_scaling_factor(
-            normalize_yearly, grouped_runoffs, year, c_bus, default_value=1.0
-        ):
-            if c_bus in normalize_yearly.columns and c_bus in grouped_runoffs.index:
-                # normalization in place
-                return (
-                    np.nansum(normalize_yearly.loc[year, c_bus])
-                    / grouped_runoffs.runoff[c_bus]
-                )
-            elif c_bus not in normalize_yearly.columns:
-                # data not available in the normalization procedure
-                # return unity factor
-                return default_value
-            elif c_bus not in grouped_runoffs.index:
-                # no hydro inflows available for he country
-                return default_value
-
-        unique_countries = plants.countries.unique()
-        missing_countries_normalization = np.setdiff1d(
-            unique_countries, normalize_using_yearly.columns
-        )
-        missing_countries_grouped_runoff = np.setdiff1d(
-            unique_countries, grouped_runoffs.index
+        runoff_res = (
+            xr.where(
+                mask_reservoirs,
+                runoff_clipped,
+                0.0,
+            )
+            .fillna(0.0)
+            .assign_coords(country=country_of_plant)
         )
 
-        if missing_countries_normalization.size != 0:
+        # ignore new plants when calculating the normalization factors
+        new_plants_id = plants[plants.installed_hydro != True].index
+
+        # Estimate annual generation potential by country [MWh/a]
+        ror_tot_c = (
+            runoff_ror.mean(dim=("time"), skipna=True)
+            .drop_sel(plant=new_plants_id, errors="ignore")
+            .groupby("country")
+            .sum()
+            * 8760  # convert to MWh/a
+        )
+        res_tot_c = (
+            runoff_res.mean(dim=("time"), skipna=True)
+            .drop_sel(plant=new_plants_id, errors="ignore")
+            .groupby("country")
+            .sum()
+            * 8760  # convert to MWh/a
+        )
+
+        # compute required reservoir scaling factor per country
+        target_res_c = exp_en_by_cnt - ror_tot_c
+        scale_c = xr.where(
+            res_tot_c > 0, target_res_c.sel(country=res_tot_c.country) / res_tot_c, 0.0
+        )
+        # fill missing countries with 1.0 scaling factor
+        scale_c = scale_c.reindex(country=plants.countries.unique(), fill_value=1.0)
+
+        if (target_res_c < 0).any():
+            negative_countries = target_res_c.country.values[target_res_c < 0].tolist()
             logger.warning(
-                f"Missing countries in the normalization dataframe: "
-                + ", ".join(missing_countries_normalization)
-                + ". Default value used"
+                f"RoR potential exceeds the national hydro generation target in countries: "
+                f"{', '.join(negative_countries)}. "
+                "Cannot match national statistics; setting reservoir inflows to zero."
+            )
+            scale_c = scale_c.clip(min=0.0)
+
+        # if unmet generation target but no usable reservoir inflows (1MWh tolerance), warn user that the national hydro generation target cannot be met
+        unmet_target = (target_res_c > 1.0) & (res_tot_c <= 0)
+
+        if unmet_target.any():
+            unmet_countries = target_res_c.where(unmet_target, drop=True)
+            unmet_details = ", ".join(
+                f"{country}: {value:.1f} MWh/a"
+                for country, value in zip(
+                    unmet_countries.country.values, unmet_countries.values
+                )
+            )
+            logger.warning(
+                "National hydro generation targets cannot be met due to "
+                "insufficient RoR potential and no usable reservoir inflows. "
+                f"Unmet targets by country: {unmet_details}."
             )
 
-        if missing_countries_grouped_runoff.size != 0:
-            logger.warning(
-                f"Missing installed plants in: "
-                + ", ".join(missing_countries_grouped_runoff)
-                + ". Default value used"
-            )
+        runoff_final = runoff_ror + runoff_res * scale_c.sel(country=country_of_plant)
 
-        # matrix used to scale the runoffs
-        scaling_matrix = xr.DataArray(
-            [
-                create_scaling_factor(
-                    normalize_using_yearly,
-                    grouped_runoffs,
-                    normalization_year,
-                    c_bus,
-                    default_factor,
-                )
-                * np.ones(runoff.time.shape)
-                for c_bus in plants.countries
-            ],
-            coords=dict(
-                plant=plants.index.values,
-                time=runoff.time.values,
-            ),
-        )
-
-        # Check all buses to be in the final dataset
-        missing_buses = plants.index.difference(scaling_matrix.plant)
-        if len(missing_buses) > 0:
-            logger.warning(f"Missing hydro inflows for buses: {missing_buses}")
-
-        runoff *= scaling_matrix
-
-    return runoff
+        return runoff_final.where(
+            ~country_of_plant.isin(missing_countries), runoff
+        ).drop_vars(
+            "country"
+        )  # missing countries are not normalized, so we keep the original inflows for them
 
 
 def check_flag(d: dict, field: str) -> bool:
@@ -634,13 +654,15 @@ if __name__ == "__main__":
         resource["hydrobasins"] = hydrobasins
         ppls = load_powerplants(paths.powerplants)
 
-        all_hydro_ppls = ppls[ppls.carrier == "hydro"]
+        inflow_ppls = ppls.query(
+            "(carrier == 'hydro') and (technology != 'Pumped Storage')"
+        )
 
         # select hydro units within hydrobasins
         hgdf = gpd.GeoDataFrame(
-            all_hydro_ppls,
-            index=all_hydro_ppls.index,
-            geometry=gpd.points_from_xy(all_hydro_ppls.lon, all_hydro_ppls.lat),
+            inflow_ppls,
+            index=inflow_ppls.index,
+            geometry=gpd.points_from_xy(inflow_ppls.lon, inflow_ppls.lat),
             crs=PPL_CRS,
         ).to_crs(hydrobasins.crs)
         temp_gdf = gpd.sjoin(hgdf, hydrobasins, predicate="within", how="left")
@@ -650,17 +672,14 @@ if __name__ == "__main__":
         )
 
         bus_notin_hydrobasins = list(
-            set(all_hydro_ppls.index).difference(set(hydro_ppls.index))
+            set(inflow_ppls.index).difference(set(hydro_ppls.index))
         )
 
         resource["plants"] = hydro_ppls.rename(columns={"country": "countries"})[
-            ["lon", "lat", "countries"]
+            ["lon", "lat", "countries", "technology", "p_nom"]
         ]
 
-        # TODO: possibly revise to account for non-existent hydro powerplants
-        resource["plants"]["installed_hydro"] = [
-            True for bus_id in resource["plants"].index
-        ]
+        resource["plants"]["installed_hydro"] = resource["plants"].p_nom > 0
 
         # get normalization before executing runoff
         normalization = None
@@ -675,7 +694,7 @@ if __name__ == "__main__":
             ).to_netcdf(snakemake.output.profile)
         else:
             # otherwise perform the calculations
-            inflow = correction_factor * func(**resource)
+            inflow = func(**resource)
 
             if "clip_min_inflow" in config:
                 inflow = inflow.where(inflow >= config["clip_min_inflow"], 0)
@@ -684,6 +703,8 @@ if __name__ == "__main__":
             if normalization:
                 method = normalization["method"]
                 norm_year = normalization.get("year", int(inflow.time[0].dt.year))
+                q_ror = normalization["quantile_ror"]
+                q_reservoir = normalization["quantile_reservoir"]
                 if method == "hydro_capacities":
                     path_hydro_capacities = paths.hydro_capacities
                     normalize_using_yearly = (
@@ -705,19 +726,23 @@ if __name__ == "__main__":
                     )
 
                 inflow = rescale_hydro(
-                    resource["plants"], inflow, normalize_using_yearly, norm_year
+                    resource["plants"],
+                    inflow,
+                    normalize_using_yearly * correction_factor,
+                    norm_year,
+                    q_ror,
+                    q_reservoir,
                 )
                 logger.info(
                     f"Hydro normalization method '{method}' on year-statistics {norm_year}"
                 )
             else:
                 logger.info("No hydro normalization")
-
-            inflow *= config.get("multiplier", 1.0)
+                inflow *= correction_factor
 
             # add zero values for out of hydrobasins elements
             if len(bus_notin_hydrobasins) > 0:
-                regions_notin = all_hydro_ppls.loc[
+                regions_notin = inflow_ppls.loc[
                     bus_notin_hydrobasins, ["lon", "lat", "country"]
                 ]
                 logger.warning(

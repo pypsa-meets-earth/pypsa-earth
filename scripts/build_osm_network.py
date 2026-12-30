@@ -20,7 +20,7 @@ from _helpers import (
 )
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, MultiLineString, Point
-from shapely.ops import linemerge, nearest_points, snap, split
+from shapely.ops import nearest_points, snap, split
 from sklearn.cluster import DBSCAN
 
 logger = create_logger(__name__)
@@ -67,23 +67,6 @@ def join_non_null_unique(values, sep="|"):
         for value in pd.Series(values).dropna().unique()
         if str(value).strip()
     )
-
-
-def line_endings_to_bus_conversion(lines):
-    # Assign to every line a start and end point
-
-    lines["bounds"] = lines["geometry"].boundary  # create start and end point
-
-    lines["bus_0_coors"] = lines["bounds"].map(lambda p: p.geoms[0])
-    lines["bus_1_coors"] = lines["bounds"].map(lambda p: p.geoms[1])
-
-    # splits into coordinates
-    lines["bus0_lon"] = lines["bus_0_coors"].x
-    lines["bus0_lat"] = lines["bus_0_coors"].y
-    lines["bus1_lon"] = lines["bus_1_coors"].x
-    lines["bus1_lat"] = lines["bus_1_coors"].y
-
-    return lines
 
 
 def set_substations_ids(buses, distance_crs, tol=5000):
@@ -154,11 +137,13 @@ def set_lines_ids(lines, buses, distance_crs):
         lines.loc[lines_sel.index, "bus0"] = buses_sel.bus_id.iloc[idx0].values
         lines.loc[lines_sel.index, "bus1"] = buses_sel.bus_id.iloc[idx1].values
 
-        # check if the line starts exactly in the bus0, otherwise modify the linestring
+        # Use the current endpoints because splitting can change the line geometry.
         bus0_linestring = (
             lines.loc[lines_sel.index]
             .apply(
-                lambda x: LineString([buses.geometry.loc[x["bus0"]], x["bus_0_coors"]]),
+                lambda x: LineString(
+                    [buses.geometry.loc[x["bus0"]], x.geometry.boundary.geoms[0]]
+                ),
                 axis=1,
             )
             .set_crs(crs=lines.crs)
@@ -166,7 +151,9 @@ def set_lines_ids(lines, buses, distance_crs):
         bus1_linestring = (
             lines.loc[lines_sel.index]
             .apply(
-                lambda x: LineString([x["bus_1_coors"], buses.geometry.loc[x["bus1"]]]),
+                lambda x: LineString(
+                    [x.geometry.boundary.geoms[1], buses.geometry.loc[x["bus1"]]]
+                ),
                 axis=1,
             )
             .set_crs(crs=lines.crs)
@@ -177,7 +164,7 @@ def set_lines_ids(lines, buses, distance_crs):
             lines.loc[lines_sel.index]
             .union(bus0_linestring)
             .union(bus1_linestring)
-            .apply(linemerge)
+            .line_merge()
         )
 
     return lines, buses
@@ -425,18 +412,6 @@ def connect_stations_same_station_id(lines, buses):
                                 buses_station_id.geometry.iloc[b_it],
                             ]
                         ),  # "geometry"
-                        LineString(
-                            [
-                                buses_station_id.geometry.iloc[0],
-                                buses_station_id.geometry.iloc[b_it],
-                            ]
-                        ).bounds,  # "bounds"
-                        buses_station_id.geometry.iloc[0],  # "bus_0_coors"
-                        buses_station_id.geometry.iloc[b_it],  # "bus_1_coors"
-                        buses_station_id.lon.iloc[0],  # "bus0_lon"
-                        buses_station_id.lat.iloc[0],  # "bus0_lat"
-                        buses_station_id.lon.iloc[b_it],  # "bus1_lon"
-                        buses_station_id.lat.iloc[b_it],  # "bus1_lat"
                     ]
                 )
 
@@ -454,13 +429,6 @@ def connect_stations_same_station_id(lines, buses):
         "tag_frequency",
         "country",
         "geometry",
-        "bounds",
-        "bus_0_coors",
-        "bus_1_coors",
-        "bus0_lon",
-        "bus0_lat",
-        "bus1_lon",
-        "bus1_lat",
     ]
 
     df_add_lines = gpd.GeoDataFrame(pd.concat(add_lines), columns=add_lines_columns)
@@ -528,9 +496,6 @@ def merge_stations_lines_by_station_id_and_voltage(
 
     # drop lines starting and ending in the same node
     lines.drop(lines[lines["bus0"] == lines["bus1"]].index, inplace=True)
-
-    # update line endings
-    lines = line_endings_to_bus_conversion(lines)
 
     # set substation_lv
     set_lv_substations(buses)
@@ -654,10 +619,6 @@ def fix_overpassing_lines(lines, buses, distance_crs, tol=1):
     )
     df_l.drop(columns=["level_0", "level_1"], inplace=True)
 
-    # update line endings (included for completion, the scope of the function should be limited to fixing overpassing lines)
-    # commented out due to errors in the bus conversion function
-    # df_l = line_endings_to_bus_conversion(df_l)
-
     # update length
     df_l["length"] = df_l.to_crs(distance_crs).geometry.length
 
@@ -779,8 +740,6 @@ def built_network(
         osm_clean_columns["line"].keys(),
         dtype=osm_clean_columns["line"],
     )
-
-    lines = line_endings_to_bus_conversion(lines)
 
     if force_ac:
         logger.info(

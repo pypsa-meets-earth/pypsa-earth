@@ -8,6 +8,12 @@ countries: ["BW"]
 run:
   name: "landlock"
 
+# electricity-only myopic optimisation over two planning horizons
+foresight: myopic
+
+scenario:
+  planning_horizons: [2030, 2040]
+
 subregion:
   method: "gadm" # method to define subregions, either "gadm" or "custom", false to not use subregions.
   define_by_gadm:
