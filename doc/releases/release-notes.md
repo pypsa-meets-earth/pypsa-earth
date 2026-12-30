@@ -14,7 +14,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **Minor Changes and bug-fixing**
 
-*
+* Fix industrial coal Link sector metadata assignment for pandas 3 compatibility [PR #2272](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2272)
 
 # PyPSA-Earth 0.11.0
 
