@@ -10,7 +10,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
-* Separate captured CO2 from irreversible geological sequestration. [PR #2220](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2220)
+* Separate captured CO2 from irreversible geological sequestration and remove unused CO2 capture and storage infrastructure. [PR #2220](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2220)
 
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 

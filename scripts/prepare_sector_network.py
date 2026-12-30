@@ -4210,6 +4210,30 @@ def remove_carrier_related_components(
     n.remove("Link", links_to_remove)
 
 
+def remove_unused_co2_infrastructure(n: pypsa.Network) -> None:
+    """Remove captured and geological CO2 infrastructure when unused."""
+    carriers = ["co2 captured", "co2 stored"]
+    buses = n.buses.index[n.buses.carrier.isin(carriers)]
+    if buses.empty:
+        return
+
+    infrastructure = ["CO2 pipeline", "CO2 sequestration", "co2 vent"]
+    links = n.links.loc[~n.links.carrier.isin(infrastructure)]
+    if links.filter(regex=r"^bus\d+$").isin(buses).any(axis=None):
+        return
+
+    for components in (
+        n.generators,
+        n.loads,
+        n.storage_units,
+        n.stores.loc[~n.stores.carrier.eq("co2 stored")],
+    ):
+        if components.bus.isin(buses).any():
+            return
+
+    remove_carrier_related_components(n, carriers + infrastructure)
+
+
 if __name__ == "__main__":
     if "snakemake" not in globals():
         # from helper import mock_snakemake #TODO remove func from here to helper script
@@ -4385,6 +4409,8 @@ if __name__ == "__main__":
 
     if snakemake.params.water_costs:
         add_custom_water_cost(n)
+
+    remove_unused_co2_infrastructure(n)
 
     sanitize_carriers(n, snakemake.config)
     sanitize_locations(n)
