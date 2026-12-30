@@ -70,7 +70,15 @@ def _add_indexed_rows(df, raw_index):
     return df.reindex(new_index)
 
 
-def assign_carriers(n):
+def assign_carriers(n: pypsa.Network) -> None:
+    """
+    Standardize carrier labels on loads, storage units, lines, links, and stores.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved PyPSA network whose component carrier labels are normalized in place.
+    """
     if "carrier" not in n.loads:
         n.loads["carrier"] = "electricity"
         for carrier in ["transport", "heat", "urban heat"]:
@@ -91,9 +99,9 @@ def assign_carriers(n):
 
     if (
         "EU gas store" in n.stores.index
-        and n.stores.loc["EU gas Store", "carrier"] == ""
+        and n.stores.loc["EU gas store", "carrier"] == ""
     ):
-        n.stores.loc["EU gas Store", "carrier"] = "gas Store"
+        n.stores.loc["EU gas store", "carrier"] = "gas Store"
 
 
 def calculate_costs(n, label, costs):
@@ -531,7 +539,7 @@ def make_summaries(networks_dict, costs_files, country="all"):
         try:
             n = pypsa.Network(filename)
         except OSError:
-            logger.warning("Skipping {filename}".format(filename=filename))
+            logger.warning(f"Skipping {filename}")
             continue
 
         if country != "all":
