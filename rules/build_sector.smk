@@ -71,9 +71,11 @@ rule prepare_urban_percent:
 
 
 rule prepare_transport_data_input:
+    params:
+        countries=config["countries"],
     input:
         n_vehicles_raw=rules.retrieve_transport_data_input.output.n_vehicles_raw,
-        transport_emissions_raw=rules.retrieve_transport_data_input.output.transport_emissions_raw,
+        fallback="data/temp_hard_coded/transport_data.csv",
     output:
         transport_data_input="resources/" + SECDIR + "transport_data.csv",
     script:
@@ -416,6 +418,8 @@ rule prepare_heat_data:
 
 
 rule prepare_transport_data:
+    params:
+        rail_transport=config["sector"]["enable"]["rail_transport"],
     input:
         network=clustered_network,
         energy_totals_name=rules.prepare_energy_totals.output.energy_totals,
@@ -658,6 +662,15 @@ rule prepare_sector_network:
                 + "solar_rooftop/solar_rooftop_layout_elec_s{simpl}_{clusters}_"
                 + f"{country}.csv"
                 for country in config["countries"]
+            },
+        ),
+        **branch(
+            sector_enable["biomass"]
+            and config["sector"]["biomass_potential_scenario"] in {"BAU", "TSS"},
+            {
+                "biomass_potentials": "data/biomass/lut_bioenergy_"
+                + config["sector"]["biomass_potential_scenario"]
+                + ".csv",
             },
         ),
         network=rules.prepare_network.output.network,

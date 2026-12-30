@@ -693,13 +693,13 @@ def _set_lines_s_nom_from_linetypes(n: "pypsa.Network") -> None:
     # Info: n.line_types is a lineregister from pypsa/pandapowers
     n.lines["s_nom"] = (
         np.sqrt(3)
-        * n.lines["type"].map(n.line_types.i_nom)
+        * n.lines["type"].map(n.line_types.i_nom).astype(float)
         * n.lines.eval("v_nom * num_parallel")
     )
     # Re-define s_nom for DC lines
     n.lines.loc[n.lines["carrier"] == "DC", "s_nom"] = n.lines["type"].map(
         n.line_types.i_nom
-    ) * n.lines.eval("v_nom * num_parallel")
+    ).astype(float) * n.lines.eval("v_nom * num_parallel")
 
 
 def _remove_dangling_branches(
@@ -915,7 +915,8 @@ def base_network(
     _add_custom_line_types(n, inputs.custom_line_types)
 
     n.set_snapshots(pd.date_range(freq="h", **snapshots_config))
-    n.snapshot_weightings[:] *= 8760.0 / n.snapshot_weightings.sum()
+    weights = n.snapshot_weightings.astype(float)
+    n.snapshot_weightings = weights * (8760.0 / weights.sum())
 
     n.add("Bus", buses.index, **buses)
 

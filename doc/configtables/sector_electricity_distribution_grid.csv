@@ -11,7 +11,8 @@ solar_rooftop,  ,  ,"  "
 home_battery,bool,"{true, false}",Add option for using home batteries to store electricity in the distribution grid level.
 transmission_efficiency,  ,  ,"  "
 -- electricity distribution grid,  ,  ,"  "
--- -- efficiency_static,float,"[0, 1]",Electricity distribution grid transmission efficiency.
+-- -- efficiency_static,float,"(0, 1]",Electricity distribution efficiency in both directions.
+-- -- demand_includes_distribution_losses,bool,"{true, false}","Applies only to loads with carrier AC entering the distribution grid. Set true when these profiles include distribution losses and false when they represent final electricity consumption, including residential demand reconstructed from UNSD statistics. For custom demand, choose according to the underlying data. Other sector electricity loads are not rescaled."
 -- H2 pipeline,  ,  ,"  "
 -- -- efficiency_per_1000km,1/1000km,,H2 pipeline transmission efficiency per 1000km
 -- -- compression_per_1000km,1/1000km,,H2 pipeline transmission compression demand per 1000km

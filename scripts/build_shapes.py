@@ -556,7 +556,7 @@ def eez(
             lambda x: _simplify_polys(x, minarea=minarea, tolerance=tolerance)
         )
 
-        ret_df = ret_df.apply(lambda x: make_valid(x)).set_crs(geo_crs)
+        ret_df = ret_df.apply(make_valid).set_crs(geo_crs)
 
     # buffering in a geographic CRS triggers a warning, so only do it when needed
     if distance:
@@ -1918,6 +1918,7 @@ def determine_subregion_country(
     )
 
     intersections["overlap_area"] = intersections.to_crs(distance_crs).geometry.area
+    intersections = intersections.dropna(subset=["overlap_area"])
     idx = intersections.groupby("name_1")["overlap_area"].idxmax()
     largest = intersections.loc[idx]
 
