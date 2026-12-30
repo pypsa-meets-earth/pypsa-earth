@@ -2206,9 +2206,8 @@ def add_industry(
         p_nom_extendable=True,
         efficiency=1.0,
         efficiency2=costs.at["coal", "CO2 intensity"],
+        sector="industry",
     )
-
-    n.links.loc[spatial.coal.industry, "sector"] = "industry"
     # Subsector allocation requires detailed industrial demand (PR #2040).
 
     #################################################### CARRIER = HYDROGEN
