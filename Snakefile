@@ -44,6 +44,12 @@ storage:
     provider="http",
 
 
+storage cached_http:
+    provider="cached-http",
+    cache="~/.snakemake-cached-http/cache",
+    max_concurrent_downloads=3,
+
+
 check_config_version(config=config)
 
 config = migrate_config(config)
