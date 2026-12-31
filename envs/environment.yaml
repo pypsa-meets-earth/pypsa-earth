@@ -14,6 +14,7 @@ dependencies:
 
 - pypsa>=1.2.4,<2
 - atlite>=0.8.0
+- jasper<4.3  # ecCodes 2.50.0 builds may require libjasper.so.7
 - dask
 - powerplantmatching>=0.8
 - earth-osm>=3.2.0
