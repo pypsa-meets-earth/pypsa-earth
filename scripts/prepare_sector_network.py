@@ -2252,12 +2252,10 @@ def add_industry(
                 p_nom_extendable=True,
                 efficiency=1.0,
                 efficiency2=float(options["waste"]["final_co2_intensity"]),
+                country=_country_for_nodes(n, active_nodes).to_numpy(),
                 sector="industry",
                 subsector=normalized,
             )
-            n.links.loc[buses, "country"] = _country_for_nodes(
-                n, active_nodes
-            ).to_numpy()
 
     ########################################################### CARRIER = HEAT
     # TODO simplify bus expression
