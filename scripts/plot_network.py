@@ -1,20 +1,43 @@
-# -*- coding: utf-8 -*-
 # SPDX-FileCopyrightText:  PyPSA-Earth and PyPSA-Eur Authors
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# -*- coding: utf-8 -*-
 """
-Plots map with pie charts and cost box bar charts.
+Plots network maps with pie charts, cost bar charts, and sector/H2/SMR overlays.
 
 Relevant Settings
 -----------------
+
+```yaml
+plotting:
+  map:
+  costs_max:
+  tech_colors:
+  nice_names:
+```
+
+.. seealso::
+    Documentation of the configuration file ``config.yaml`` at :ref:`plotting_cf`
+
 Inputs
 ------
+
+- ``networks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}.nc``: Solved electricity
+  (or sector-coupled) PyPSA network.
+
 Outputs
 -------
+
+- ``results/{run}/maps/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}-costs-all.{ext}``:
+  Network capacity/cost map with optional energy pie and cost bar charts.
+
 Description
 -----------
+
+Generates geographic network visualizations for solved PyPSA-Earth networks,
+including AC/DC transmission line loading/expansion, bus generation/storage
+capacities, total energy mix pie charts, system cost breakdown bar charts, and
+dedicated hydrogen, SMR, and sector-coupled maps.
 """
 
 import cartopy.crs as ccrs
@@ -39,7 +62,15 @@ to_rgba = mpl.colors.colorConverter.to_rgba
 logger = create_logger(__name__)
 
 
-def assign_location(n):
+def assign_location(n: pypsa.Network) -> None:
+    """
+    Assign bus/region location names to network components from their index prefixes.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        PyPSA network whose one-port and branch components are updated in place.
+    """
     for c in n.iterate_components(n.one_port_components | n.branch_components):
         ifind = pd.Series(c.df.index.str.find(" ", start=4), c.df.index)
 
@@ -53,7 +84,24 @@ def assign_location(n):
             c.df.loc[names, "location"] = names.str[:i]
 
 
-def make_handler_map_to_scale_circles_as_in(ax, dont_resize_actively=False):
+def make_handler_map_to_scale_circles_as_in(
+    ax: mpl.axes.Axes, dont_resize_actively: bool = False
+) -> dict[type, HandlerPatch]:
+    """
+    Create a matplotlib legend handler map that scales legend circles with axes data units.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Target axes whose data-to-point transform is used for circle scaling.
+    dont_resize_actively : bool, default False
+        If ``True``, skip connecting resize and axis-limit callbacks.
+
+    Returns
+    -------
+    dict[type, HandlerPatch]
+        Mapping from ``Circle`` patch class to its custom ``HandlerPatch``.
+    """
     fig = ax.get_figure()
 
     def axes2pt():
@@ -88,11 +136,33 @@ def make_handler_map_to_scale_circles_as_in(ax, dont_resize_actively=False):
     return {Circle: HandlerPatch(patch_func=legend_circle_handler)}
 
 
-def make_legend_circles_for(sizes, scale=1.0, **kw):
+def make_legend_circles_for(
+    sizes: list[float] | np.ndarray, scale: float = 1.0, **kw
+) -> list[Circle]:
+    """
+    Create circular legend patch handles scaled by the square root of ``sizes``.
+
+    Parameters
+    ----------
+    sizes : list[float] | np.ndarray
+        Reference values represented by circle areas.
+    scale : float, default 1.0
+        Divisor applied to ``sizes`` before taking the square root.
+    **kw
+        Additional keyword arguments forwarded to ``matplotlib.patches.Circle``.
+
+    Returns
+    -------
+    list[Circle]
+        List of ``Circle`` patches for use in ``ax.legend``.
+    """
     return [Circle((0, 0), radius=(s / scale) ** 0.5, **kw) for s in sizes]
 
 
-def set_plot_style():
+def set_plot_style() -> None:
+    """
+    Configure the default matplotlib style used for PyPSA-Earth network plots.
+    """
     plt.style.use(
         [
             "classic",
@@ -112,16 +182,37 @@ def set_plot_style():
     )
 
 
-def plot_map(n, ax=None, attribute="p_nom", opts={}):
+def plot_map(
+    n: pypsa.Network,
+    ax=None,
+    attribute: str = "p_nom",
+    opts: dict | None = None,
+) -> None:
+    """
+    Plot the network map with bus capacities and transmission line/link widths.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved PyPSA network to visualize.
+    ax : matplotlib.axes.Axes | None, default None
+        Target matplotlib axes; uses ``plt.gca()`` when ``None``.
+    attribute : str, default "p_nom"
+        Capacity attribute to plot (e.g., ``"p_nom"``).
+    opts : dict | None, default None
+        Plotting configuration dictionary (e.g., ``tech_colors``, ``map``).
+    """
     if ax is None:
         ax = plt.gca()
+    if opts is None:
+        opts = {}
 
     # DATA
     line_colors = {
         "cur": "purple",
         "exp": mpl.colors.rgb2hex(to_rgba("red", 0.7), True),
     }
-    tech_colors = opts["tech_colors"]
+    tech_colors = opts.get("tech_colors", {})
 
     if attribute == "p_nom":
         # bus_sizes = n.generators_t.p.sum().loc[n.generators.carrier == "load"].groupby(n.generators.bus).sum()
@@ -269,7 +360,17 @@ def plot_map(n, ax=None, attribute="p_nom", opts={}):
     return fig
 
 
-def plot_total_energy_pie(n, ax=None):
+def plot_total_energy_pie(n: pypsa.Network, ax: mpl.axes.Axes | None = None) -> None:
+    """
+    Plot a pie chart of total energy generation/consumption per technology.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved PyPSA network.
+    ax : matplotlib.axes.Axes | None, default None
+        Target matplotlib axes; uses ``plt.gca()`` when ``None``.
+    """
     if ax is None:
         ax = plt.gca()
 
@@ -291,7 +392,17 @@ def plot_total_energy_pie(n, ax=None):
             t2.remove()
 
 
-def plot_total_cost_bar(n, ax=None):
+def plot_total_cost_bar(n: pypsa.Network, ax: mpl.axes.Axes | None = None) -> None:
+    """
+    Plot a stacked bar chart of total annualized system costs by technology.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Solved PyPSA network.
+    ax : matplotlib.axes.Axes | None, default None
+        Target matplotlib axes; uses ``plt.gca()`` when ``None``.
+    """
     if ax is None:
         ax = plt.gca()
 
@@ -368,13 +479,22 @@ def plot_total_cost_bar(n, ax=None):
     ax.set_xticklabels([])
     ax.grid(True, axis="y", color="k", linestyle="dotted")
 
+    #############################################
+    # plot Hydrogen infrastructure map
+    #############################################
 
-#############################################
-# plot Hydrogen infrastructure map
-#############################################
+    # TODO function redundant with plot_h2_infra
+    # def plot_h2_infra(network: pypsa.Network) -> None:
+    """
+    Plot hydrogen electrolysis capacities and H2 pipeline infrastructure on a map.
 
-# TODO function redundant with plot_h2_infra
-# def plot_h2_infra(network):
+    Parameters
+    ----------
+    network : pypsa.Network
+        Solved PyPSA network containing H2 links and buses.
+    """
+
+
 #     n = network.copy()
 
 #     # assign_location(n)
@@ -473,7 +593,15 @@ def plot_total_cost_bar(n, ax=None):
 #     )
 
 
-def plot_h2_infra(network):
+def plot_h2_infra(network: pypsa.Network) -> None:
+    """
+    Plot hydrogen electrolysis capacities and H2 pipeline infrastructure on a map.
+
+    Parameters
+    ----------
+    network : pypsa.Network
+        Solved PyPSA network containing H2 links and buses.
+    """
     n = network.copy()
 
     # assign_location(n)
@@ -570,7 +698,15 @@ def plot_h2_infra(network):
     )
 
 
-def plot_smr(network):
+def plot_smr(network: pypsa.Network) -> None:
+    """
+    Plot steam methane reforming (SMR) capacities and H2 pipeline infrastructure.
+
+    Parameters
+    ----------
+    network : pypsa.Network
+        Solved PyPSA network containing SMR links and buses.
+    """
     n = network.copy()
 
     # assign_location(n)
@@ -667,7 +803,15 @@ def plot_smr(network):
     fig.savefig(snakemake.output.map.replace("-costs-all", "-SMR"), bbox_inches="tight")
 
 
-def plot_transmission_topology(network):
+def plot_transmission_topology(network: pypsa.Network) -> None:
+    """
+    Plot the AC, DC, and H2 pipeline transmission topology of the network.
+
+    Parameters
+    ----------
+    network : pypsa.Network
+        PyPSA network containing AC lines, DC links, and H2 pipelines.
+    """
     n = network.copy()
     bus_size_factor = 1e5  # Def 1e5
     linewidth_factor = 2e4  # Def 1e4
@@ -778,7 +922,20 @@ preferred_order = pd.Index(
 )
 
 
-def rename_techs_tyndp(tech):
+def rename_techs_tyndp(tech: str) -> str:
+    """
+    Map carrier names to aggregated TYNDP-style technology groups.
+
+    Parameters
+    ----------
+    tech : str
+        Raw technology or carrier name.
+
+    Returns
+    -------
+    str
+        Aggregated technology group label.
+    """
     tech = rename_techs(tech)
     if "heat pump" in tech or "resistive heater" in tech:
         return "power-to-heat"
@@ -797,16 +954,33 @@ def rename_techs_tyndp(tech):
 
 
 def plot_sector_map(
-    network,
-    components=[
-        "links",
-        "generators",
-        "stores",
-    ],  # "storage_units"], #TODO uncomment after adding storage units
-    bus_size_factor=2e10,
-    transmission=False,
-    geometry=True,
-):
+    network: pypsa.Network,
+    components: (
+        list[str] | None
+    ) = None,  # "storage_units"], #TODO uncomment after adding storage units
+    bus_size_factor: float = 2e10,
+    transmission: bool = False,
+    geometry: bool = True,
+) -> None:
+    """
+    Plot a sector-coupled network map of annualized capital costs by technology.
+
+    Parameters
+    ----------
+    network : pypsa.Network
+        Solved sector-coupled PyPSA network.
+    components : list[str] | None, default None
+        Network component tables to include; defaults to
+        ``["links", "generators", "stores"]``.
+    bus_size_factor : float, default 2e10
+        Scaling factor dividing bus pie sizes.
+    transmission : bool, default False
+        Whether to display transmission line/link capacities.
+    geometry : bool, default True
+        Whether to draw underlying geographic map features.
+    """
+    if components is None:
+        components = ["links", "generators", "stores"]
     n = network.copy()
     assign_location(n)
     # Drop non-electric buses so they don't clutter the plot
