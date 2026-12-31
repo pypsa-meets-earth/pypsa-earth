@@ -10,6 +10,10 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Separate captured CO2 from irreversible geological sequestration and remove unused CO2 capture and storage infrastructure. [PR #2220](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2220)
+
+* Add country-, sector-, and subsector-specific CO2 emission limits for sector-coupled models [PR #2100](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2100)
+
 * Integrate LUT-Bioenergy to derive country- and planning-horizon-specific solid biomass and biogas resource potentials, with BAU and TSS scenarios, temporal interpolation and national resource allocation. Retain configurable manual potentials as an alternative scenario and as fallbacks for missing national data. [PR #2203](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2203)
 
 **Minor Changes and bug-fixing**
