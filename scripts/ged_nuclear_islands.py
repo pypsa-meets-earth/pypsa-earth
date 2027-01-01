@@ -36,11 +36,11 @@ logger = logging.getLogger(__name__)
 DEFAULTS = {
     "n_islands": 100,
     "generators_per_island": 10,
-    "generator_capacity": 1.0,          # GW, identical for every plant
-    "generator_efficiency": 0.9,        # availability/capacity factor
-    "marginal_cost": 0.5,               # EUR/MWh (nuclear fuel + O&M)
-    "platform_capacity": 50.0,          # GW, throughput per offshore platform
-    "link_capacity": 5.0,               # GW, per inter-island/platform HVDC link
+    "generator_capacity": 1.0,  # GW, identical for every plant
+    "generator_efficiency": 0.9,  # availability/capacity factor
+    "marginal_cost": 0.5,  # EUR/MWh (nuclear fuel + O&M)
+    "platform_capacity": 50.0,  # GW, throughput per offshore platform
+    "link_capacity": 5.0,  # GW, per inter-island/platform HVDC link
     "p_nom_min": 0.0,
     "carrier": "nuclear",
     "bus_suffix_island": "GED island",
@@ -111,7 +111,9 @@ def add_nuclear_plants(n, cfg, islands):
     n.add("Generator", records)
     total = cfg["n_islands"] * cfg["generators_per_island"]
     logger.info(
-        "Added %d GED nuclear generators (%.2f GW each).", total, cfg["generator_capacity"]
+        "Added %d GED nuclear generators (%.2f GW each).",
+        total,
+        cfg["generator_capacity"],
     )
 
 
@@ -122,8 +124,7 @@ def add_offshore_platforms(n, cfg):
     its island and routes it to the world grid through HVDC links.
     """
     platforms = [
-        f"{cfg['bus_suffix_platform']} {i:03d}"
-        for i in range(1, cfg["n_islands"] + 1)
+        f"{cfg['bus_suffix_platform']} {i:03d}" for i in range(1, cfg["n_islands"] + 1)
     ]
     n.add(
         "Bus",
@@ -217,10 +218,16 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--network", default="networks/network.ged.nc",
-                        help="PyPSA network file (.nc) to modify")
-    parser.add_argument("--config", default="config.ged.yaml",
-                        help="YAML config file with a GED section")
+    parser.add_argument(
+        "--network",
+        default="networks/network.ged.nc",
+        help="PyPSA network file (.nc) to modify",
+    )
+    parser.add_argument(
+        "--config",
+        default="config.ged.yaml",
+        help="YAML config file with a GED section",
+    )
     args = parser.parse_args()
 
     import yaml

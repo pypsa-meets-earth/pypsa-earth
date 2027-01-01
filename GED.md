@@ -65,7 +65,7 @@ import pypsa
 from ged_nuclear_islands import build
 
 n = pypsa.Network("networks/network.ged.nc")
-build(n)          # usa os defaults do módulo
+build(n)  # usa os defaults do módulo
 n.export()
 ```
 
