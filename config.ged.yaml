@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: GED (Global Energy District) contributors
+#
+# SPDX-License-Identifier: MIT
+
+# GED (Global Energy District) scenario configuration.
+#
+# This file follows the standard PyPSA-Earth convention: a shared
+# base config (config.yaml) plus a scenario overlay. Copy this file to
+# `config.yaml` (or select it in Snakefmt / the workflow) to run the
+# GED scenario. All keys live under the `GED` section and are read by
+# `scripts/ged_nuclear_islands.py`.
+
+GED:
+  # --- Islands ---------------------------------------------------------
+  n_islands: 100                 # 100 islands, one per district
+  bus_suffix_island: "GED island" # buses: "GED island 001" .. "GED island 100"
+  bus_voltage: 380.0             # kV
+
+  # --- Nuclear plants ----------------------------------------------------
+  generators_per_island: 10      # 10 plants per island -> 1000 in total
+  generator_capacity: 1.0        # GW, identical for all 1000 plants
+  generator_efficiency: 0.9      # availability / capacity factor
+  marginal_cost: 0.5             # EUR/MWh
+  build_year: 2026
+  lifetime: 40                   # years
+  carrier: "nuclear"
+
+  # --- Offshore platforms -------------------------------------------------
+  bus_suffix_platform: "GED platform"
+  platform_capacity: 50.0        # GW throughput per platform
+  platform_storage_capacity: 100.0  # GWh storage per platform store
+
+  # --- World-wide distribution -------------------------------------------
+  link_capacity: 5.0             # GW nominal HVDC capacity per backbone link
+  link_efficiency: 0.98
