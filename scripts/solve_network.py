@@ -89,6 +89,7 @@ from _helpers import (
     PYPSA_V1,
     configure_logging,
     create_logger,
+    get_historical_heat_assets,
     read_csv_nafix,
 )
 from linopy import LinearExpression
@@ -1156,6 +1157,52 @@ def add_lossy_bidirectional_link_constraints(n: pypsa.Network) -> None:
     n.model.add_constraints(lhs == 0, name="Link-bidirectional_sync")
 
 
+def add_historical_heat_fuel_constraints(n, snapshots):
+    """Constrain annual decentral heating fuel inputs and solar heat output."""
+    targets = n.meta.get("historical_heat_fuel_targets", {})
+
+    if not targets:
+        return
+
+    weights = n.snapshot_weightings.generators.loc[snapshots]
+
+    if not np.isfinite(weights).all() or (weights <= 0).any():
+        raise ValueError("Invalid snapshot weights for historical heating calibration.")
+
+    if not any(np.isclose(weights.sum(), hours) for hours in (8760, 8784)):
+        raise ValueError("Historical heating calibration requires a full year.")
+
+    weights = weights.rename_axis("snapshot").to_xarray()
+
+    bus_country = n.buses.location.map(n.buses.country)
+    bus_country = bus_country.replace("", np.nan).fillna(
+        n.buses.country.replace("", np.nan)
+    )
+
+    for country, sectors in targets.items():
+        for sector, fuel_targets in sectors.items():
+            for fuel, target in fuel_targets.items():
+                assets = get_historical_heat_assets(
+                    n, bus_country, country, sector, fuel
+                )
+                variable = "Generator-p" if fuel == "solar thermal" else "Link-p"
+
+                if assets.empty:
+                    if target > 0:
+                        raise ValueError(
+                            f"Missing historical heating assets: {country}, {sector}, {fuel}"
+                        )
+                    continue
+
+                dispatch = n.model[variable].loc[snapshots, assets]
+                energy = (dispatch * weights).sum()
+
+                n.model.add_constraints(
+                    energy == target * 1e6,
+                    name=f"historical_heat_{country}_{sector}_{fuel.replace(' ', '_')}",
+                )
+
+
 def extra_functionality(n, snapshots):
     """
     Collects supplementary constraints which will be passed to
@@ -1184,6 +1231,7 @@ def extra_functionality(n, snapshots):
             add_EQ_constraints(n, o)
 
     add_battery_constraints(n)
+    add_historical_heat_fuel_constraints(n, snapshots)
     add_lossy_bidirectional_link_constraints(n)
 
     additionality = snakemake.params.policy_config["hydrogen"]["additionality"]
@@ -1331,7 +1379,11 @@ if __name__ == "__main__":
         solving=snakemake.params.solving,
         log_fn=snakemake.log.solver,
     )
-    n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
+    n.meta = {
+        **n.meta,
+        **snakemake.config,
+        "wildcards": dict(snakemake.wildcards),
+    }
     n.export_to_netcdf(snakemake.output.network)
     logger.info(f"Objective function: {n.objective}")
     logger.info(f"Objective constant: {n.objective_constant}")

@@ -10,6 +10,12 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Introduce optional historical heating fuel mix constraints and align decentral boiler efficiencies with reconstructed useful heat while preserving thermal capacities and output-based capacity costs [PR #2189](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2189)
+
+* Distinguish purchased heat from direct renewable heat [PR #2188](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2188)
+
+* Introduce optional useful heat demand reconstruction from final energy consumption using country-specific heating end-use shares and sourced conversion efficiencies, including revised Japanese calibration parameters [PR #2186](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2186)
+
 * Integrate LUT-Bioenergy to derive country- and planning-horizon-specific solid biomass and biogas resource potentials, with BAU and TSS scenarios, temporal interpolation and national resource allocation. Retain configurable manual potentials as an alternative scenario and as fallbacks for missing national data. [PR #2203](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2203)
 
 **Minor Changes and bug-fixing**

@@ -2294,6 +2294,30 @@ def aggregate_fuels(sector: str) -> tuple[list[str], ...]:
     return gas_fuels, oil_fuels, biomass_fuels, coal_fuels, heat, electricity
 
 
+def get_historical_heat_assets(n, bus_country, country, sector, fuel):
+    """Select decentral heating assets for a historical fuel target."""
+    if fuel == "solar thermal":
+        assets = n.generators
+        bus = "bus"
+        technology = "solar thermal"
+    else:
+        assets = n.links
+        bus = "bus1"
+        technology = {
+            "electricity": r"(?:air|ground) heat pump|resistive heater",
+            "gas": "gas boiler",
+            "oil": "oil boiler",
+            "biomass": "biomass boiler",
+        }[fuel]
+
+    return assets.index[
+        assets.carrier.str.fullmatch(
+            rf"{sector} (?:rural|urban decentral) (?:{technology})"
+        )
+        & assets[bus].map(bus_country).eq(country)
+    ]
+
+
 def safe_divide(
     numerator: pd.DataFrame, denominator: float, default_value: float = np.nan
 ) -> pd.DataFrame:
