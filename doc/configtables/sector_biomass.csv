@@ -1,5 +1,6 @@
 Parameter,Unit,Values,Description
 biomass_transport,bool,"{true, false}",Add option for transporting solid biomass between nodes.
+transport_corridors.biomass.min_degree,integer,>=0,Minimum desired number of geographic corridors per node. Zero selects all eligible Delaunay edges.
 biomass_transport_default_cost,currency/km/MWh,,The cost of transporting one MWh of biomass per kilometer.
 biomass_potential_scenario,str,"{BAU, TSS, manual}",Scenario used to determine annual biomass and biogas potentials.
 solid_biomass_potential,TWh/a,,Solid biomass potential of the whole modelled area for manual mode and missing data.
