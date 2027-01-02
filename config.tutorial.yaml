@@ -63,6 +63,9 @@ renewable:
       hydrobasins: data/hydrobasins_hydroshare/africa-geoglows-atlite.shp
 
 sector:
+  heat_end_use_shares:
+  district_heating:
+    use_purchased_heat: false
   transmission_efficiency:
     electricity distribution grid:
       demand_includes_distribution_losses: false
