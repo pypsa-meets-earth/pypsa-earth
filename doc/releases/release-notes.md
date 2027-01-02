@@ -10,6 +10,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Enable optional decentral oil and solid biomass boilers in sector-coupled networks [PR #2185](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2185)
+
 * Integrate LUT-Bioenergy to derive country- and planning-horizon-specific solid biomass and biogas resource potentials, with BAU and TSS scenarios, temporal interpolation and national resource allocation. Retain configurable manual potentials as an alternative scenario and as fallbacks for missing national data. [PR #2203](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2203)
 
 **Minor Changes and bug-fixing**

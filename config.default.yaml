@@ -887,6 +887,7 @@ sector:
     central: 180
   boilers: true
   oil_boilers: false
+  biomass_boilers: false
   chp: true
   micro_chp: false
 

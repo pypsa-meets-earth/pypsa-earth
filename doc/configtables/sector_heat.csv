@@ -11,7 +11,8 @@ tes_tau,  ,  ,"  "
 -- decentral,days,,The duration of a decentralized TES thermal energy is depleted due to standing losses.
 -- central,days,,The duration of a centralized TES thermal energy is depleted due to standing losses.
 boilers,bool,"{true, false}",Add option for transforming gas into heat using gas boilers.
-oil_boilers,bool,"{true, false}",Add option for transforming oil into heat using boilers.
+oil_boilers,bool,"{true, false}",Enable decentral oil boilers when boilers are enabled.
+biomass_boilers,bool,"{true, false}",Enable decentral solid biomass boilers when boilers and the biomass sector are enabled.
 chp,bool,"{true, false}",Add option for using Combined Heat and Power (CHP).
 micro_chp,bool,"{true, false}",Add option for using gas-fired Combined Heat and Power (CHP) for decentral areas.
 solar_thermal_collector,  ,  ,Solar thermal collector settings for heat sector profiles and network build-out.

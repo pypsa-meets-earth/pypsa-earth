@@ -63,6 +63,8 @@ renewable:
       hydrobasins: data/hydrobasins_hydroshare/africa-geoglows-atlite.shp
 
 sector:
+  oil_boilers: false
+  biomass_boilers: false
   transmission_efficiency:
     electricity distribution grid:
       demand_includes_distribution_losses: false
