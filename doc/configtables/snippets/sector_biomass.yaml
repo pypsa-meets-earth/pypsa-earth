@@ -1,5 +1,8 @@
   # ------------------- Biomass sector -------------------
   biomass_transport: true # biomass transport between nodes
+  transport_corridors:
+    biomass:
+      min_degree: 1 # 0 selects all eligible Delaunay edges
   biomass_transport_default_cost: 0.1 #EUR/km/MWh
   biomass_potential_scenario: BAU # BAU, TSS or manual
   solid_biomass_potential: 40 # TWh/a, whole modelled area; manual and missing data

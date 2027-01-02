@@ -627,6 +627,22 @@ HEAT = {
 }
 
 
+rule build_biomass_transport_costs:
+    params:
+        countries=config["countries"],
+        costs=config["costs"],
+        default_cost=config["sector"]["biomass_transport_default_cost"],
+    input:
+        observations="data/biomass/transport_costs.csv",
+        legacy="data/temp_hard_coded/biomass_transport_costs.csv",
+        inflation_rates=f"data/technology-data/{config['costs']['technology_data_version']}/inflation_rates.xlsx",
+    output:
+        costs="resources/" + SECDIR + "biomass/transport_costs_{planning_horizons}.csv",
+    threads: 1
+    script:
+        "../scripts/biomass_transport_costs.py"
+
+
 rule prepare_sector_network:
     params:
         electricity=config["electricity"],
@@ -673,6 +689,12 @@ rule prepare_sector_network:
                 + ".csv",
             },
         ),
+        **branch(
+            sector_enable["biomass"] and config["sector"]["biomass_transport"],
+            {
+                "biomass_transport_costs": rules.build_biomass_transport_costs.output.costs
+            },
+        ),
         network=rules.prepare_network.output.network,
         costs=rules.process_cost_data.output.costs.format(
             planning_horizons="{planning_horizons}", scope="sec"
@@ -692,7 +714,6 @@ rule prepare_sector_network:
             rules.prepare_airports.output.airports,
         ),
         ports=branch(sector_enable["shipping"], rules.prepare_ports.output.ports),
-        biomass_transport_costs="data/temp_hard_coded/biomass_transport_costs.csv",
         shapes_path=rules.cluster_network.output.regions_onshore,
         pipelines=branch(
             config["sector"]["hydrogen"]["network"],

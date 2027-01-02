@@ -10,6 +10,10 @@ This part of documentation collects descriptive release notes to capture the mai
 
 **New Features and Major Changes**
 
+* Introduce country- and year-specific biomass transport costs with documented sources, monetary harmonisation, currency conversion and fallback values [PR #2217](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2217)
+
+* Align solid biomass transport with PyPSA-Eur using a globally applicable spherical geographic topology independent of the electricity grid and fixed transport capacity. Default sector-coupled results change due to the revised transport routes and capacities [PR #2216](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2216)
+
 * Integrate LUT-Bioenergy to derive country- and planning-horizon-specific solid biomass and biogas resource potentials, with BAU and TSS scenarios, temporal interpolation and national resource allocation. Retain configurable manual potentials as an alternative scenario and as fallbacks for missing national data. [PR #2203](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2203)
 
 **Minor Changes and bug-fixing**

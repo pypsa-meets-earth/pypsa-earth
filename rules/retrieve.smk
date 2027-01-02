@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+from packaging.version import InvalidVersion, Version
+
 from retrieve_databundle_light import (
     datafiles_retrivedatabundle,
     get_best_bundles_in_snakemake,
@@ -142,6 +144,30 @@ if config["enable"].get("retrieve_cost_data", True):
             mem_mb=5000,
         run:
             move(input[0], output[0])
+
+
+technology_data_version = config["costs"]["technology_data_version"]
+inflation_filename = "prc_hicp_aind__custom_20097956_spreadsheet.xlsx"
+try:
+    if Version(technology_data_version) < Version("0.14.0"):
+        inflation_filename = "Eurostat_inflation_rates.xlsx"
+except InvalidVersion:
+    pass
+
+
+rule retrieve_inflation_rates:
+    params:
+        version=config["costs"]["technology_data_version"],
+    input:
+        storage.http(
+            f"https://raw.githubusercontent.com/PyPSA/technology-data/{config['costs']['technology_data_version']}/inputs/"
+            + inflation_filename,
+            keep_local=True,
+        ),
+    output:
+        rates=f"data/technology-data/{config['costs']['technology_data_version']}/inflation_rates.xlsx",
+    run:
+        move(input[0], output.rates)
 
 
 rule retrieve_potash_data:
