@@ -536,7 +536,7 @@ def show_questionnaire(option: str) -> None:
         existing_config_dict = {}
         if Path(existing_config_path).is_file():
             existing_config_dict = load_config_file(existing_config_path)
-            if existing_config_dict == None:
+            if existing_config_dict is None:
                 existing_config_dict = {}
         save_config_file(
             config_path=save_config_path,
